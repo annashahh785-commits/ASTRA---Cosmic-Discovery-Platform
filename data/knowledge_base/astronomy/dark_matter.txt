@@ -1,0 +1,59 @@
+
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+
+Topic: Dark Matter
+Category: Cosmology
+Source Organization: NASA
+
+1. WHAT IS DARK MATTER?
+
+Dark matter is a form of matter that scientists cannot observe directly through ordinary light. It does not appear to emit, absorb, or reflect electromagnetic radiation in the way ordinary matter does.
+
+Although its exact composition remains unknown, scientists infer its presence through its gravitational effects on visible matter and light.
+
+2. WHY DO SCIENTISTS THINK IT EXISTS?
+
+When astronomers observe galaxies and galaxy clusters, they find gravitational effects that cannot be fully explained by the visible matter alone.
+
+For example, stars and gas in galaxies move in ways that suggest there is more mass present than telescopes can directly observe.
+
+These observations provide evidence for the existence of additional, unseen matter.
+
+3. HOW DOES GRAVITY HELP SCIENTISTS STUDY DARK MATTER?
+
+Dark matter has mass and therefore produces gravitational effects.
+
+One important method used to study it is gravitational lensing.
+
+Gravitational lensing occurs when the gravity of a massive object bends the light travelling from a more distant object.
+
+By studying the distortion of distant galaxies, astronomers can estimate how mass is distributed in a galaxy cluster, including its unseen dark matter.
+
+4. WHAT DO SCIENTISTS STILL NOT KNOW?
+
+Scientists have not yet confirmed what dark matter is made of.
+
+Several possible particle candidates have been proposed, including WIMPs and axions. However, these remain candidates rather than confirmed explanations.
+
+Understanding dark matter remains an important question in modern astrophysics and cosmology.
+
+5. IMPORTANT SCIENTIFIC DISTINCTION
+
+Dark matter and dark energy are not the same thing.
+
+Dark matter is associated with gravitational effects that influence the formation and structure of galaxies and galaxy clusters.
+
+Dark energy is the name given to the unknown phenomenon associated with the accelerated expansion of the universe.
+
+6. SOURCE INFORMATION
+
+Organization: NASA
+Source Title: What is Dark Matter?
+Source URL:
+https://science.nasa.gov/dark-matter/
+
+Additional Reference:
+NASA — Shining a Light on Dark Matter
+https://science.nasa.gov/missions/hubble/shining-a-light-on-dark-matter/
+
+Document Type: Educational scientific reference
