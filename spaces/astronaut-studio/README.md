@@ -21,13 +21,14 @@ This Gradio Space is the isolated image-inference component for ASTRA. It is des
 ## Face-preservation pipeline
 
 1. MediaPipe Face Landmarker detects exactly one face in the uploaded image.
-2. FLUX.2 Klein generates the astronaut scene.
-3. MediaPipe detects the generated face as well.
-4. ASTRA estimates a bounded similarity transform from corresponding eye, nose, mouth and chin landmarks. This aligns the source head to the generated head without non-rigidly reshaping the face.
-5. ASTRA composites an expanded, feathered head region—including the face, hairline and most of the hair—from the original upload over the generated scene.
-6. If either face cannot be detected or the pose/scale shift is too large, ASTRA rejects the result rather than returning a visibly misaligned composite.
+2. ASTRA builds a square close-up of the detected face.
+3. FLUX.2 Klein receives two references: the full photograph for composition and the face close-up for identity guidance. The Diffusers Klein pipeline supports multiple reference images.
+4. MediaPipe detects the generated face as well.
+5. ASTRA estimates a bounded similarity transform from corresponding eye, nose, mouth and chin landmarks. This aligns the source head to the generated head without non-rigidly reshaping the face.
+6. ASTRA composites an expanded, feathered head region—including the face, hairline and most of the hair—from the original upload over the generated scene.
+7. If either face cannot be detected or the pose/scale shift is too large, ASTRA rejects the result rather than returning a visibly misaligned composite.
 
-The Face Landmarker asset is downloaded from Google's MediaPipe model storage at startup and checked against a pinned SHA-256 digest. The original head pixels are therefore used as the identity anchor, rather than relying only on a text prompt. The transform is deliberately limited to rotation, uniform scale and translation; it does not deform facial geometry. This remains geometric compositing, not a learned identity-embedding method. Lighting, hair outside the mask, neck transitions and mask edges can still show artifacts. Test with varied, authorized photographs before describing the feature as production-ready.
+The Face Landmarker asset is downloaded from Google's MediaPipe model storage at startup and checked against a pinned SHA-256 digest. The original head pixels are therefore used as the identity anchor, rather than relying only on a text prompt. The transform is deliberately limited to rotation, uniform scale and translation; it does not deform facial geometry. The second reference provides additional visual identity conditioning, while the final pixel restoration remains geometric compositing rather than a learned biometric identity adapter. Lighting, hair outside the mask, neck transitions and mask edges can still show artifacts. Test with varied, authorized photographs before describing the feature as production-ready.
 
 ## Deploy
 
