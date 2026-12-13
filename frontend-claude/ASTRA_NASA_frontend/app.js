@@ -157,7 +157,7 @@ function discoveryCard(item) {
   function appendMessage(role, content, sources = []) {
     const node = document.createElement("div"); node.className = role === "user" ? "user-message" : "assistant-message";
     const label = role === "user" ? "YOUR QUESTION" : "ASTRA / RESPONSE";
-    node.innerHTML = `<span class="message-label">${label}</span><p>${safe(content).replace(/\n/g,"<br>")}</p>`;
+    node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? renderAssistantMarkdown(content) : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
     if (sources.length && role !== "user") {
       const sourceBox = document.createElement("div"); sourceBox.className="source-list"; sourceBox.innerHTML="<strong>RETRIEVED SOURCES</strong>";
       sources.forEach(source => {
