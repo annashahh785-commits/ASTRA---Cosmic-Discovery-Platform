@@ -208,3 +208,105 @@ a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-vis
   .hero-image { animation-duration: 48s; }
   .hero-content { animation-duration: .65s; }
 }
+
+
+/* ASTRA AI Investigation — immersive 3D cosmic environment */
+#investigate {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #050914;
+}
+#investigate::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 78% 34%, rgba(34,91,139,.24), transparent 34%),
+    radial-gradient(ellipse at 16% 68%, rgba(35,62,111,.18), transparent 36%),
+    radial-gradient(2px 2px at 12% 18%, rgba(220,239,255,.9) 45%, transparent 70%),
+    radial-gradient(1px 1px at 28% 42%, rgba(185,220,255,.8) 45%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 47% 16%, rgba(255,255,255,.85) 45%, transparent 70%),
+    radial-gradient(1px 1px at 69% 58%, rgba(190,220,255,.8) 45%, transparent 70%),
+    radial-gradient(2px 2px at 88% 24%, rgba(255,255,255,.8) 45%, transparent 70%),
+    radial-gradient(1px 1px at 82% 82%, rgba(160,203,239,.75) 45%, transparent 70%),
+    radial-gradient(1px 1px at 35% 84%, rgba(255,255,255,.7) 45%, transparent 70%),
+    linear-gradient(180deg, rgba(5,9,20,.96), rgba(5,10,22,.88));
+  background-size: auto, auto, 310px 260px, 370px 320px, 430px 350px, 390px 300px, 470px 390px, 360px 330px, 520px 420px, auto;
+  animation: investigation-star-drift 75s linear infinite;
+}
+#investigate::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: min(66vw, 760px);
+  aspect-ratio: 1;
+  right: -18%;
+  top: 330px;
+  border-radius: 50%;
+  opacity: .48;
+  transform: perspective(900px) rotateX(67deg) rotateZ(-24deg);
+  transform-style: preserve-3d;
+  background:
+    repeating-linear-gradient(0deg, transparent 0 22px, rgba(119,190,230,.13) 23px 24px),
+    repeating-conic-gradient(from 12deg, rgba(105,177,220,.2) 0deg 1deg, transparent 1deg 13deg),
+    radial-gradient(circle at 34% 28%, rgba(121,184,220,.34), rgba(30,66,108,.2) 24%, rgba(5,13,29,.08) 56%, transparent 70%);
+  border: 1px solid rgba(130,194,231,.22);
+  box-shadow: 0 0 90px rgba(50,126,184,.16), inset 0 0 65px rgba(81,151,201,.13);
+  animation: investigation-orbit 48s linear infinite;
+}
+#investigate .page-hero {
+  background-color: transparent;
+  background-blend-mode: screen;
+}
+#investigate .page-hero:before {
+  background:
+    linear-gradient(90deg, rgba(3,7,13,.88), rgba(3,7,13,.28)),
+    linear-gradient(0deg, #050914, transparent 72%);
+}
+#investigate .investigation-layout {
+  position: relative;
+  z-index: 1;
+  background: transparent;
+}
+#investigate .investigation-aside,
+#investigate .chat-workspace {
+  background: rgba(7,15,29,.78);
+  border-color: rgba(139,190,224,.22);
+  box-shadow: 0 18px 65px rgba(0,0,0,.28), inset 0 1px 0 rgba(205,231,249,.045);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+}
+#investigate .chat-top {
+  background: linear-gradient(105deg, rgba(17,39,63,.88), rgba(7,17,33,.9));
+}
+#investigate .chat-form textarea {
+  background: rgba(3,9,19,.82);
+  border-color: rgba(125,177,214,.24);
+}
+#investigate .chat-form textarea:focus {
+  border-color: rgba(125,194,232,.8);
+  box-shadow: 0 0 0 3px rgba(86,157,205,.13), 0 0 24px rgba(65,143,198,.1);
+}
+@keyframes investigation-star-drift {
+  from { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; }
+  to { background-position: 0 0, 0 0, 90px 120px, -80px 70px, 120px -90px, -100px -70px, 70px 110px, -90px 80px, 110px -60px, 0 0; }
+}
+@keyframes investigation-orbit {
+  from { transform: perspective(900px) rotateX(67deg) rotateZ(-24deg); }
+  to { transform: perspective(900px) rotateX(67deg) rotateZ(336deg); }
+}
+@media (max-width: 760px) {
+  #investigate::after {
+    width: 115vw;
+    right: -65%;
+    top: 480px;
+    opacity: .28;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #investigate::before, #investigate::after { animation: none !important; }
+}
