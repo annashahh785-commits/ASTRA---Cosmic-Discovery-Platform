@@ -1,13 +1,12 @@
+import os
 
 from dotenv import load_dotenv
-
-from langchain_openai import ChatOpenAI
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import (
     RunnableParallel,
     RunnablePassthrough,
     RunnableLambda,
-    RunnableBranch
+    RunnableBranch,
 )
 from langchain_core.output_parsers import StrOutputParser
 
@@ -19,15 +18,55 @@ INSUFFICIENT_EVIDENCE = (
 )
 
 
+def get_chat_model():
+    """Return the configured open-weight chat model.
+
+    Hugging Face is the production default. Ollama is available for local
+    development without a hosted inference API.
+    """
+    load_dotenv()
+    provider = os.getenv("ASTRA_LLM_PROVIDER", "huggingface").lower()
+
+    if provider == "ollama":
+        from langchain_ollama import ChatOllama
+
+        return ChatOllama(
+            model=os.getenv("OLLAMA_MODEL", "qwen2.5:7b"),
+            temperature=0,
+        )
+
+    if provider == "huggingface":
+        from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
+
+        token = os.getenv("HUGGINGFACEHUB_API_TOKEN") or os.getenv("HF_TOKEN")
+        if not token:
+            raise RuntimeError(
+                "Set HUGGINGFACEHUB_API_TOKEN for hosted Hugging Face inference, "
+                "or set ASTRA_LLM_PROVIDER=ollama for local development."
+            )
+
+        endpoint = HuggingFaceEndpoint(
+            repo_id=os.getenv(
+                "HF_MODEL_ID",
+                "Qwen/Qwen2.5-7B-Instruct",
+            ),
+            task="text-generation",
+            max_new_tokens=int(os.getenv("HF_MAX_NEW_TOKENS", "700")),
+            do_sample=False,
+            huggingfacehub_api_token=token,
+        )
+        return ChatHuggingFace(llm=endpoint)
+
+    raise ValueError(
+        "Unsupported ASTRA_LLM_PROVIDER. Choose 'huggingface' or 'ollama'."
+    )
+
+
 def format_documents(documents):
     formatted_documents = []
 
     for document in documents:
-        source = document.metadata.get(
-            "source_title",
-            "Unknown source"
-        )
-
+        source = document.metadata.get("source_title", "Unknown source")
         formatted_documents.append(
             f"Source: {source}\n"
             f"Scientific content: {document.page_content}"
@@ -38,17 +77,14 @@ def format_documents(documents):
 
 def format_sources(documents):
     sources = []
-
     for document in documents:
         source = {
             "organization": document.metadata.get("organization"),
             "title": document.metadata.get("source_title"),
-            "url": document.metadata.get("source_url")
+            "url": document.metadata.get("source_url"),
         }
-
         if source not in sources:
             sources.append(source)
-
     return sources
 
 
@@ -57,7 +93,7 @@ def format_evidence(documents):
         {
             "content": document.page_content,
             "source": document.metadata.get("source_title"),
-            "url": document.metadata.get("source_url")
+            "url": document.metadata.get("source_url"),
         }
         for document in documents
     ]
@@ -68,12 +104,7 @@ def has_evidence(data):
 
 
 def create_investigation_chain(retriever):
-    load_dotenv()
-
-    llm = ChatOpenAI(
-        model="gpt-4o-mini",
-        temperature=0
-    )
+    llm = get_chat_model()
 
     prompt = ChatPromptTemplate.from_template("""
     You are ASTRA, a scientific astronomy investigation assistant.
@@ -108,22 +139,20 @@ def create_investigation_chain(retriever):
             lambda data: {
                 "question": data["question"],
                 "documents": data["documents"],
-                "context": format_documents(data["documents"])
+                "context": format_documents(data["documents"]),
             }
         )
         | RunnableParallel(
             {
                 "answer": answer_chain,
-                "documents": RunnableLambda(
-                    lambda data: data["documents"]
-                )
+                "documents": RunnableLambda(lambda data: data["documents"]),
             }
         )
         | RunnableLambda(
             lambda data: {
                 "answer": data["answer"],
                 "sources": format_sources(data["documents"]),
-                "evidence": format_evidence(data["documents"])
+                "evidence": format_evidence(data["documents"]),
             }
         )
     )
@@ -132,24 +161,19 @@ def create_investigation_chain(retriever):
         lambda data: {
             "answer": INSUFFICIENT_EVIDENCE,
             "sources": [],
-            "evidence": []
+            "evidence": [],
         }
     )
 
-    chain = (
+    return (
         RunnableParallel(
             {
                 "documents": retriever,
-                "question": RunnablePassthrough()
+                "question": RunnablePassthrough(),
             }
         )
         | RunnableBranch(
-            (
-                lambda data: not has_evidence(data),
-                insufficient_evidence
-            ),
-            process_documents
+            (lambda data: not has_evidence(data), insufficient_evidence),
+            process_documents,
         )
     )
-
-    return chain
