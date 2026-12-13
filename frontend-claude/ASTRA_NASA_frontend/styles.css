@@ -541,3 +541,33 @@ a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-vis
 @media (prefers-reduced-motion: reduce) {
   #investigate .investigation-layout:before { animation: none; }
 }
+
+/* ASTRA answer typography */
+#investigate .assistant-message h3,
+#investigate .assistant-message h4,
+#investigate .assistant-message h5 {
+  color: #eef7ff;
+  font: 500 clamp(19px,2vw,24px)/1.35 var(--display);
+  margin: 28px 0 12px;
+}
+#investigate .assistant-message h4 { font-size: 19px; }
+#investigate .assistant-message strong { color: #f0f7ff; font-weight: 650; }
+#investigate .assistant-message ul,
+#investigate .assistant-message ol { padding-left: 25px; margin: 12px 0 20px; color: #d5e2ee; }
+#investigate .assistant-message li { padding: 4px 0 4px 5px; font-size: 14px; line-height: 1.85; }
+#investigate .assistant-message code {
+  color: #a8e3ff; background: rgba(75,139,184,.15);
+  border: 1px solid rgba(123,184,223,.15); border-radius: 4px;
+  padding: 2px 6px; font:  .9em ui-monospace, SFMono-Regular, Consolas, monospace;
+}
+#investigate .assistant-message pre {
+  overflow-x: auto; padding: 18px; margin: 16px 0;
+  border: 1px solid rgba(133,183,220,.18); border-radius: 6px;
+  background: rgba(2,8,17,.9); color: #cfe8fa;
+}
+#investigate .assistant-message pre code { border: 0; padding: 0; background: none; }
+#investigate .assistant-message blockquote {
+  margin: 18px 0; padding: 10px 18px;
+  border-left: 2px solid #70b9df; color: #b9d0e3;
+  background: rgba(49,94,133,.12);
+}
