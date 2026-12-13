@@ -65,7 +65,7 @@ function discoveryCard(item) {
                     ? `<a href="${safe(item.source_url)}"
                          target="_blank"
                          rel="noopener noreferrer">
-                         READ ORIGINAL NASA SOURCE ↗
+                         READ ORIGINAL SOURCE ↗
                        </a>`
                     : `<span class="tag">SOURCE LINK NOT PROVIDED</span>`
                 }
