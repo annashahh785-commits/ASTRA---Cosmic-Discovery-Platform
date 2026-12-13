@@ -28,9 +28,9 @@ def main() -> int:
     try:
         client = Client(args.space_url, verbose=False)
         result = client.predict(
-            image=args.image,
-            style=args.style,
-            consent=True,
+            args.image,
+            args.style,
+            True,
             api_name="/transform",
         )
     except Exception as exc:
