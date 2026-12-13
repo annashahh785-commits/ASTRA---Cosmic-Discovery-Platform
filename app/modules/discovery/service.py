@@ -1,118 +1,92 @@
 from datetime import date
 from email.utils import parsedate_to_datetime
-from bs4 import BeautifulSoup
 import logging
 
-logger = logging.getLogger(__name__)
+from bs4 import BeautifulSoup
 
 from app.modules.discovery.nasa_client import get_apod_data
 from app.modules.discovery.esa_client import get_esa_data
 from app.schemas.discovery import DiscoverySchema, DiscoverySource
 
+logger = logging.getLogger(__name__)
 
-def clean_description(html: str) -> str:
-    """Convert HTML descriptions into clean readable text."""
 
-    soup = BeautifulSoup(html or "", "html.parser")
-
-    return soup.get_text(" ", strip=True)
+def clean_description(value: str | None) -> str:
+    """Convert provider HTML fragments into readable plain text."""
+    return BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True)
 
 
 def normalize_discovery(item: dict) -> DiscoverySchema:
-    """Normalize NASA discovery data."""
+    """Normalize one NASA APOD Basic item.
+
+    NASA's 'url' is the article permalink, not the image. Use hdurl/imageUrl
+    for the image and retain url/permalink as the source link.
+    """
+    if not isinstance(item, dict):
+        raise ValueError("NASA discovery item must be an object.")
 
     return DiscoverySchema(
         title=item.get("title") or "Untitled discovery",
-        description=clean_description(
-            item.get("explanation", "")
-        ),
-        image_url=item.get("hdurl") or item.get("url"),
+        description=clean_description(item.get("explanation")),
+        image_url=item.get("hdurl") or item.get("imageUrl"),
         source=DiscoverySource.NASA,
         date=item.get("date"),
-        source_url=item.get("url"),
-        image_credit=item.get("copyright") or item.get("credit")
+        source_url=item.get("url") or item.get("permalink"),
+        image_credit=item.get("copyright") or item.get("credit"),
     )
 
 
 def normalize_esa_discovery(item: dict) -> DiscoverySchema:
-    """Normalize ESA discovery data."""
+    """Normalize one ESA/Hubble RSS item."""
+    if not isinstance(item, dict):
+        raise ValueError("ESA discovery item must be an object.")
 
     raw_date = item.get("pubDate")
     published_date = None
-
     if raw_date:
         try:
-            published_date = (
-                parsedate_to_datetime(raw_date).date()
-            )
-        except (TypeError, ValueError):
-            published_date = None
+            published_date = parsedate_to_datetime(raw_date).date()
+        except (TypeError, ValueError, OverflowError):
+            logger.info("ESA item has an unparseable publication date.")
 
     return DiscoverySchema(
         title=item.get("title") or "Untitled discovery",
-        description=item.get("description") or "",
+        description=clean_description(item.get("description")),
         image_url=item.get("image_url"),
         source=DiscoverySource.ESA,
         date=published_date,
         source_url=item.get("link"),
-        image_credit=None
+        image_credit=item.get("image_credit"),
     )
 
 
 class DiscoveryUnavailableError(Exception):
     """Raised when discovery data cannot be retrieved."""
 
-    pass
-
 
 def get_discoveries(limit: int = 5, source: str = "all"):
+    """Backwards-compatible live endpoint; providers fail independently."""
     discoveries = []
 
-    # Retrieve NASA data independently
     try:
-        nasa_data = get_apod_data()
-
-        discoveries.extend(
-            normalize_discovery(item)
-            for item in nasa_data
-        )
-
-    except RuntimeError as exc:
+        discoveries.extend(normalize_discovery(item) for item in get_apod_data())
+    except (RuntimeError, ValueError, TypeError) as exc:
         logger.warning("NASA discovery retrieval failed: %s", exc)
 
-    # Retrieve ESA data independently
     try:
-        esa_data = get_esa_data()
-
-        discoveries.extend(
-            normalize_esa_discovery(item)
-            for item in esa_data
-        )
-
-    except RuntimeError as exc:
+        discoveries.extend(normalize_esa_discovery(item) for item in get_esa_data())
+    except (RuntimeError, ValueError, TypeError) as exc:
         logger.warning("ESA discovery retrieval failed: %s", exc)
 
     if source == "NASA":
-       discoveries = [
-        item for item in discoveries
-        if item.source == DiscoverySource.NASA
-    ]
-
+        discoveries = [item for item in discoveries if item.source == DiscoverySource.NASA]
     elif source == "ESA":
-       discoveries = [
-        item for item in discoveries
-        if item.source == DiscoverySource.ESA
-    ]
+        discoveries = [item for item in discoveries if item.source == DiscoverySource.ESA]
 
     if not discoveries:
         raise DiscoveryUnavailableError(
             "Astronomical discoveries are temporarily unavailable."
         )
 
-    # Sort by publication date, newest first
-    discoveries.sort(
-        key=lambda item: item.date or date.min,
-        reverse=True
-    )
-
+    discoveries.sort(key=lambda item: item.date or date.min, reverse=True)
     return discoveries[:limit]
