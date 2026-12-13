@@ -82,3 +82,34 @@ def test_like_is_idempotent_and_persists_in_feed(client):
     unliked = client.request("DELETE", f"/discover/{'a' * 64}/like", json=payload)
     assert unliked.status_code == 200
     assert unliked.json()["like_count"] == 0
+def test_refresh_upserts_nasa_and_esa_without_duplicates(client, monkeypatch):
+    from app.modules.discovery import feed_service
+
+    monkeypatch.setattr(feed_service, "get_apod_data", lambda: [{
+        "title": "NASA test nebula",
+        "explanation": "A test observation.",
+        "url": "https://nasa.example/nebula",
+        "date": "2026-12-10",
+    }])
+    monkeypatch.setattr(feed_service, "get_esa_data", lambda: [{
+        "title": "ESA test galaxy",
+        "description": "A test galaxy observation.",
+        "link": "https://esa.example/galaxy",
+        "pubDate": "Thu, 10 Dec 2026 12:00:00 GMT",
+        "image_url": "https://esa.example/galaxy.jpg",
+    }])
+
+    first = client.post("/discover/refresh")
+    assert first.status_code == 200
+    assert first.json()["inserted"] == 2
+    assert first.json()["updated"] == 0
+
+    second = client.post("/discover/refresh")
+    assert second.status_code == 200
+    assert second.json()["inserted"] == 0
+    assert second.json()["updated"] == 2
+
+    feed = client.get("/discover/feed?limit=10")
+    assert feed.status_code == 200
+    assert feed.json()["total"] == 2
+    assert {item["source"] for item in feed.json()["items"]} == {"NASA", "ESA"}
