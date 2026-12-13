@@ -1,8 +1,9 @@
 gradio==5.49.1
 spaces>=0.37.0
 torch>=2.4.0
-diffusers>=0.30.0,<1.0.0
-transformers>=4.44.0
+torchvision>=0.19.0
+diffusers==0.29.1
+transformers==4.49.0
 accelerate>=1.10.0
 safetensors>=0.6.0
 huggingface_hub>=0.34.0
@@ -15,4 +16,4 @@ Cython<3
 opencv-python-headless>=4.10,<5
 onnxruntime==1.20.1
 insightface==0.7.3
-photomaker @ git+https://github.com/TencentARC/PhotoMaker.git
+photomaker @ git+https://github.com/TencentARC/PhotoMaker.git@060b4fcb10b76a4554edf565d6106b7e36c968f0
