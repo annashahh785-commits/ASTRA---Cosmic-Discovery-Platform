@@ -1,7 +1,6 @@
 import hashlib
 import logging
-from datetime import date
-from typing import Any
+from typing import Any, Callable
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -24,51 +23,69 @@ def _stable_id(item: Any) -> str:
     return hashlib.sha256(identity.encode("utf-8")).hexdigest()
 
 
-def refresh_feed(db: Session) -> dict[str, int]:
-    """Fetch source data and upsert it; never delete existing discoveries."""
-    normalized = []
-    failures = 0
-
+def _normalise_batch(
+    source_name: str,
+    fetcher: Callable[[], list[dict]],
+    normalizer: Callable[[dict], Any],
+) -> tuple[list[Any], bool]:
+    """Normalise records independently so one malformed item cannot drop a batch."""
     try:
-        normalized.extend(normalize_discovery(item) for item in get_apod_data())
-    except Exception as exc:  # One provider failing must not block the other.
-        failures += 1
-        logger.warning("NASA feed refresh failed: %s", exc)
-
-    try:
-        normalized.extend(normalize_esa_discovery(item) for item in get_esa_data())
+        raw_items = fetcher()
+        if not isinstance(raw_items, list):
+            raise ValueError("Provider response must be a list.")
     except Exception as exc:
-        failures += 1
-        logger.warning("ESA feed refresh failed: %s", exc)
+        logger.warning("%s feed refresh failed: %s", source_name, exc)
+        return [], True
 
-    if failures == 2 and not normalized:
+    normalized = []
+    for index, raw in enumerate(raw_items):
+        try:
+            normalized.append(normalizer(raw))
+        except Exception as exc:
+            logger.warning("%s item %s was skipped: %s", source_name, index, exc)
+    return normalized, False
+
+
+def refresh_feed(db: Session) -> dict[str, int]:
+    """Fetch providers independently and upsert a deduplicated batch."""
+    nasa_items, nasa_failed = _normalise_batch("NASA", get_apod_data, normalize_discovery)
+    esa_items, esa_failed = _normalise_batch("ESA/Hubble", get_esa_data, normalize_esa_discovery)
+    by_id = {_stable_id(item): item for item in [*nasa_items, *esa_items]}
+    normalized = list(by_id.values())
+
+    if nasa_failed and esa_failed and not normalized:
         existing = db.scalar(select(func.count()).select_from(Discovery)) or 0
         if not existing:
-            raise FeedUnavailableError("Astronomical discoveries are temporarily unavailable.")
+            raise FeedUnavailableError(
+                "Astronomical discoveries are temporarily unavailable."
+            )
 
     inserted = 0
     updated = 0
-    for item in normalized:
-        discovery_id = _stable_id(item)
-        record = db.get(Discovery, discovery_id)
-        values = {
-            "title": item.title,
-            "description": item.description,
-            "image_url": item.image_url,
-            "source": item.source.value,
-            "published_date": item.date,
-            "source_url": item.source_url,
-            "image_credit": item.image_credit,
-        }
-        if record is None:
-            db.add(Discovery(id=discovery_id, **values))
-            inserted += 1
-        else:
-            for key, value in values.items():
-                setattr(record, key, value)
-            updated += 1
+    try:
+        for discovery_id, item in by_id.items():
+            record = db.get(Discovery, discovery_id)
+            values = {
+                "title": item.title,
+                "description": item.description,
+                "image_url": item.image_url,
+                "source": item.source.value,
+                "published_date": item.date,
+                "source_url": item.source_url,
+                "image_credit": item.image_credit,
+            }
+            if record is None:
+                db.add(Discovery(id=discovery_id, **values))
+                inserted += 1
+            else:
+                for key, value in values.items():
+                    setattr(record, key, value)
+                updated += 1
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
-    db.commit()
     return {"fetched": len(normalized), "inserted": inserted, "updated": updated}
 
 
@@ -129,6 +146,7 @@ def list_feed(
 
 
 def set_like(db: Session, discovery_id: str, client_id: str, liked: bool) -> dict[str, Any]:
+    """Idempotently set one anonymous browser's like state."""
     record = db.get(Discovery, discovery_id)
     if record is None:
         raise LookupError("Discovery not found.")
@@ -143,7 +161,11 @@ def set_like(db: Session, discovery_id: str, client_id: str, liked: bool) -> dic
         db.add(DiscoveryLike(discovery_id=discovery_id, client_id=client_id))
     elif not liked and existing is not None:
         db.delete(existing)
-    db.commit()
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
     count = db.scalar(
         select(func.count()).select_from(DiscoveryLike)
