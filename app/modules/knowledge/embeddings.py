@@ -1,61 +1,43 @@
 import os
 from typing import List
 
-import requests
+from huggingface_hub import InferenceClient
 from langchain_core.embeddings import Embeddings
 
 
 class HuggingFaceInferenceEmbeddings(Embeddings):
-    """Generate embeddings through Hugging Face's hosted feature-extraction API.
+    """Use Hugging Face's hosted feature-extraction provider.
 
-    This avoids downloading and initializing an embedding model inside a
-    short-lived Vercel serverless function.
+    The hosted client avoids downloading model weights inside Vercel functions.
     """
 
     def __init__(self, model_name: str, token: str, timeout: int = 60):
         self.model_name = model_name
-        self.token = token
-        self.timeout = timeout
-        self.endpoint = (
-            "https://router.huggingface.co/hf-inference/models/"
-            f"{model_name}/pipeline/feature-extraction"
+        self.client = InferenceClient(
+            provider="hf-inference",
+            api_key=token,
+            timeout=timeout,
         )
 
-    def _embed(self, texts: List[str]) -> List[List[float]]:
-        if not texts:
-            return []
+    @staticmethod
+    def _to_vectors(result, expected_count: int) -> List[List[float]]:
+        # InferenceClient returns a NumPy array. Convert it without requiring
+        # NumPy-specific logic in the rest of the application.
+        if hasattr(result, "tolist"):
+            result = result.tolist()
 
-        response = requests.post(
-            self.endpoint,
-            headers={
-                "Authorization": f"Bearer {self.token}",
-                "Content-Type": "application/json",
-            },
-            json={"inputs": texts},
-            timeout=self.timeout,
-        )
+        if not isinstance(result, list) or not result:
+            raise RuntimeError("Hugging Face returned an empty embedding response.")
 
-        if not response.ok:
-            detail = response.text[:1000]
-            raise RuntimeError(
-                "Hugging Face embedding request failed "
-                f"({response.status_code}): {detail}"
-            )
-
-        vectors = response.json()
-
-        # Sentence-embedding models normally return one vector per input.
-        # Some feature-extraction backends return token vectors; mean-pool
-        # those token vectors to produce one vector per input.
+        # Some feature-extraction models return token-level vectors
+        # [batch, tokens, dimensions]. Mean-pool tokens to one vector per text.
         if (
-            isinstance(vectors, list)
-            and vectors
-            and isinstance(vectors[0], list)
-            and vectors[0]
-            and isinstance(vectors[0][0], list)
+            isinstance(result[0], list)
+            and result[0]
+            and isinstance(result[0][0], list)
         ):
             pooled = []
-            for token_vectors in vectors:
+            for token_vectors in result:
                 if not token_vectors:
                     raise RuntimeError("Hugging Face returned an empty token embedding.")
                 dimensions = len(token_vectors[0])
@@ -63,14 +45,38 @@ class HuggingFaceInferenceEmbeddings(Embeddings):
                     sum(float(token[dimension]) for token in token_vectors) / len(token_vectors)
                     for dimension in range(dimensions)
                 ])
-            vectors = pooled
+            result = pooled
 
-        if not isinstance(vectors, list) or len(vectors) != len(texts):
+        # A single text may be returned as a flat vector.
+        if result and isinstance(result[0], (int, float)):
+            result = [result]
+
+        if len(result) != expected_count:
             raise RuntimeError(
-                "Hugging Face returned an unexpected embedding response shape."
+                "Hugging Face returned an unexpected number of embeddings: "
+                f"expected {expected_count}, received {len(result)}."
             )
 
-        return [[float(value) for value in vector] for vector in vectors]
+        return [[float(value) for value in vector] for vector in result]
+
+    def _embed(self, texts: List[str]) -> List[List[float]]:
+        if not texts:
+            return []
+
+        try:
+            result = self.client.feature_extraction(
+                texts,
+                model=self.model_name,
+                normalize=True,
+                truncate=True,
+            )
+        except Exception as exc:
+            raise RuntimeError(
+                "Hugging Face feature-extraction failed for "
+                f"'{self.model_name}': {type(exc).__name__}: {exc}"
+            ) from exc
+
+        return self._to_vectors(result, len(texts))
 
     def embed_documents(self, texts: List[str]) -> List[List[float]]:
         return self._embed(texts)
@@ -80,7 +86,7 @@ class HuggingFaceInferenceEmbeddings(Embeddings):
 
 
 def get_embedding_model():
-    """Create a hosted open-weight embedding client for serverless deployment."""
+    """Create the hosted embedding client used by ASTRA's RAG pipeline."""
     token = os.getenv("HUGGINGFACEHUB_API_TOKEN") or os.getenv("HF_TOKEN")
     if not token:
         raise RuntimeError(
