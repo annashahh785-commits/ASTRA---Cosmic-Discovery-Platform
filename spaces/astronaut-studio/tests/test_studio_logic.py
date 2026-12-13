@@ -1,8 +1,11 @@
 """Tests for fixed Astronaut Studio prompts and inference contract."""
+import sys
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from studio_logic import STYLE_PROMPTS, build_prompt, run_image_edit
 
 
