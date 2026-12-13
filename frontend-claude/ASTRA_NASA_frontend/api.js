@@ -24,6 +24,9 @@
     },
     async investigate(question) {
       return request("/chat", { method: "POST", body: JSON.stringify({ question }) });
+    },
+    async events() {
+      return request("/events");
     }
   };
 })();
