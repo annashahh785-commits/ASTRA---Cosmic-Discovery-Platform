@@ -35,14 +35,9 @@ def discovery_feed(
     client_id: str | None = Query(default=None, min_length=8, max_length=64),
     db: Session = Depends(get_db),
 ):
-    page = list_feed(db, limit=limit, offset=offset, source=source, client_id=client_id)
-    if page["total"] == 0:
-        try:
-            refresh_feed(db)
-        except FeedUnavailableError as exc:
-            raise HTTPException(status_code=503, detail=str(exc)) from exc
-        page = list_feed(db, limit=limit, offset=offset, source=source, client_id=client_id)
-    return page
+    # Reads only from the database. Refresh is a separate explicit operation,
+    # avoiding duplicate upstream requests when multiple clients load together.
+    return list_feed(db, limit=limit, offset=offset, source=source, client_id=client_id)
 
 
 @router.post("/discover/refresh")
