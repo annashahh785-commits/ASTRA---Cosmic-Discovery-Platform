@@ -1,51 +1,50 @@
-import requests
+"""ESA/Hubble image RSS client."""
 import xml.etree.ElementTree as ET
+
+import requests
 from bs4 import BeautifulSoup
 
+ESA_HUBBLE_FEED_URL = "https://esahubble.org/images/feed/category/galaxies/"
 
-def get_esa_data():
-    with requests.Session() as session:
-        session.headers.update({
-            "User-Agent": "ASTRA/1.0 educational astronomy project"
+
+def _local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def get_esa_data() -> list[dict]:
+    """Fetch and parse ESA/Hubble galaxy image RSS entries."""
+    try:
+        response = requests.get(
+            ESA_HUBBLE_FEED_URL,
+            headers={"User-Agent": "ASTRA-Cosmic-Discovery/1.0 (educational project)"},
+            timeout=(5, 25),
+        )
+        response.raise_for_status()
+        root = ET.fromstring(response.content)
+    except requests.exceptions.Timeout as exc:
+        raise RuntimeError("ESA/Hubble feed request timed out.") from exc
+    except requests.exceptions.RequestException as exc:
+        raise RuntimeError("Could not retrieve ESA/Hubble data.") from exc
+    except ET.ParseError as exc:
+        raise RuntimeError("ESA/Hubble returned invalid RSS data.") from exc
+
+    entries = [node for node in root.iter() if _local_name(node.tag) == "item"]
+    discoveries = []
+    for entry in entries:
+        fields = {_local_name(child.tag): child for child in list(entry)}
+        description_html = fields.get("description").text if fields.get("description") is not None else ""
+        soup = BeautifulSoup(description_html or "", "html.parser")
+        image = soup.find("img")
+        enclosure = fields.get("enclosure")
+        image_url = (
+            enclosure.attrib.get("url") if enclosure is not None else None
+        ) or (image.get("src") or image.get("data-src") if image else None)
+
+        discoveries.append({
+            "title": fields.get("title").text if fields.get("title") is not None else None,
+            "link": fields.get("link").text if fields.get("link") is not None else None,
+            "description": soup.get_text(" ", strip=True),
+            "pubDate": fields.get("pubDate").text if fields.get("pubDate") is not None else None,
+            "image_url": image_url,
         })
-
-        try:
-            response = session.get(
-                "https://esahubble.org/images/feed/category/galaxies/",
-                timeout=(5, 60)
-            )
-            response.raise_for_status()
-            root = ET.fromstring(response.content)
-
-        except requests.exceptions.RequestException as exc:
-            raise RuntimeError("Could not retrieve ESA data.") from exc
-
-        except ET.ParseError as exc:
-            raise RuntimeError("ESA returned invalid XML data.") from exc
-
-        items = root.findall(".//item")
-        discoveries = []
-
-        for item in items:
-            description_html = item.findtext("description") or ""
-            soup = BeautifulSoup(description_html, "html.parser")
-            image = soup.find("img")
-
-            enclosure = item.find("enclosure")
-            image_url = (
-                enclosure.get("url")
-                if enclosure is not None
-                else image.get("src") if image else None
-            )
-
-            discovery = {
-                "title": item.findtext("title"),
-                "link": item.findtext("link"),
-                "description": soup.get_text(" ", strip=True),
-                "pubDate": item.findtext("pubDate"),
-                "image_url": image_url
-            }
-
-            discoveries.append(discovery)
-
-        return discoveries
+    return discoveries
