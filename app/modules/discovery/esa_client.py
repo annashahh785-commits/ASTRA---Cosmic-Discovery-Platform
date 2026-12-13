@@ -1,4 +1,5 @@
 """ESA/Hubble image RSS client."""
+import re
 import xml.etree.ElementTree as ET
 
 import requests
@@ -43,7 +44,7 @@ def get_esa_data() -> list[dict]:
         discoveries.append({
             "title": fields.get("title").text if fields.get("title") is not None else None,
             "link": fields.get("link").text if fields.get("link") is not None else None,
-            "description": soup.get_text(" ", strip=True),
+            "description": re.sub(r"\\s+([.,!?;:])", r"\\1", soup.get_text(" ", strip=True)).strip(),
             "pubDate": fields.get("pubDate").text if fields.get("pubDate") is not None else None,
             "image_url": image_url,
         })
