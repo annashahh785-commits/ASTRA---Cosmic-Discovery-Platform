@@ -1,0 +1,1 @@
+// Public frontend configuration. Do not put API keys or Hugging Face tokens here.\nwindow.ASTRA_CONFIG = Object.freeze({\n  // Set this to the public Space host, e.g. https://your-name-astra-astronaut-studio.hf.space\n  astronautStudioUrl: ""\n});\n
