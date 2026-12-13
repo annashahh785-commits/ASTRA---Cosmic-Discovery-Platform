@@ -1,0 +1,45 @@
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+Topic: Black Holes
+Category: Astrophysics
+Source Organization: NASA
+Reference: https://science.nasa.gov/universe/black-holes/
+
+1. WHAT IS A BLACK HOLE?
+A black hole is an extremely compact concentration of matter whose gravity is so strong that, within a boundary called the event horizon, no signal or matter can escape to the distant universe. The event horizon is not a solid surface. It is a causal boundary: events inside it cannot send information to outside observers.
+
+Black holes are described by Einstein's general theory of relativity. Their defining property is not that they act like cosmic vacuum cleaners; objects sufficiently far away can orbit them just as they would orbit another object of the same mass.
+
+2. HOW CAN A BLACK HOLE FORM?
+A stellar-mass black hole can form when the core of a sufficiently massive star can no longer support itself against gravity after its nuclear fuel is exhausted. The core collapses. Depending on the star's mass and the details of its evolution, the result can be a neutron star or a black hole. Not every massive star follows an identical path.
+
+Supermassive black holes, with masses millions to billions of times that of the Sun, reside in the centers of many large galaxies. Their formation and growth likely involve a combination of early massive seeds, gas accretion, and mergers, and remain active research topics.
+
+3. ANATOMY AND SURROUNDINGS
+- Event horizon: the boundary beyond which outward-directed light cannot reach distant observers.
+- Singularity: in classical general relativity, a region where the mathematical description predicts diverging curvature. A complete physical description likely requires quantum gravity; the actual interior is not experimentally observed.
+- Accretion disk: hot gas and dust orbiting and heating through friction and magnetic processes before some material falls inward.
+- Relativistic jets: narrow outflows launched in some systems, likely involving magnetic fields and the rotation of the black hole and surrounding disk. The jets originate outside the event horizon, not from inside it.
+- Photon ring and shadow: strong gravitational lensing near the black hole can create bright emission structures and a central dark region in images.
+
+4. HOW DO BLACK HOLES AFFECT LIGHT AND MATTER?
+General relativity predicts that mass and energy curve spacetime. Light follows paths called null geodesics through this curved spacetime. Near a black hole, these paths can be strongly bent, producing gravitational lensing. Light emitted by hot material close to the black hole can also be gravitationally redshifted as it climbs away from the gravitational field.
+
+Matter in an accretion disk can reach very high temperatures and emit X-rays and other radiation. The radiation comes from matter outside the event horizon; the black hole itself is not shining like a star.
+
+5. HOW DO SCIENTISTS FIND THEM?
+Black holes are usually inferred from their effects on nearby matter and light:
+- Stellar orbits: tracking stars orbiting an unseen, compact mass can reveal the mass and concentration of the central object.
+- X-ray binaries: gas pulled from a companion star can heat up and emit X-rays as it spirals toward a compact object.
+- Gravitational waves: detectors can measure spacetime ripples from mergers of black holes and other compact objects.
+- Horizon-scale imaging: radio observatories can resolve emission around the central compact object in a galaxy and measure a characteristic shadow-like structure.
+
+6. IMPORTANT EXAMPLES
+The compact radio source Sagittarius A* at the center of the Milky Way is associated with a supermassive black hole of about four million solar masses. The Event Horizon Telescope collaboration published the first image of the shadow of M87* in 2019 and an image of Sagittarius A* in 2022. These images show emission from hot plasma around the central objects, not a photograph of the event horizon itself.
+
+7. WHAT REMAINS UNKNOWN?
+Questions include how the first supermassive black holes formed, what happens to matter deep inside an event horizon, how to reconcile gravity with quantum mechanics, and how black holes launch and sustain powerful jets. Classical singularities indicate a limit of the theory rather than a directly observed object.
+
+SCIENTIFIC DISTINCTION
+A black hole is not the same thing as dark matter. Black holes are compact objects predicted by general relativity. Dark matter is inferred from gravitational effects across galaxies and cosmic structure; its microscopic identity remains unknown.
+
+Document type: Curated educational reference based on NASA's public black-hole science material.
