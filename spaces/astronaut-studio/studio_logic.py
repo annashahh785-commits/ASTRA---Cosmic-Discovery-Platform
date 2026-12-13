@@ -39,20 +39,25 @@ IDENTITY_INSTRUCTIONS = (
     "tone, age appearance, hairstyle, hairline and natural expression. "
     "Do not beautify, retouch, idealize, stylize, age or de-age the person, "
     "or substitute another face. Change clothing and background only. "
-    "The first reference is the full source photograph; the second reference "
-    "is a close-up of the same person's face. Use the close-up as the strongest "
-    "identity reference, not as a separate person or a source of background "
-    "details. Match the same facial proportions and distinctive features. "
+    "Match the same facial proportions and distinctive features. "
     "Keep natural skin texture, realistic anatomy, believable lighting, "
     "detailed suit fabric and professional space-agency documentary realism."
 )
 
 
-def build_prompt(style: str) -> str:
+def build_prompt(style: str, *, has_identity_reference: bool = True) -> str:
     """Return a fixed, identity-first prompt for an allowed style."""
     if style not in STYLE_PROMPTS:
         raise ValueError("Choose one of the available astronaut missions.")
-    return STYLE_PROMPTS[style] + " " + IDENTITY_INSTRUCTIONS
+    prompt = STYLE_PROMPTS[style] + " " + IDENTITY_INSTRUCTIONS
+    if has_identity_reference:
+        prompt += (
+            " The first reference is the full source photograph; the second "
+            "reference is a close-up of the same person's face. Use the "
+            "close-up as the strongest identity reference, not as a separate "
+            "person or a source of background details."
+        )
+    return prompt
 
 
 def run_image_edit(
@@ -62,7 +67,7 @@ def run_image_edit(
     identity_reference: Any | None = None,
 ) -> Any:
     """Edit using the full source plus an optional dedicated identity reference."""
-    prompt = build_prompt(style)
+    prompt = build_prompt(style, has_identity_reference=identity_reference is not None)
     reference_images = [image, identity_reference] if identity_reference is not None else image
     result = pipe(
         image=reference_images,
