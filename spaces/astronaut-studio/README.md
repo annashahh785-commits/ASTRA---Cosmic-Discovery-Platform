@@ -33,3 +33,17 @@ This Gradio Space is the isolated image-inference component for ASTRA. It is des
 - Do not expose a private Space token in frontend code.
 - ZeroGPU is quota-limited and may queue requests or be temporarily unavailable.
 - The app offers fixed astronaut styles rather than unrestricted prompts.
+
+## Connect it to the ASTRA website
+
+After the Space is running, copy its public `*.hf.space` host into
+`frontend-claude/ASTRA_NASA_frontend/config.js`:
+
+```js
+window.ASTRA_CONFIG = Object.freeze({
+  astronautStudioUrl: "https://YOUR-SPACE-HOST.hf.space"
+});
+```
+
+The ASTRA Astronaut Studio navigation page embeds that public Space. This
+configuration is public frontend data only; never place an HF access token in it.
