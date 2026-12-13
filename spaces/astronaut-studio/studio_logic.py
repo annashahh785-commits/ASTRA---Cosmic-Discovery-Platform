@@ -39,6 +39,10 @@ IDENTITY_INSTRUCTIONS = (
     "tone, age appearance, hairstyle, hairline and natural expression. "
     "Do not beautify, retouch, idealize, stylize, age or de-age the person, "
     "or substitute another face. Change clothing and background only. "
+    "The first reference is the full source photograph; the second reference "
+    "is a close-up of the same person's face. Use the close-up as the strongest "
+    "identity reference, not as a separate person or a source of background "
+    "details. Match the same facial proportions and distinctive features. "
     "Keep natural skin texture, realistic anatomy, believable lighting, "
     "detailed suit fabric and professional space-agency documentary realism."
 )
@@ -51,11 +55,17 @@ def build_prompt(style: str) -> str:
     return STYLE_PROMPTS[style] + " " + IDENTITY_INSTRUCTIONS
 
 
-def run_image_edit(pipe: Any, image: Any, style: str) -> Any:
-    """Run the fixed image-to-image inference call against an injected pipeline."""
+def run_image_edit(
+    pipe: Any,
+    image: Any,
+    style: str,
+    identity_reference: Any | None = None,
+) -> Any:
+    """Edit using the full source plus an optional dedicated identity reference."""
     prompt = build_prompt(style)
+    reference_images = [image, identity_reference] if identity_reference is not None else image
     result = pipe(
-        image=image,
+        image=reference_images,
         prompt=prompt,
         num_inference_steps=4,
         guidance_scale=1.0,
