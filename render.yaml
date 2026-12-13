@@ -9,5 +9,13 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.11.11
-      - key: OPENAI_API_KEY
+      - key: ASTRA_LLM_PROVIDER
+        value: huggingface
+      - key: HUGGINGFACEHUB_API_TOKEN
         sync: false
+      - key: HF_MODEL_ID
+        value: Qwen/Qwen2.5-7B-Instruct
+      - key: ASTRA_EMBEDDING_MODEL
+        value: sentence-transformers/all-MiniLM-L6-v2
+      - key: ASTRA_EMBEDDING_DEVICE
+        value: cpu
