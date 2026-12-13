@@ -3,14 +3,17 @@ from langchain_core.documents import Document
 from app.modules.knowledge.retriever import create_retriever
 
 
-def test_retriever_returns_relevant_black_hole_document():
-    documents = [
+def astronomy_documents():
+    return [
         Document(page_content="A black hole has an event horizon and can have an accretion disk."),
         Document(page_content="Dark matter is inferred from galaxy rotation and gravitational lensing."),
-        Document(page_content="Exoplanets can be detected with the transit method."),
+        Document(page_content="Exoplanets can be detected with the transit method and radial velocity."),
+        Document(page_content="Neutron stars are compact stellar remnants and some are pulsars."),
     ]
 
-    results = create_retriever(documents).invoke(
+
+def test_retriever_returns_relevant_black_hole_document():
+    results = create_retriever(astronomy_documents()).invoke(
         "How does a black hole's event horizon work?"
     )
 
@@ -20,8 +23,10 @@ def test_retriever_returns_relevant_black_hole_document():
 
 def test_retriever_rejects_unrelated_evidence():
     documents = [
-        Document(page_content="Exoplanets orbit stars beyond our Solar System."),
-        Document(page_content="Transit observations measure dips in stellar brightness."),
+        Document(page_content="Exoplanets orbit distant stars and may have atmospheres."),
+        Document(page_content="Transit spectroscopy measures starlight filtered through a planet atmosphere."),
+        Document(page_content="Planetary systems form from disks of gas and dust."),
+        Document(page_content="A star's spectrum reveals its chemical composition."),
     ]
 
     results = create_retriever(documents).invoke(
@@ -32,12 +37,7 @@ def test_retriever_rejects_unrelated_evidence():
 
 
 def test_retriever_supports_dark_matter_questions():
-    documents = [
-        Document(page_content="Dark matter is inferred through gravitational lensing and galaxy rotation."),
-        Document(page_content="Neutron stars are compact remnants of massive stars."),
-    ]
-
-    results = create_retriever(documents).invoke(
+    results = create_retriever(astronomy_documents()).invoke(
         "What evidence supports dark matter?"
     )
 
