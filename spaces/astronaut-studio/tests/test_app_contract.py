@@ -60,3 +60,12 @@ def test_space_launch_has_upload_limit_and_does_not_create_public_share_link():
     kwargs = {keyword.arg: keyword.value for keyword in launch.keywords}
     assert ast.literal_eval(kwargs["max_file_size"]) == "8mb"
     assert ast.literal_eval(kwargs["share"]) is False
+
+
+def test_astronaut_generation_uses_trained_pulid_and_never_face_compositing():
+    source = APP_PATH.read_text(encoding="utf-8")
+    assert "apply_pulid_to_transformer" in source
+    assert "extract_identity_tokens" in source
+    assert "composite_original_face" not in source
+    assert "composite_original_head" not in source
+    assert "face_preservation" not in source
