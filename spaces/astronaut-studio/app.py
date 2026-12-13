@@ -107,10 +107,13 @@ def transform(
     if image is None:
         raise gr.Error("Upload a clear photograph before generating.")
 
+    stage = "starting generation"
     try:
+        stage = "preparing photograph"
         progress(0.08, desc="Preparing your photograph")
         prepared = prepare_image(image)
 
+        stage = "checking reference face"
         progress(0.18, desc="Checking the reference face")
         # InsightFace expects BGR pixels. Only the embedding is passed to the
         # generator; no source pixels are copied into the generated portrait.
@@ -129,9 +132,11 @@ def transform(
             int.from_bytes(os.urandom(4), "big")
         )
 
+        stage = "preparing identity features"
         progress(0.32, desc="Loading trained identity features")
         logger.info("Starting PhotoMaker V2 astronaut generation: style=%s", style)
 
+        stage = "running PhotoMaker V2 diffusion pipeline"
         progress(0.42, desc="Generating a complete astronaut portrait")
         result = pipe(
             prompt=prompt,
@@ -147,6 +152,7 @@ def transform(
             adapter_conditioning_scale=0.0,
             adapter_conditioning_factor=0.0,
         )
+        stage = "validating generated image"
         if not result.images:
             raise RuntimeError("PhotoMaker returned no generated image.")
 
@@ -167,9 +173,12 @@ def transform(
         logger.exception("PhotoMaker V2 generation failed")
         # Keep the real exception in the Space logs; never mislabel a model
         # or checkpoint error as a busy GPU.
+        # Include the exception message and stage so a failed hosted inference
+        # can be diagnosed from the UI without asking the user to open logs.
+        detail = str(exc).strip() or "No additional exception message was provided."
         raise gr.Error(
-            f"Astronaut generation failed ({type(exc).__name__}). "
-            "The technical details have been recorded in the Space logs."
+            f"Astronaut generation failed during {stage} "
+            f"({type(exc).__name__}): {detail}"
         ) from exc
 
 
