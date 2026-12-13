@@ -9,11 +9,11 @@ import numpy as np
 import spaces
 import gradio as gr
 import torch
-from diffusers import EulerDiscreteScheduler
+from diffusers import EulerDiscreteScheduler, T2IAdapter
 from huggingface_hub import hf_hub_download
-from insightface.app import FaceAnalysis
+from face_utils import FaceAnalysis2, analyze_faces
 from PIL import Image, UnidentifiedImageError
-from photomaker import PhotoMakerStableDiffusionXLPipeline
+from photomaker import PhotoMakerStableDiffusionXLAdapterPipeline
 
 from image_utils import prepare_image
 
@@ -55,8 +55,15 @@ NEGATIVE_PROMPT: Final = (
 
 # ZeroGPU model loading is intentionally declared at module scope.
 logger.info("Loading PhotoMaker base model: %s", BASE_MODEL)
-pipe = PhotoMakerStableDiffusionXLPipeline.from_pretrained(
+adapter = T2IAdapter.from_pretrained(
+    "TencentARC/t2i-adapter-sketch-sdxl-1.0",
+    torch_dtype=torch.float16,
+    variant="fp16",
+).to("cuda")
+
+pipe = PhotoMakerStableDiffusionXLAdapterPipeline.from_pretrained(
     BASE_MODEL,
+    adapter=adapter,
     torch_dtype=torch.float16,
     use_safetensors=True,
     variant="fp16",
@@ -76,8 +83,7 @@ pipe.fuse_lora()
 pipe.to("cuda")
 
 # Face detection/recognition runs on CPU; image generation runs on ZeroGPU.
-face_analyzer = FaceAnalysis(
-    name="antelopev2",
+face_analyzer = FaceAnalysis2(
     providers=["CPUExecutionProvider"],
     allowed_modules=["detection", "recognition"],
 )
@@ -85,7 +91,7 @@ face_analyzer.prepare(ctx_id=-1, det_size=(640, 640))
 logger.info("ASTRA PhotoMaker V2 pipeline and face analyzer loaded")
 
 
-@spaces.GPU(duration=120)
+@spaces.GPU()
 def transform(
     image: Image.Image,
     style: str,
@@ -107,13 +113,13 @@ def transform(
         # InsightFace expects BGR pixels. Only the embedding is passed to the
         # generator; no source pixels are copied into the generated portrait.
         bgr = np.asarray(prepared)[:, :, ::-1].copy()
-        faces = face_analyzer.get(bgr)
+        faces = analyze_faces(face_analyzer, bgr)
         if len(faces) != 1:
             raise gr.Error(
                 "Please upload a photograph showing exactly one clearly visible face."
             )
         id_embeds = torch.from_numpy(
-            np.asarray(faces[0].embedding, dtype=np.float32)
+            np.asarray(faces[0]["embedding"], dtype=np.float32)
         ).unsqueeze(0)
 
         prompt = STYLE_PROMPTS[style]
@@ -135,6 +141,9 @@ def transform(
             start_merge_step=12,
             guidance_scale=5.0,
             generator=generator,
+            image=None,
+            adapter_conditioning_scale=0.0,
+            adapter_conditioning_factor=0.0,
         )
         if not result.images:
             raise RuntimeError("PhotoMaker returned no generated image.")
