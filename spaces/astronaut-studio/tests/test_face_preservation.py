@@ -10,7 +10,7 @@ from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from face_preservation import (
-    ALIGNMENT_ANCHOR_INDICES,
+    build_identity_reference,
     FACE_OVAL_INDICES,
     build_face_mask,
     build_head_mask,
@@ -68,6 +68,13 @@ def test_similarity_transform_tracks_generated_face_translation():
     assert mapped[0] == pytest.approx(138.2, abs=1.0)
     assert mapped[1] == pytest.approx(133.1, abs=1.0)
 
+
+
+def test_identity_reference_is_a_square_closeup():
+    image = Image.new("RGB", (256, 256), (120, 140, 160))
+    reference = build_identity_reference(image, make_landmarks())
+    assert reference.size == (512, 512)
+    assert reference.mode == "RGB"
 
 def test_head_composite_restores_original_head_and_keeps_background():
     original = Image.new("RGB", (256, 256), (255, 0, 0))
