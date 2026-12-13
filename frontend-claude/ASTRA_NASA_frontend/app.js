@@ -7,6 +7,43 @@
     "https://images-assets.nasa.gov/image/PIA15017/PIA15017~orig.jpg"
   ];
   const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  function renderAssistantMarkdown(markdown) {
+    const lines = safe(markdown).replace(/\r\n?/g, "\n").split("\n");
+    const inline = value => value
+      .replace(/\x60([^\x60]+)\x60/g, "<code>$1</code>")
+      .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+      .replace(/(^|[^*])\*([^*]+)\*(?!\*)/g, "$1<em>$2</em>");
+    const blocks = [];
+    let paragraph = [], list = [], listType = "", code = [], inCode = false;
+    const flushParagraph = () => { if (paragraph.length) { blocks.push("<p>" + inline(paragraph.join(" ")) + "</p>"); paragraph = []; } };
+    const flushList = () => { if (list.length) { blocks.push("<" + listType + ">" + list.map(item => "<li>" + inline(item) + "</li>").join("") + "</" + listType + ">"); list = []; listType = ""; } };
+    const flushCode = () => { if (code.length) { blocks.push("<pre><code>" + code.join("\n") + "</code></pre>"); code = []; } };
+    for (const line of lines) {
+      if (line.trim().startsWith("```")) {
+        flushParagraph(); flushList();
+        if (inCode) { flushCode(); inCode = false; } else inCode = true;
+        continue;
+      }
+      if (inCode) { code.push(line); continue; }
+      const bullet = line.match(/^\s*[-*+]\s+(.+)$/);
+      const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (bullet || numbered) {
+        flushParagraph();
+        const type = bullet ? "ul" : "ol";
+        if (listType && listType !== type) flushList();
+        listType = type; list.push((bullet || numbered)[1]); continue;
+      }
+      flushList();
+      if (!line.trim()) { flushParagraph(); continue; }
+      const heading = line.match(/^(#{1,4})\s+(.+)$/);
+      if (heading) { flushParagraph(); blocks.push("<h" + Math.min(heading[1].length + 2, 6) + ">" + inline(heading[2]) + "</h" + Math.min(heading[1].length + 2, 6) + ">"); continue; }
+      if (/^\s*>\s?/.test(line)) { flushParagraph(); blocks.push("<blockquote>" + inline(line.replace(/^\s*>\s?/, "")) + "</blockquote>"); continue; }
+      paragraph.push(line);
+    }
+    flushParagraph(); flushList();
+    if (inCode) flushCode();
+    return blocks.join("");
+  }
   const imageFor = (item, index) => {
   const image = item.image_url;
 
