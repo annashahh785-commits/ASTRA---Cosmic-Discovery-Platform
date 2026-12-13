@@ -1,0 +1,33 @@
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+Topic: General Relativity, Gravity, and Spacetime
+Category: Fundamental Physics / Astrophysics
+Source Organization: NASA
+Reference: https://science.nasa.gov/universe/black-holes/
+
+1. WHAT IS SPACETIME?
+In modern physics, space and time are treated as parts of a four-dimensional structure called spacetime. Events have positions in space and times at which they occur. Measurements of distance and time depend on the observer's motion and on gravitational fields.
+
+2. EINSTEIN'S GENERAL THEORY OF RELATIVITY
+Published in 1915, general relativity describes gravity not simply as an ordinary pulling force, but as the influence of spacetime geometry. Matter and energy affect spacetime curvature; freely falling objects follow the straightest possible paths, called geodesics, through that curved geometry.
+
+A common conceptual analogy is a heavy ball deforming a stretched sheet. It can help introduce curvature, but it is only an analogy: real spacetime is four-dimensional, and gravity is not caused by objects sinking into a physical fabric or by an external downward force.
+
+3. HOW DOES MASS AFFECT LIGHT?
+Light travels locally at the speed c, but its path through curved spacetime can be deflected. This produces gravitational lensing: a foreground mass can distort, magnify, or create multiple images of a more distant source. Lensing is observed around galaxies and galaxy clusters and is used to map the distribution of mass.
+
+4. GRAVITATIONAL TIME DILATION
+Clocks at different gravitational potentials do not tick at identical rates when compared. A clock deeper in a gravitational field runs more slowly relative to a clock farther away, under the appropriate comparison. This effect has been measured and must be accounted for in technologies such as satellite navigation.
+
+5. ORBITS AND FREE FALL
+An orbiting object is in continuous free fall. Its sideways motion means it keeps missing the central body as gravity changes its direction. In general relativity, orbital motion can differ slightly from Newtonian predictions, especially in strong gravitational fields or precision measurements.
+
+6. BLACK HOLES AS EXTREME SPACETIME GEOMETRIES
+A black hole forms when mass becomes concentrated enough that an event horizon appears. The event horizon is a boundary in spacetime, not a material shell. For a non-rotating idealized black hole, the Schwarzschild radius is r_s = 2GM/c^2, where G is the gravitational constant, M is the mass, and c is the speed of light. This equation gives the horizon radius for the idealized non-rotating case; rotating black holes require a different spacetime solution.
+
+7. HOW IS RELATIVITY TESTED?
+Evidence includes the bending of starlight and galaxy light, the precession of Mercury's orbit, gravitational redshift, precision clock comparisons, the behavior of binary pulsars, and gravitational waves detected from compact-object mergers. Each test probes different regimes of the theory.
+
+8. LIMITS AND OPEN QUESTIONS
+General relativity is exceptionally successful on tested scales, but it is not yet unified with quantum mechanics. Singularities in classical solutions signal that the classical theory may be incomplete under extreme conditions. A tested theory of quantum gravity remains an open goal.
+
+Document type: Curated educational reference introducing established principles and their astrophysical tests.
