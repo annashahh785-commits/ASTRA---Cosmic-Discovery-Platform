@@ -62,3 +62,4 @@ def test_image_edit_keeps_single_reference_when_no_identity_crop_is_supplied():
 
     run_image_edit(fake_pipeline, source, "Classic Astronaut")
     assert calls["image"] is source
+    assert "second reference" not in calls["prompt"]
