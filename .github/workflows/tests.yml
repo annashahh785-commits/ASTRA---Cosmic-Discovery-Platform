@@ -27,7 +27,7 @@ jobs:
       - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements.txt pillow
       - name: Check Astronaut Studio Python syntax
         run: python -m py_compile spaces/astronaut-studio/app.py
       - name: Check frontend JavaScript syntax
