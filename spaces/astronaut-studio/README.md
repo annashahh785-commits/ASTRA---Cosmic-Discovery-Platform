@@ -10,44 +10,51 @@ python_version: 3.12
 pinned: false
 ---
 
-# ASTRA Astronaut Studio — inference prototype
+# ASTRA Astronaut Studio — identity-guided generation prototype
 
 This Gradio Space is the isolated image-inference component for ASTRA. It is designed for Hugging Face ZeroGPU.
 
-## Model
+## Generator
 
-`black-forest-labs/FLUX.2-klein-4B` (Apache-2.0). The generator creates the astronaut scene; it is not trusted to preserve facial identity by prompting alone.
+`black-forest-labs/FLUX.2-klein-4B` generates the complete astronaut portrait. ASTRA supplies the uploaded photograph and a face close-up as visual references. The returned image is the model's generated output: ASTRA does not paste, restore, or composite original face/head pixels into it.
 
-## Face-preservation pipeline
+## Current identity-guidance pipeline
 
-1. MediaPipe Face Landmarker detects exactly one face in the uploaded image.
-2. ASTRA builds a square close-up of the detected face.
-3. FLUX.2 Klein receives two references: the full photograph for composition and the face close-up for identity guidance. The Diffusers Klein pipeline supports multiple reference images.
-4. MediaPipe detects the generated face as well.
-5. ASTRA estimates a bounded similarity transform from corresponding eye, nose, mouth and chin landmarks. This aligns the source head to the generated head without non-rigidly reshaping the face.
-6. ASTRA composites an expanded, feathered head region—including the face, hairline and most of the hair—from the original upload over the generated scene.
-7. If either face cannot be detected or the pose/scale shift is too large, ASTRA rejects the result rather than returning a visibly misaligned composite.
+1. Validate and normalize the uploaded photograph.
+2. MediaPipe Face Landmarker verifies that exactly one face is visible and locates a face region.
+3. ASTRA builds a square close-up reference from that face region.
+4. FLUX.2 Klein receives two reference images: the full photograph for overall pose/composition and the face close-up for identity guidance.
+5. The model generates the complete portrait in one pass. Face, hair, neck, suit, lighting and background are all part of the generated image.
+6. The generated image is returned without pixel compositing.
 
-The Face Landmarker asset is downloaded from Google's MediaPipe model storage at startup and checked against a pinned SHA-256 digest. The original head pixels are therefore used as the identity anchor, rather than relying only on a text prompt. The transform is deliberately limited to rotation, uniform scale and translation; it does not deform facial geometry. The second reference provides additional visual identity conditioning, while the final pixel restoration remains geometric compositing rather than a learned biometric identity adapter. Lighting, hair outside the mask, neck transitions and mask edges can still show artifacts. Test with varied, authorized photographs before describing the feature as production-ready.
+The prompt and two-reference conditioning are guidance, not a biometric identity guarantee. FLUX.2 Klein may still change facial details or produce a lookalike. This implementation intentionally prefers a coherent fully generated portrait over the visibly pasted-face result produced by the previous head-compositing stage.
 
-## Deploy
+## Dedicated identity-adapter investigation
 
-1. Create a new Hugging Face Space using the Gradio SDK.
-2. Select **ZeroGPU** hardware in Space settings.
+A community PuLID implementation now advertises native FLUX.2 Klein weights and uses InsightFace identity embeddings plus EVA-CLIP visual features. Its published implementation is a ComfyUI custom node that patches ComfyUI's FLUX transformer blocks; it is not a drop-in Diffusers adapter. Before adopting it here, ASTRA must validate the transformer architecture, weight dimensions, inference hooks, ZeroGPU memory/runtime requirements, dependency compatibility and licensing in an isolated prototype. Do not assume the ComfyUI node can safely be imported into this Diffusers Space.
+
+References:
+- PuLID FLUX.2 implementation: https://github.com/iFayens/ComfyUI-PuLID-Flux2
+- Native Klein weights: https://huggingface.co/Fayens/Pulid-Flux2
+
+## Deploy and test
+
+1. Create a Hugging Face Space using the Gradio SDK.
+2. Select ZeroGPU hardware in Space settings.
 3. Upload the contents of this directory to the Space repository root.
 4. Wait for the Space to build and load the model.
-5. Test with photographs you own or have explicit permission to use.
-6. From this directory, run `python run_space_smoke.py --space-url https://YOUR-SPACE.hf.space --image ./your-photo.jpg` to verify a real hosted inference request. The selected photo is uploaded to the Space; only use a photo you are authorised to process.
+5. Test only with photographs you own or have explicit permission to process.
+6. From this directory, run `python run_space_smoke.py --space-url https://YOUR-SPACE.hf.space --image ./your-photo.jpg` to verify a real hosted inference request.
 
-## Important
+## Important limitations
 
 - This is an experimental prototype, not a production service.
-- Head preservation is a pixel-compositing safeguard with landmark-based alignment; it is not biometric identification, a learned identity adapter, or a guarantee of seamless blending.
-- MediaPipe Face Landmarker is pinned to `mediapipe==0.10.21`; the Space uses Python 3.12.
-- The Space receives uploaded photographs for processing. Do not upload sensitive images.
-- Do not expose a private Space token in frontend code.
+- Identity similarity has not been validated against a representative set of real photographs.
+- Two visual references and prompt engineering alone cannot guarantee identity preservation.
+- The uploaded photograph is processed by the Hugging Face Space. Do not upload sensitive photographs.
+- The Space uses `mediapipe==0.10.21` and Python 3.12.
 - ZeroGPU is quota-limited and may queue requests or be temporarily unavailable.
-- The app offers fixed astronaut styles rather than unrestricted prompts.
+- Fixed astronaut styles are provided instead of unrestricted prompts.
 
 ## Connect it to the ASTRA website
 
@@ -61,4 +68,4 @@ window.ASTRA_CONFIG = Object.freeze({
 });
 ```
 
-The ASTRA Astronaut Studio navigation page embeds that public Space. Set `apiBase` to the deployed FastAPI origin as well. Add that frontend origin to the backend's `ASTRA_FRONTEND_ORIGINS` environment variable for CORS. This configuration is public frontend data only; never place an HF access token in it.
+Set `apiBase` to the deployed FastAPI origin as well. Add that frontend origin to the backend's `ASTRA_FRONTEND_ORIGINS` environment variable for CORS. This configuration is public frontend data only; never place an HF access token in it.
