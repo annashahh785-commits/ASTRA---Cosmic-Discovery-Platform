@@ -314,3 +314,230 @@ a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-vis
 /* Learning Lab — interactive mission workspace */
 .lab-intro-row{display:flex;justify-content:space-between;align-items:end;gap:28px;margin:0 auto 30px;max-width:1040px}.lab-title{font:500 clamp(27px,4vw,38px) var(--display);margin:10px 0 7px}.lab-subtitle{color:var(--muted);font-size:12px}.lab-progress-card{width:210px;flex-shrink:0;border:1px solid var(--line);background:#0b121d;padding:16px 18px}.lab-progress-card>span,.lab-progress-card small{display:block;color:var(--muted);font:8px var(--mono);letter-spacing:.1em}.lab-progress-card strong{display:block;font:24px var(--display);margin:6px 0}.lab-progress-track,.lab-result-track{height:3px;background:#263344;margin:10px 0}.lab-progress-track i,.lab-result-track i{display:block;height:100%;width:0;background:var(--cyan);transition:width .3s}.lab-topic-grid{max-width:1040px;margin:0 auto 28px;display:grid;grid-template-columns:repeat(4,1fr);gap:10px}.lab-topic{min-height:132px;text-align:left;padding:17px;background:#0a1421;border:1px solid var(--line);color:var(--white);cursor:pointer;transition:border-color .2s,background .2s}.lab-topic:hover,.lab-topic.active{border-color:var(--cyan);background:#102238}.lab-topic>span,.lab-topic small{display:block;color:var(--muted);font:8px var(--mono);letter-spacing:.08em}.lab-topic strong{display:block;font:500 17px var(--display);margin:17px 0 8px}.lab-topic.active strong{color:#a5eaff}.lab-quiz-shell{max-width:900px}.lab-question-top,.lab-question-footer{display:flex;justify-content:space-between;align-items:center;gap:12px}.lab-topic-tag{font:8px var(--mono);color:#a5eaff;border:1px solid #5db9d544;padding:7px 9px}.lab-question-track{display:flex;gap:5px;margin:18px 0 24px}.lab-question-track i{height:3px;flex:1;background:#263344}.lab-question-track i.done,.lab-question-track i.current{background:var(--cyan)}.lab-quiz-shell .quiz-question{margin:0 0 22px;font-size:clamp(20px,3vw,27px)}.lab-answer-list{display:grid;gap:9px}.lab-quiz-shell .quiz-option{display:flex;align-items:center;gap:14px;margin:0;padding:15px 16px;min-height:60px;font-size:12px;line-height:1.55;transition:background .2s,border-color .2s}.answer-letter{display:grid;place-items:center;width:27px;height:27px;flex-shrink:0;border:1px solid #53677b;color:#a9bfd2;font:10px var(--mono)}.lab-quiz-shell .quiz-option:disabled{cursor:default;opacity:1}.lab-quiz-shell .quiz-option.answer-correct{border-color:#58c7a3;background:#102a2a;color:#e2fff5}.lab-quiz-shell .quiz-option.answer-incorrect{border-color:#d27c83;background:#2b1922;color:#ffe8eb}.answer-correct .answer-letter{border-color:#58c7a3;color:#8ce6c5}.answer-incorrect .answer-letter{border-color:#d27c83;color:#ffb5bd}.lab-question-footer{margin-top:20px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font:8px var(--mono);letter-spacing:.1em}.lab-feedback{margin-top:16px;padding:18px;border:1px solid var(--line);background:#0c1927}.lab-feedback.is-correct{border-color:#58c7a366}.lab-feedback.is-incorrect{border-color:#d27c8366}.lab-feedback-heading{font:9px var(--mono);letter-spacing:.13em;color:#a5eaff}.is-correct .lab-feedback-heading{color:#8ce6c5}.is-incorrect .lab-feedback-heading{color:#ffb5bd}.lab-feedback>p{font-size:12px;line-height:1.7;color:#d1dce7}.lab-concept{display:grid;gap:6px;padding:12px;background:#142437;margin:13px 0}.lab-concept strong{font:8px var(--mono);letter-spacing:.1em;color:#8baac2}.lab-concept span{font-size:11px;line-height:1.6;color:#e2edf6}.lab-result{text-align:center;padding:12px 0 5px}.lab-result-score{font:600 76px var(--display);letter-spacing:-.06em;margin:18px 0 0}.lab-result-score small{font-size:24px;color:var(--muted)}.lab-result h3{font:500 20px var(--display);margin:0}.lab-result>p{color:var(--muted);font-size:12px;line-height:1.7}.lab-result-track{max-width:360px;margin:20px auto}.lab-result-note{max-width:520px;margin:18px auto}.lab-footnote{max-width:900px;margin:18px auto 0;color:var(--muted);font-size:9px;line-height:1.7}
 @media(max-width:760px){.lab-intro-row{align-items:stretch;flex-direction:column}.lab-progress-card{width:100%}.lab-topic-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.lab-topic{min-height:120px;padding:13px}.lab-topic strong{font-size:15px;margin:13px 0 7px}.quiz-shell{padding:24px 18px}.lab-quiz-shell .quiz-option{padding:13px 11px}.lab-question-top{align-items:flex-start}}
+
+
+/* ==========================================================
+   ASTRA INTELLIGENCE — immersive cinematic research workspace
+   ========================================================== */
+#investigate {
+  min-height: 100vh;
+  background: #030711;
+  isolation: isolate;
+}
+#investigate .page-hero-investigate {
+  min-height: 245px;
+  height: 245px;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 76% 48%, rgba(38,111,174,.25), transparent 34%),
+    linear-gradient(90deg, rgba(3,8,18,.98) 0%, rgba(3,8,18,.78) 48%, rgba(3,8,18,.35) 100%),
+    #050b18;
+}
+#investigate .page-hero-investigate:after {
+  content: "";
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  right: 10%;
+  top: -115px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 28%, rgba(198,229,255,.92) 0 1%, transparent 4%),
+    radial-gradient(circle at 34% 30%, #497fa8 0, #183653 22%, #0a172a 52%, #030711 72%);
+  box-shadow: inset -34px -20px 55px rgba(0,0,0,.9), 0 0 70px rgba(63,148,214,.24);
+  opacity: .72;
+  pointer-events: none;
+}
+#investigate .page-hero-inner { position: relative; z-index: 1; padding-top: 38px; padding-bottom: 28px; }
+#investigate .page-hero h1 { font-size: clamp(38px, 5vw, 58px); }
+#investigate .page-hero-inner > p { max-width: 610px; }
+
+#investigate .investigation-layout {
+  width: min(1600px, 100%);
+  max-width: none;
+  min-height: calc(100vh - 245px);
+  margin: 0 auto;
+  padding: 28px clamp(18px, 3.2vw, 54px) 48px;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 22px;
+  align-items: stretch;
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+#investigate .investigation-layout:before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 72% 20%, rgba(28,92,151,.27), transparent 38%),
+    radial-gradient(ellipse at 18% 82%, rgba(60,42,117,.16), transparent 36%),
+    radial-gradient(1px 1px at 8% 18%, #d9edff 45%, transparent 70%),
+    radial-gradient(1px 1px at 24% 72%, #9dcdf0 45%, transparent 70%),
+    radial-gradient(1.5px 1.5px at 54% 12%, #eaf6ff 45%, transparent 70%),
+    radial-gradient(1px 1px at 88% 65%, #b5d9f4 45%, transparent 70%),
+    radial-gradient(1px 1px at 76% 88%, #d7eaff 45%, transparent 70%),
+    linear-gradient(145deg,#050b18,#071326 58%,#040914);
+  background-size: auto,auto,260px 230px,330px 290px,390px 330px,310px 270px,420px 360px,auto;
+}
+#investigate .investigation-layout:after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  width: min(62vw, 850px);
+  aspect-ratio: 1;
+  right: -12%;
+  top: 6%;
+  border-radius: 50%;
+  opacity: .36;
+  background:
+    radial-gradient(circle at 36% 30%, rgba(172,221,255,.16), transparent 8%),
+    radial-gradient(circle at 38% 36%, #1d4770 0, #102b4a 24%, #07162b 48%, #030711 69%);
+  box-shadow: inset -65px -35px 100px rgba(0,0,0,.94), 0 0 100px rgba(39,119,181,.19);
+  border: 1px solid rgba(139,200,239,.16);
+  transform: perspective(900px) rotateX(8deg);
+}
+#investigate .investigation-aside {
+  height: max-content;
+  position: sticky;
+  top: 96px;
+  border: 1px solid rgba(133,183,220,.2);
+  border-radius: 8px;
+  padding: 22px 19px;
+  background: rgba(5,14,28,.78);
+  box-shadow: 0 18px 55px rgba(0,0,0,.3), inset 0 1px rgba(255,255,255,.04);
+  backdrop-filter: blur(18px);
+}
+#investigate .investigation-aside h3 { font-size: 25px; line-height: 1.2; }
+#investigate .investigation-aside p { font-size: 12px; line-height: 1.8; }
+#investigate .prompt-list { margin-top: 25px; }
+#investigate .prompt-list button {
+  font-size: 11px;
+  line-height: 1.55;
+  padding: 14px 0;
+  color: #c6d8e9;
+}
+#investigate .prompt-list button:hover { color: #a7e2ff; padding-left: 5px; }
+#investigate .chat-workspace {
+  width: 100%;
+  min-width: 0;
+  min-height: min(900px, calc(100vh - 310px));
+  border: 1px solid rgba(143,195,232,.24);
+  border-radius: 9px;
+  background: rgba(4,12,25,.83);
+  box-shadow: 0 28px 90px rgba(0,0,0,.42), inset 0 1px rgba(255,255,255,.045);
+  backdrop-filter: blur(18px);
+  overflow: hidden;
+}
+#investigate .chat-top {
+  min-height: 64px;
+  padding: 18px 28px;
+  font-size: 10px;
+  letter-spacing: .1em;
+  background: linear-gradient(100deg,rgba(17,43,70,.92),rgba(7,18,34,.94));
+}
+#investigate .chat-top strong { font-size: 11px; letter-spacing: .12em; }
+#investigate .chat-messages {
+  flex: 1;
+  width: 100%;
+  max-height: none;
+  min-height: 570px;
+  padding: clamp(24px, 4vw, 58px) clamp(20px, 7vw, 110px);
+  scroll-behavior: smooth;
+}
+#investigate .assistant-message,
+#investigate .user-message {
+  width: min(100%, 980px);
+  max-width: 980px;
+  margin: 0 auto 28px;
+  padding: 25px 29px;
+  border-radius: 8px;
+  background: rgba(12,27,46,.88);
+  border: 1px solid rgba(141,186,219,.16);
+  box-shadow: 0 12px 34px rgba(0,0,0,.16);
+}
+#investigate .user-message {
+  width: min(90%, 820px);
+  margin-right: 0;
+  background: rgba(23,48,76,.88);
+  border-color: rgba(119,183,226,.2);
+}
+#investigate .message-label {
+  display: block;
+  margin-bottom: 13px;
+  font-size: 9px;
+  letter-spacing: .14em;
+}
+#investigate .assistant-message p,
+#investigate .user-message p {
+  font-size: 15px;
+  line-height: 1.9;
+  color: #dce8f3;
+  margin: 10px 0;
+}
+#investigate .assistant-message small { font-size: 11px; line-height: 1.7; }
+#investigate .source-list {
+  margin-top: 25px;
+  padding-top: 18px;
+  display: grid;
+  gap: 9px;
+}
+#investigate .source-list strong { font-size: 9px; letter-spacing: .12em; }
+#investigate .source-list a,
+#investigate .source-list span { font-size: 12px; line-height: 1.6; }
+#investigate .chat-form {
+  padding: 22px clamp(20px, 7vw, 110px) 18px;
+  background: rgba(4,11,22,.96);
+  border-top: 1px solid rgba(143,195,232,.16);
+}
+#investigate .chat-form textarea {
+  min-height: 94px;
+  max-height: 220px;
+  resize: vertical;
+  border-radius: 8px;
+  padding: 20px 22px;
+  font: 15px/1.7 var(--body);
+  background: rgba(12,26,44,.96);
+  border-color: rgba(139,190,226,.27);
+}
+#investigate .chat-form-bottom { margin-top: 14px; }
+#investigate .chat-form-bottom > span { font-size: 9px; }
+#investigate .chat-form-bottom .button { min-height: 44px; padding: 0 22px; font-size: 10px; }
+#investigate #chat-status {
+  padding: 0  clamp(20px, 7vw, 110px) 16px;
+  margin: 0;
+  background: rgba(4,11,22,.96);
+  font-size: 10px;
+}
+@media (min-width: 1500px) {
+  #investigate .investigation-layout { grid-template-columns: 270px minmax(0,1fr); gap: 28px; }
+  #investigate .chat-workspace { min-height: 820px; }
+  #investigate .chat-messages { min-height: 650px; }
+}
+@media (max-width: 900px) {
+  #investigate .investigation-layout { grid-template-columns: 1fr; min-height: auto; }
+  #investigate .investigation-aside { position: static; order: 2; }
+  #investigate .chat-workspace { min-height: 760px; }
+  #investigate .chat-messages { min-height: 480px; }
+}
+@media (max-width: 600px) {
+  #investigate .page-hero-investigate { min-height: 225px; height: 225px; }
+  #investigate .page-hero-investigate:after { width: 210px; height: 210px; right: -80px; top: -40px; opacity: .4; }
+  #investigate .investigation-layout { padding: 16px 12px 34px; gap: 14px; }
+  #investigate .chat-workspace { min-height: 690px; }
+  #investigate .chat-top { padding: 15px; }
+  #investigate .chat-messages { padding: 22px 12px; min-height: 440px; }
+  #investigate .assistant-message, #investigate .user-message { padding: 18px 16px; width: 100%; }
+  #investigate .assistant-message p, #investigate .user-message p { font-size: 14px; }
+  #investigate .chat-form { padding: 15px 12px 12px; }
+  #investigate .chat-form textarea { min-height: 82px; font-size: 14px; }
+  #investigate #chat-status { padding: 0 12px 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #investigate .investigation-layout:before { animation: none; }
+}
