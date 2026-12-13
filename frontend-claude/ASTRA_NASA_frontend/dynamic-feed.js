@@ -137,5 +137,5 @@
 
   document.querySelector("#feed-refresh").addEventListener("click", refresh);
   document.querySelector("#feed-more").addEventListener("click", () => load({append:true}));
-  load();
+  Promise.resolve(window.ASTRA_FEED_BOOTSTRAP).catch(() => {}).finally(() => load());
 })();
