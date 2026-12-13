@@ -1,0 +1,31 @@
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+Topic: Exoplanets
+Category: Planetary Science
+Source Organization: NASA
+Reference: https://science.nasa.gov/exoplanets/
+
+1. WHAT IS AN EXOPLANET?
+An exoplanet is a planet that orbits a star beyond our Solar System. Exoplanets span a wide range of sizes, masses, orbital periods, and compositions. Some orbit close to their stars; others orbit at large distances.
+
+2. TRANSIT METHOD
+When a planet passes in front of its star from our viewpoint, it blocks a small fraction of the star's light. A telescope measures a repeating dip in brightness. The depth of the transit helps estimate the planet's radius relative to its star, while the timing can reveal its orbital period. Transit observations alone do not normally establish whether a planet is habitable or inhabited.
+
+3. RADIAL VELOCITY METHOD
+A planet and its star orbit their shared center of mass. The star therefore moves slightly toward and away from Earth, producing measurable Doppler shifts in its spectrum. These shifts can reveal the orbital period and a minimum estimate of the planet's mass, depending on orbital inclination.
+
+4. DIRECT IMAGING AND OTHER METHODS
+Direct imaging attempts to separate a planet's faint light from the much brighter light of its star. It is challenging and is most effective for certain young, hot, widely separated planets. Gravitational microlensing and astrometry provide additional detection methods.
+
+5. ATMOSPHERES
+When starlight passes through a planet's atmosphere during a transit, molecules can absorb particular wavelengths. Spectroscopy can reveal clues about atmospheric composition, temperature, and clouds or hazes. A detected molecule must be interpreted carefully; no single atmospheric signal is by itself proof of life.
+
+6. HABITABLE ZONES
+The habitable zone is the range of distances from a star where a planet with suitable atmospheric conditions could potentially maintain liquid water on its surface. It is not a guarantee of habitability. Atmosphere, geology, magnetic environment, stellar activity, and many other factors matter.
+
+7. HOW SCIENTISTS ASSESS CLAIMS
+Planet candidates are checked for false positives, including eclipsing binary stars and instrumental effects. Multiple observations and independent methods strengthen confidence. Claims about life require much stronger evidence than simply finding a planet in a habitable zone.
+
+8. OPEN QUESTIONS
+Scientists investigate how planetary systems form and evolve, how common Earth-sized planets are, how atmospheres behave, and whether any world beyond Earth has conditions or signatures associated with life.
+
+Document type: Curated educational reference on exoplanet detection and characterization.
