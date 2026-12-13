@@ -85,8 +85,11 @@ Record failures and tune prompts, image preprocessing, strength/conditioning set
 ## Important Hugging Face ZeroGPU constraints
 
 - ZeroGPU Spaces use Gradio and dynamically allocate GPU resources.
-- Free personal accounts in good standing can host up to two ZeroGPU Spaces; the documented free-account quota is limited (currently five GPU minutes daily).
-- Visitors' quota and queue behavior must be verified for the intended API access pattern. Do not assume one shared unlimited free quota.
+- Free personal accounts in good standing (verified email, account older than 30 days) can host up to two ZeroGPU Spaces.
+- Current documentation lists five GPU minutes per day for an authenticated free account and two minutes for unauthenticated use. Quota resets periodically; verify the live quota before each test rather than hard-coding a reset time.
+- Default ZeroGPU allocation is a 48 GB slice of an RTX PRO 6000 Blackwell; xlarge is 96 GB and consumes twice the quota.
+- API calls authenticated with the owner's token consume that account's quota. Do not put an owner token in the browser or let public visitors spend the owner's quota without an explicit access-control design.
+- Verify per-visitor quota, queue behavior, and request-header forwarding before selecting the final ASTRA-to-Space integration pattern. Do not assume one shared unlimited free quota.
 - ZeroGPU is suitable for a prototype, not a guarantee of always-available production inference.
 - If the account is not eligible to host a ZeroGPU Space, stop and report the account requirement; do not switch to paid hardware automatically.
 
