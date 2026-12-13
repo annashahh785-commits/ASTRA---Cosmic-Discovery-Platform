@@ -152,6 +152,8 @@ def extract_identity_tokens(image: Image.Image, adapter: PuLIDFlux2, device: tor
     faces = _load_face_analysis().get(rgb)
     if not faces:
         raise ValueError("No clear face was detected. Upload a sharp, front-facing portrait.")
+    if len(faces) != 1:
+        raise ValueError("Please upload a photograph containing only one visible person.")
     faces = sorted(
         faces,
         key=lambda face: float((face.bbox[2] - face.bbox[0]) * (face.bbox[3] - face.bbox[1])),
