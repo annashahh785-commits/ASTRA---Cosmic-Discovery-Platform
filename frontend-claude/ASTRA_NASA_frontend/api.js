@@ -1,6 +1,6 @@
-/* ASTRA API adapter — all backend URLs are centralized here. */
+/* ASTRA API adapter — the website and API share one origin in production. */
 (() => {
-  const API_BASE = "http://127.0.0.1:8000";
+  const API_BASE = window.ASTRA_API_BASE || "";
   async function request(path, options = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 18000);
@@ -13,8 +13,8 @@
       if (!response.ok) throw new Error(data.detail || `Backend returned ${response.status}`);
       return data;
     } catch (error) {
-      if (error.name === "AbortError") throw new Error("The backend took too long to respond. Please try again.");
-      if (error instanceof TypeError) throw new Error("Cannot reach ASTRA's backend. Confirm that FastAPI is running at http://127.0.0.1:8000.");
+      if (error.name === "AbortError") throw new Error("The ASTRA service took too long to respond. Please try again.");
+      if (error instanceof TypeError) throw new Error("Cannot reach the ASTRA service. Check your internet connection and try again.");
       throw error;
     } finally { clearTimeout(timeout); }
   }
