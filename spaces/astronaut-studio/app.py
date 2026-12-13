@@ -1,4 +1,4 @@
-"""ASTRA Astronaut Studio — image-to-image astronaut portrait prototype."""
+"""ASTRA Astronaut Studio — fully generated identity-guided astronaut portraits."""
 from __future__ import annotations
 
 import hashlib
@@ -18,7 +18,6 @@ from face_preservation import (
     FACE_MODEL_SHA256,
     FACE_MODEL_URL,
     build_identity_reference,
-    composite_original_head,
     detect_single_face_landmarks,
 )
 from image_utils import prepare_image
@@ -65,7 +64,7 @@ def ensure_face_landmarker_model() -> str:
 try:
     FACE_LANDMARKER_PATH: str | None = ensure_face_landmarker_model()
 except Exception:
-    logger.exception("Face-preservation model could not be prepared")
+    logger.exception("Face reference preparation model could not be prepared")
     FACE_LANDMARKER_PATH = None
 
 
@@ -90,12 +89,11 @@ def transform(
 
         if FACE_LANDMARKER_PATH is None:
             raise gr.Error(
-                "ASTRA's face-preservation component is unavailable. "
-                "Generation is paused rather than returning a portrait that "
-                "may change your face. Please try again later."
+                "ASTRA's face-reference preparation component is unavailable. "
+                "Generation is paused. Please try again later."
             )
 
-        progress(0.16, desc="Mapping your original facial structure")
+        progress(0.20, desc="Preparing your identity reference")
         try:
             face_landmarks = detect_single_face_landmarks(
                 prepared, FACE_LANDMARKER_PATH
@@ -103,34 +101,19 @@ def transform(
         except ValueError as exc:
             raise gr.Error(str(exc)) from exc
 
-        progress(0.24, desc="Preparing a dedicated identity reference")
         identity_reference = build_identity_reference(prepared, face_landmarks)
 
-        progress(0.32, desc="Creating your astronaut portrait")
+        progress(0.32, desc="Generating your complete astronaut portrait")
         generated = run_image_edit(
             pipe, prepared, style, identity_reference=identity_reference
         )
 
-        progress(0.72, desc="Mapping the generated head position")
-        try:
-            generated_landmarks = detect_single_face_landmarks(
-                generated, FACE_LANDMARKER_PATH
-            )
-            progress(0.88, desc="Aligning and restoring your original head")
-            generated = composite_original_head(
-                prepared, generated, face_landmarks, generated_landmarks
-            )
-        except ValueError as exc:
-            raise gr.Error(
-                "ASTRA could not safely align the generated head with your "
-                "original photo. Your result was not returned. Please try "
-                "again with a clear, front-facing photograph."
-            ) from exc
-
-        progress(0.96, desc="Finishing your portrait")
+        # The result must be a single model-generated image. Never paste,
+        # restore, or composite pixels from the uploaded photograph.
+        progress(0.94, desc="Finishing your generated portrait")
         generated = generated.convert("RGB")
-        logger.info("Astronaut portrait generated successfully")
-        return [(prepared, "YOUR ORIGINAL"), (generated, "YOUR ASTRONAUT PORTRAIT")]
+        logger.info("Fully generated astronaut portrait returned without compositing")
+        return [(prepared, "YOUR ORIGINAL"), (generated, "YOUR GENERATED ASTRONAUT PORTRAIT")]
     except gr.Error:
         raise
     except (UnidentifiedImageError, OSError) as exc:
@@ -159,14 +142,15 @@ with gr.Blocks(
         # ASTRA / ASTRONAUT STUDIO
         ### See yourself among the stars.
 
-        Turn your own photograph into a realistic astronaut portrait.
+        Turn your own photograph into a newly generated astronaut portrait.
         Choose a mission, upload a clear photo, and generate your portrait.
 
-        **Identity-guided, head-preserving editing:** ASTRA gives FLUX both
-        your full photograph and a dedicated face close-up as references. It
-        then aligns the original head to the generated portrait and restores
-        the face, hairline and most of the hair region. Review every result
-        before sharing; no generative system can guarantee a perfect match.
+        **Whole-image generation with identity references:** ASTRA gives
+        FLUX.2 Klein your full photograph and a dedicated face close-up as
+        visual references. The model generates the complete portrait as one
+        coherent image. ASTRA does not paste the original face or head onto
+        the result. Identity similarity is still experimental and must be
+        evaluated with real photographs.
         """
     )
 
@@ -193,14 +177,14 @@ with gr.Blocks(
             )
             generate = gr.Button("GENERATE MY ASTRONAUT PORTRAIT", variant="primary")
             gr.Markdown(
-                "For best alignment, use a sharp, front-facing portrait with "
-                "one person, visible hairline and unobstructed facial features. "
-                "Avoid uploading sensitive photographs."
+                "For best results, use a sharp, front-facing portrait with "
+                "one person and unobstructed facial features. Avoid uploading "
+                "sensitive photographs."
             )
 
         with gr.Column(scale=2, min_width=340):
             result = gr.Gallery(
-                label="03 / Compare your original and astronaut portrait",
+                label="03 / Compare your original and generated portrait",
                 columns=2,
                 rows=1,
                 height=430,
@@ -210,7 +194,8 @@ with gr.Blocks(
                 show_share_button=False,
             )
             gr.Markdown(
-                "Review the face carefully before downloading or sharing your portrait."
+                "The complete image is generated by the model. Review identity "
+                "similarity carefully before downloading or sharing."
             )
 
     generate.click(
