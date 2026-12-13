@@ -109,32 +109,36 @@ def list_feed(
         .offset(offset).limit(limit)
     ).all()
 
-    items = []
-    for record in records:
-        likes = db.scalar(
-            select(func.count()).select_from(DiscoveryLike)
-            .where(DiscoveryLike.discovery_id == record.id)
-        ) or 0
-        liked = False
+    record_ids = [record.id for record in records]
+    like_counts: dict[str, int] = {}
+    liked_ids: set[str] = set()
+    if record_ids:
+        count_rows = db.execute(
+            select(DiscoveryLike.discovery_id, func.count(DiscoveryLike.id))
+            .where(DiscoveryLike.discovery_id.in_(record_ids))
+            .group_by(DiscoveryLike.discovery_id)
+        ).all()
+        like_counts = {discovery_id: count for discovery_id, count in count_rows}
         if client_id:
-            liked = db.scalar(
-                select(DiscoveryLike.id).where(
-                    DiscoveryLike.discovery_id == record.id,
+            liked_ids = set(db.scalars(
+                select(DiscoveryLike.discovery_id).where(
+                    DiscoveryLike.discovery_id.in_(record_ids),
                     DiscoveryLike.client_id == client_id,
-                ).limit(1)
-            ) is not None
-        items.append({
-            "id": record.id,
-            "title": record.title,
-            "description": record.description,
-            "image_url": record.image_url,
-            "source": record.source,
-            "date": record.published_date.isoformat() if record.published_date else None,
-            "source_url": record.source_url,
-            "image_credit": record.image_credit,
-            "like_count": likes,
-            "liked": liked,
-        })
+                )
+            ).all())
+
+    items = [{
+        "id": record.id,
+        "title": record.title,
+        "description": record.description,
+        "image_url": record.image_url,
+        "source": record.source,
+        "date": record.published_date.isoformat() if record.published_date else None,
+        "source_url": record.source_url,
+        "image_credit": record.image_credit,
+        "like_count": like_counts.get(record.id, 0),
+        "liked": record.id in liked_ids,
+    } for record in records]
 
     return {
         "items": items,
