@@ -1,44 +1,29 @@
-"""Static contract tests for the isolated PuLID-to-Diffusers adapter."""
+"""Static contract tests for the trained PhotoMaker V2 identity path."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-ADAPTER = ROOT / "pulid_diffusers.py"
 APP = ROOT / "app.py"
 
 
-def test_native_klein_checkpoint_is_loaded_strictly():
-    source = ADAPTER.read_text(encoding="utf-8")
-    assert 'PULID_REPO = "Fayens/Pulid-Flux2"' in source
-    assert 'PULID_FILENAME = "pulid_flux2_klein_v2.safetensors"' in source
-    assert "adapter.load_state_dict(state, strict=True)" in source
-
-
-def test_adapter_fails_closed_on_hidden_width_mismatch():
-    source = ADAPTER.read_text(encoding="utf-8")
-    assert "PuLID width mismatch" in source
-    assert "Refusing an untrained/random projection" in source
-    assert "nn.init.normal_" not in source
-
-
-def test_diffusers_transformer_injection_is_temporarily_restored():
-    source = ADAPTER.read_text(encoding="utf-8")
-    assert 'getattr(transformer, "transformer_blocks", None)' in source
-    assert 'getattr(transformer, "single_transformer_blocks", None)' in source
-    assert "finally:" in source
-    assert "block.forward = original" in source
-
-
-def test_app_extracts_identity_features_and_applies_adapter():
+def test_photomaker_v2_model_and_trained_adapter_are_selected():
     source = APP.read_text(encoding="utf-8")
-    assert "extract_identity_tokens(" in source
-    assert "with apply_pulid_to_transformer(" in source
-    assert "run_image_edit(" in source
+    assert 'BASE_MODEL: Final = "SG161222/RealVisXL_V4.0"' in source
+    assert 'IDENTITY_MODEL: Final = "TencentARC/PhotoMaker-V2"' in source
+    assert 'weight_name="photomaker-v2.bin"' in source
+    assert 'pm_version="v2"' in source
 
 
-def test_obsolete_face_pixel_compositing_module_is_absent():
+def test_identity_embedding_is_passed_into_generation():
+    source = APP.read_text(encoding="utf-8")
+    assert "FaceAnalysis(" in source
+    assert "faces[0].embedding" in source
+    assert "id_embeds=id_embeds" in source
+    assert "input_id_images=[prepared]" in source
+
+
+def test_no_old_broken_klein_pulid_adapter_is_used():
+    source = APP.read_text(encoding="utf-8")
+    assert "Flux2KleinPipeline" not in source
+    assert "load_identity_adapter" not in source
+    assert not (ROOT / "pulid_diffusers.py").exists()
     assert not (ROOT / "face_preservation.py").exists()
-    assert not (ROOT / "tests" / "test_face_preservation.py").exists()
-    for path in ROOT.glob("*.py"):
-        source = path.read_text(encoding="utf-8")
-        assert "composite_original_head(" not in source
-        assert "composite_original_face(" not in source
