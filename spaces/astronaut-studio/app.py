@@ -17,6 +17,7 @@ from PIL import Image, UnidentifiedImageError
 from face_preservation import (
     FACE_MODEL_SHA256,
     FACE_MODEL_URL,
+    build_identity_reference,
     composite_original_head,
     detect_single_face_landmarks,
 )
@@ -102,8 +103,13 @@ def transform(
         except ValueError as exc:
             raise gr.Error(str(exc)) from exc
 
-        progress(0.28, desc="Creating your astronaut portrait")
-        generated = run_image_edit(pipe, prepared, style)
+        progress(0.24, desc="Preparing a dedicated identity reference")
+        identity_reference = build_identity_reference(prepared, face_landmarks)
+
+        progress(0.32, desc="Creating your astronaut portrait")
+        generated = run_image_edit(
+            pipe, prepared, style, identity_reference=identity_reference
+        )
 
         progress(0.72, desc="Mapping the generated head position")
         try:
@@ -156,11 +162,11 @@ with gr.Blocks(
         Turn your own photograph into a realistic astronaut portrait.
         Choose a mission, upload a clear photo, and generate your portrait.
 
-        **Head-preserving editing:** ASTRA maps facial landmarks in both
-        images, aligns the original head to the generated portrait, and restores
-        the original face, hairline and most of the hair region. The suit and
-        environment are generated separately. Alignment is bounded to avoid
-        returning a visibly mismatched face; review every result before sharing.
+        **Identity-guided, head-preserving editing:** ASTRA gives FLUX both
+        your full photograph and a dedicated face close-up as references. It
+        then aligns the original head to the generated portrait and restores
+        the face, hairline and most of the hair region. Review every result
+        before sharing; no generative system can guarantee a perfect match.
         """
     )
 
