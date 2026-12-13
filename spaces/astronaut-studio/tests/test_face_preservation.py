@@ -1,11 +1,12 @@
 """Tests for original-face compositing and face-input validation."""
+import math
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 from PIL import Image
 
-import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from face_preservation import (
     FACE_OVAL_INDICES,
@@ -21,8 +22,8 @@ def make_landmarks():
     for position, index in enumerate(FACE_OVAL_INDICES):
         angle = (2 * 3.141592653589793 * position) / count
         points[index] = SimpleNamespace(
-            x=0.5 + 0.22 * __import__("math").cos(angle),
-            y=0.5 + 0.32 * __import__("math").sin(angle),
+            x=0.5 + 0.22 * math.cos(angle),
+            y=0.5 + 0.32 * math.sin(angle),
         )
     return points
 
