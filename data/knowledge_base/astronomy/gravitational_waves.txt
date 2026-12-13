@@ -1,0 +1,28 @@
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+Topic: Gravitational Waves
+Category: Relativistic Astrophysics
+Source Organization: LIGO Laboratory, Caltech
+Reference: https://www.ligo.caltech.edu/page/what-are-gw
+
+1. WHAT ARE GRAVITATIONAL WAVES?
+Gravitational waves are ripples in spacetime produced when massive objects accelerate in an asymmetric way. General relativity predicts that these waves travel outward at the speed of light and carry energy. Strong detectable signals are produced by events such as mergers of black holes and neutron stars.
+
+2. HOW ARE THEY GENERATED?
+A pair of compact objects orbiting one another loses orbital energy through gravitational radiation. The orbit can shrink, the objects move faster, and the emitted wave frequency and amplitude rise. This increasing-frequency signal is often called a chirp. The final stages can include merger and, for a black-hole binary, a settling remnant.
+
+3. HOW DOES LIGO DETECT THEM?
+Laser Interferometer Gravitational-Wave Observatory detectors use long perpendicular arms and laser light to measure extremely tiny changes in relative arm lengths. A passing gravitational wave stretches one direction while compressing another, producing a measurable interference change. The instrument does not photograph the merging objects; scientists infer properties by comparing the signal with theoretical waveform models.
+
+4. WHAT CAN BE LEARNED?
+Waveforms can constrain the masses, spins, distance, and orbital properties of the merging objects. Signals from neutron-star mergers can be combined with electromagnetic observations to study matter under extreme conditions and the origin of some heavy elements.
+
+5. HISTORICAL SIGNIFICANCE
+LIGO announced the first direct detection of gravitational waves in 2016, from a signal observed in September 2015 and produced by a binary black-hole merger. In 2017, a binary neutron-star merger was observed in gravitational waves and across the electromagnetic spectrum, marking a major multi-messenger astronomy milestone.
+
+6. WHY DOES THIS MATTER?
+Gravitational-wave astronomy provides a way to study the universe that is complementary to telescopes detecting electromagnetic radiation. It can reveal compact-object systems that may be faint or invisible in ordinary light.
+
+7. LIMITATIONS AND OPEN QUESTIONS
+Detectors have finite sensitivity and observe only a portion of the gravitational-wave spectrum. Scientists continue to improve detector sensitivity, waveform models, source localization, and methods for combining gravitational-wave and electromagnetic observations.
+
+Document type: Curated educational reference on gravitational-wave astronomy.
