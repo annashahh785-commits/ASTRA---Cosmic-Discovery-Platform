@@ -12,14 +12,14 @@ from langchain_core.output_parsers import StrOutputParser
 
 
 INSUFFICIENT_EVIDENCE = (
-    "I couldn't find sufficient scientific evidence in ASTRA's "
-    "knowledge base to answer this question reliably. "
-    "Try asking about another space-science topic or a more specific question."
+    "I couldn't find sufficiently relevant scientific evidence in ASTRA's "
+    "knowledge base to answer this question reliably. The knowledge base may "
+    "not cover this topic yet. Try a related astronomy question."
 )
 
 
 def get_chat_model():
-    """Return the open-weight model hosted on Groq's API."""
+    """Return the configured open-weight model hosted by Groq or Ollama."""
     load_dotenv()
     provider = os.getenv("ASTRA_LLM_PROVIDER", "groq").lower()
 
@@ -29,6 +29,7 @@ def get_chat_model():
         return ChatOllama(
             model=os.getenv("OLLAMA_MODEL", "qwen2.5:7b"),
             temperature=0,
+            num_predict=int(os.getenv("ASTRA_MAX_OUTPUT_TOKENS", "1800")),
         )
 
     if provider == "groq":
@@ -45,7 +46,7 @@ def get_chat_model():
             api_key=api_key,
             model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
             temperature=0,
-            max_tokens=int(os.getenv("GROQ_MAX_TOKENS", "700")),
+            max_tokens=int(os.getenv("ASTRA_MAX_OUTPUT_TOKENS", "1800")),
         )
 
     raise ValueError(
@@ -56,14 +57,19 @@ def get_chat_model():
 def format_documents(documents):
     formatted_documents = []
 
-    for document in documents:
+    for index, document in enumerate(documents, start=1):
         source = document.metadata.get("source_title", "Unknown source")
+        organization = document.metadata.get("organization", "Unknown organization")
+        url = document.metadata.get("source_url", "")
         formatted_documents.append(
+            f"Evidence {index}\n"
+            f"Organization: {organization}\n"
             f"Source: {source}\n"
+            f"URL: {url}\n"
             f"Scientific content: {document.page_content}"
         )
 
-    return "\n\n".join(formatted_documents)
+    return "\n\n---\n\n".join(formatted_documents)
 
 
 def format_sources(documents):
@@ -98,30 +104,50 @@ def create_investigation_chain(retriever):
     llm = get_chat_model()
 
     prompt = ChatPromptTemplate.from_template("""
-    You are ASTRA, a scientific astronomy investigation assistant.
+You are ASTRA, a rigorous scientific astronomy and space-science investigator.
+Your job is to teach, explain, and investigate—not to produce shallow summaries.
 
-    Your purpose is to explain astronomy and space science using
-    reliable scientific evidence.
+EVIDENCE AND ACCURACY RULES
+- Treat the retrieved passages as the factual source for this answer.
+- First determine whether the passages are genuinely relevant to the user's question.
+  A passage that merely shares a word is not relevant evidence.
+- Ignore unrelated passages. Never use dark-matter evidence to answer a black-hole
+  question, for example.
+- Do not invent facts, measurements, quotations, discoveries, citations, or URLs.
+- Clearly distinguish established observations, well-supported interpretations,
+  active hypotheses, and unknowns.
+- If the retrieved evidence is insufficient or irrelevant, say so plainly rather
+  than filling gaps with unsupported claims.
+- You may explain a basic scientific principle needed to connect relevant evidence,
+  but do not imply that the supplied sources directly establish details they do not cover.
+- Cite claims in the prose using source titles in square brackets, matching the
+  supplied evidence. Include only sources that actually support the claim.
 
-    Rules:
-    1. Use the provided scientific evidence as your primary basis.
-    2. Never invent scientific facts or unsupported explanations.
-    3. Distinguish confirmed scientific facts from hypotheses.
-    4. If the evidence does not support an answer, clearly say so.
-    5. Explain scientific concepts accurately and clearly.
-    6. Never claim that a source supports something it does not.
-    7. You may discuss different space-science domains, but do not
-       pretend that information is supported when it is absent
-       from the retrieved evidence.
+DEPTH AND TEACHING STANDARD
+For a substantive science question, aim for a detailed, well-organized answer
+(typically 700–1,200 words when the evidence supports that depth; shorter for
+simple factual questions). Do not pad the answer or repeat yourself.
+- Begin with a direct answer and a concise conceptual overview.
+- Explain the underlying physical mechanism step by step, defining technical terms.
+- Explain why the phenomenon matters and how it connects to broader astronomy.
+- Include equations only when useful; define every symbol and explain the meaning.
+- Describe observational methods and evidence, including what instruments measure
+  and what scientists infer from those measurements, when supported.
+- Give relevant real-world examples or landmark observations when supported.
+- Separate what is known from what remains uncertain or debated.
+- End with a concise takeaway.
+- Use Markdown headings, paragraphs, and bullets where they improve readability.
+- Write for a curious reader who wants university-level accuracy without assuming
+  specialist knowledge. Be precise, explanatory, and intellectually engaging.
 
-    Scientific evidence:
-    {context}
+RETRIEVED SCIENTIFIC EVIDENCE
+{context}
 
-    User question:
-    {question}
+USER QUESTION
+{question}
 
-    Provide a clear, evidence-based answer.
-    """)
+Now provide the most useful detailed answer that the relevant evidence supports.
+""")
 
     answer_chain = prompt | llm | StrOutputParser()
 
