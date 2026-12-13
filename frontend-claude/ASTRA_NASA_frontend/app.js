@@ -107,6 +107,8 @@ function discoveryCard(item) {
     if (nav) { const id = nav.getAttribute("href").slice(1); if (document.getElementById(id)) { event.preventDefault(); history.replaceState(null,"",`#${id}`); showPage(id); } }
     const refresh = event.target.closest("[data-refresh-feed]");
     if (refresh) { loadDiscoveries(currentSource); return; }
+    const refreshEvents = event.target.closest("[data-refresh-events]");
+    if (refreshEvents) { loadEvents(); return; }
     const filter = event.target.closest("[data-source]");
     if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
     const prompt = event.target.closest("[data-prompt], [data-question]");
@@ -147,52 +149,38 @@ function discoveryCard(item) {
   });
 
  
-const events = [
-    {
-        date: "16–17 November 2026",
-        name: "Leonids Meteor Shower",
-        type: "Meteor shower",
-        description: "The Leonids are an annual meteor shower associated with Comet Tempel-Tuttle. Peak activity is expected around these dates.",
-        url: "https://science.nasa.gov/solar-system/meteors-meteorites/"
-    },
-    {
-        date: "13–14 December 2026",
-        name: "Geminids Meteor Shower",
-        type: "Meteor shower",
-        description: "The Geminids are one of the year's major meteor showers, known for producing bright and frequent meteors.",
-        url: "https://science.nasa.gov/solar-system/meteors-meteorites/"
-    },
-    {
-        date: "3–4 January 2027",
-        name: "Quadrantids Meteor Shower",
-        type: "Meteor shower",
-        description: "The Quadrantids are an annual meteor shower with a relatively short peak period.",
-        url: "https://science.nasa.gov/solar-system/meteors-meteorites/"
+async function loadEvents() {
+    const targets = [$("#events-list"), $("#home-events")].filter(Boolean);
+    targets.forEach(target => { target.innerHTML = '<div class="loading-state">Loading the latest astronomy calendar…</div>'; });
+    try {
+      const result = await window.ASTRA_API.events();
+      const events = Array.isArray(result.events) ? result.events : [];
+      const markup = events.length ? events.map(event => `
+        <article class="event-row">
+          <span class="event-date">${safe(event.date)}</span>
+          <div>
+            <h3>${safe(event.name)}</h3>
+            <p>${safe(event.description)}</p>
+            <a href="${safe(event.url)}" target="_blank" rel="noopener noreferrer">EVENT DETAILS ↗</a>
+          </div>
+          <span class="event-type">${safe(event.type)}</span>
+        </article>
+      `).join("") : '<div class="loading-state">No upcoming events are currently listed. Check the calendar again soon.</div>';
+      targets.forEach(target => { target.innerHTML = markup; });
+      const status = $("#events-status");
+      if (status) {
+        const updated = result.updated_at ? new Date(result.updated_at).toLocaleString() : "just now";
+        status.textContent = `Calendar source: ${result.source || "Astronomy calendar"} · Checked ${updated}${result.stale ? " · Showing the last cached update" : ""}`;
+      }
+    } catch (error) {
+      const message = '<div class="loading-state">The live event feed is temporarily unavailable. Please try refreshing in a moment.</div>';
+      targets.forEach(target => { target.innerHTML = message; });
+      const status = $("#events-status");
+      if (status) status.textContent = error.message;
     }
-];
+  }
 
-function renderEvents(target) {
-    if (!target) return;
-
-    target.innerHTML = events.map(event => `
-        <div class="event-row">
-            <span class="event-date">${event.date}</span>
-            <div>
-                <h3>${event.name}</h3>
-                <p>${event.description}</p>
-                <a href="${event.url}" target="_blank"
-                   rel="noopener noreferrer">
-                    NASA REFERENCE ↗
-                </a>
-            </div>
-            <span class="event-type">${event.type}</span>
-        </div>
-    `).join("");
-}
-
-renderEvents($("#events-list"));
-renderEvents($("#home-events"));
-
+loadEvents();
 
   const questions=[
     {q:"Why do astronomers infer the presence of dark matter?",a:["It emits bright visible light","Its gravitational effects influence visible matter and light","It blocks all electromagnetic radiation"],correct:1,why:"Evidence includes gravitational effects such as galaxy rotation patterns and gravitational lensing."},
