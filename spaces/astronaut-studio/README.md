@@ -37,7 +37,7 @@ The Face Landmarker asset is downloaded from Google's MediaPipe model storage at
 3. Upload the contents of this directory to the Space repository root.
 4. Wait for the Space to build and load the model.
 5. Test with photographs you own or have explicit permission to use.
-6. From this directory, run `python smoke_test.py --space-url https://YOUR-SPACE.hf.space --image ./your-photo.jpg` to verify a real hosted inference request. The selected photo is uploaded to the Space; only use a photo you are authorised to process.
+6. From this directory, run `python run_space_smoke.py --space-url https://YOUR-SPACE.hf.space --image ./your-photo.jpg` to verify a real hosted inference request. The selected photo is uploaded to the Space; only use a photo you are authorised to process.
 
 ## Important
 
