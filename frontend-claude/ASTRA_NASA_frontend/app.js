@@ -207,5 +207,6 @@ renderEvents($("#home-events"));
     $$(".quiz-option",area).forEach(button=>button.addEventListener("click",()=>{if(answered)return;answered=true;const correct=Number(button.dataset.answer)===q.correct;if(correct)score++;$$(".quiz-option",area).forEach((b,i)=>{b.disabled=true;if(i===q.correct)b.classList.add("selected")});$("#quiz-feedback").innerHTML=`<div class="quiz-feedback">${correct?"Correct.":"Not quite."} ${q.why}<br><br><button class="button button-light" id="quiz-next">${quizIndex===questions.length-1?"See result":"Next question"} <span>→</span></button></div>`;$("#quiz-next").addEventListener("click",()=>{quizIndex++;renderQuiz()});}));
   }
   renderQuiz(); loadDiscoveries("all");
+  window.addEventListener("astra-feed-ready", () => loadDiscoveries("all"));
   const initial=location.hash.slice(1); if(initial)showPage(initial);
 })();
