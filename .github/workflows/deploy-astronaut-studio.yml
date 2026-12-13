@@ -16,8 +16,10 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out ASTRA
+      - name: Check out ASTRA Astronaut Studio source
         uses: actions/checkout@v4
+        with:
+          ref: fix/astronaut-photomaker-v2
 
       - name: Deploy Space files
         env:
