@@ -1,14 +1,15 @@
 gradio==5.49.1
 spaces>=0.37.0
-transformers>=4.57.0
+torch>=2.4.0
+diffusers>=0.30.0,<1.0.0
+transformers>=4.44.0
 accelerate>=1.10.0
 safetensors>=0.6.0
 huggingface_hub>=0.34.0
 pillow>=11.0.0
-git+https://github.com/huggingface/diffusers.git
 numpy>=1.26.4,<2
 Cython<3
 opencv-python-headless>=4.10,<5
 onnxruntime==1.20.1
 insightface==0.7.3
-open_clip_torch==2.32.0
+photomaker @ git+https://github.com/TencentARC/PhotoMaker.git
