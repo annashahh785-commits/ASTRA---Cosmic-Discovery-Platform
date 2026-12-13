@@ -12,13 +12,12 @@ from diffusers import Flux2KleinPipeline
 from PIL import Image, UnidentifiedImageError
 
 from image_utils import prepare_image
-from studio_logic import STYLE_PROMPTS, build_prompt, run_image_edit
+from studio_logic import STYLE_PROMPTS, run_image_edit
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("astra.astronaut_studio")
 
 MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
-
 
 
 # Hugging Face ZeroGPU requires the model to be declared at module scope.
