@@ -1,107 +1,145 @@
-"""ASTRA Astronaut Studio — experimental FLUX.2 Klein image editor.
+""""ASTRA Astronaut Studio — photorealistic image-to-image prototype.
 
-This Space is intentionally isolated from the ASTRA FastAPI application.
-It accepts one image and a fixed style preset; it does not expose arbitrary
-prompts or store a user gallery.
+The model runs in an isolated Hugging Face ZeroGPU Space. ASTRA's main
+FastAPI service does not load the image model or hold a Hugging Face token.
 """
 from __future__ import annotations
 
 import logging
 import os
+import warnings
 from typing import Final
 
 import gradio as gr
 import spaces
 import torch
 from diffusers import Flux2KleinPipeline
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("astra.astronaut_studio")
 
 MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
 MAX_SIDE: Final = 1024
+MAX_PIXELS: Final = 20_000_000
+MAX_UPLOAD_BYTES: Final = 8 * 1024 * 1024
 
+# Presets are deliberately fixed: visitors cannot inject prompts or use the
+# Space as a general-purpose image-generation endpoint.
 STYLE_PROMPTS: Final = {
     "Classic Astronaut": (
-        "Transform the provided photograph into a cinematic, photorealistic "
-        "astronaut portrait in a modern white space suit, with a detailed but "
-        "unobtrusive helmet and a softly visible orbital station background."
+        "Create a photorealistic, premium NASA-style astronaut portrait of "
+        "the exact person in the reference photograph. Dress the person in a "
+        "detailed white extravehicular space suit with realistic fabric, "
+        "stitching, mission patches and life-support details. Place them in "
+        "a spacecraft observation area with Earth softly visible behind them. "
+        "Use a clear, unobstructed, open-face portrait; do not put a visor or "
+        "glass over the face."
     ),
     "Mars Explorer": (
-        "Transform the provided photograph into a photorealistic astronaut "
-        "portrait wearing a realistic exploration suit on the surface of Mars, "
-        "with a distant red landscape and subtle spacecraft details."
+        "Create a photorealistic cinematic portrait of the exact person in "
+        "the reference photograph as a Mars surface explorer. Dress them in "
+        "a realistic advanced exploration suit with subtle mission patches. "
+        "Show a scientifically plausible red Martian landscape and habitat "
+        "in the background. Frame the person from the chest up, with the "
+        "entire face clearly visible and unobstructed; no helmet visor over "
+        "the face."
     ),
     "Orbital Mission": (
-        "Transform the provided photograph into a photorealistic portrait of "
-        "an astronaut inside an orbital spacecraft, with Earth softly visible "
-        "through a window and realistic mission lighting."
+        "Create a photorealistic documentary-style portrait of the exact "
+        "person in the reference photograph aboard an orbital spacecraft. "
+        "Dress them in a realistic flight suit with mission details. Show "
+        "Earth through a spacecraft window, soft natural window light and "
+        "authentic spacecraft details. Keep the person's face fully visible "
+        "and unobstructed; no glass or visor over the face."
     ),
 }
 
 IDENTITY_INSTRUCTIONS: Final = (
-    "CRITICAL EDITING INSTRUCTIONS: Use the input photograph as the identity "
-    "reference. Preserve the same person's recognisable face, facial geometry, "
-    "eye shape, nose, mouth, jawline, skin tone, age appearance, and expression "
-    "as closely as possible. Do not beautify, idealize, age, de-age, or replace "
-    "the person. Keep the face unobstructed, naturally lit, and clearly visible. "
-    "Change clothing, environment, and scene only. The result must remain a "
-    "photorealistic edit of the same person."
+    "IDENTITY PRESERVATION IS THE HIGHEST PRIORITY. Treat the uploaded "
+    "photograph as the source image, not merely inspiration. It must remain "
+    "the same real person. Preserve their facial identity and geometry: "
+    "face shape, jawline, cheeks, forehead, eye shape and spacing, eyebrows, "
+    "nose, lips, ears, skin tone, age appearance, hairstyle, hairline and "
+    "natural expression. Do not beautify, retouch, idealize, stylize, age, "
+    "de-age, change gender presentation, or substitute another face. Keep "
+    "the face natural, sharp, correctly proportioned and clearly recognisable. "
+    "Change the clothing and background only. Photographic realism, natural "
+    "skin texture, realistic anatomy, believable lighting, detailed fabric, "
+    "professional space-agency documentary photography."
 )
 
-# ZeroGPU provides a CUDA-compatible emulation context during Space startup.
-# Keep model initialization at module scope as required by ZeroGPU.
-logger.info("Loading %s", MODEL_ID)
+# Model initialization is intentionally at module scope for ZeroGPU.
+logger.info("Loading image-editing model: %s", MODEL_ID)
 pipe = Flux2KleinPipeline.from_pretrained(
     MODEL_ID,
     torch_dtype=torch.bfloat16,
 )
 pipe.to("cuda")
-logger.info("Model loaded")
+logger.info("Astronaut Studio model loaded")
 
 
-def _prepare_image(image: Image.Image) -> Image.Image:
+def prepare_image(image: Image.Image) -> Image.Image:
+    """Validate and normalise a user image without changing its aspect ratio."""
     if not isinstance(image, Image.Image):
-        raise gr.Error("Please upload a valid image.")
+        raise gr.Error("Upload a JPG, PNG or WebP photograph to continue.")
+
+    if image.width * image.height > MAX_PIXELS:
+        raise gr.Error("This photograph is too large. Please use an image under 20 megapixels.")
 
     image = ImageOps.exif_transpose(image).convert("RGB")
     image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
 
-    # Keep dimensions divisible by 16 for robust diffusion preprocessing.
+    # The model works best with dimensions divisible by 16. Crop only the
+    # trailing edge by at most 15 px rather than stretching the person's face.
     width = max(256, (image.width // 16) * 16)
     height = max(256, (image.height // 16) * 16)
-    if (width, height) != image.size:
-        image = image.resize((width, height), Image.Resampling.LANCZOS)
-
+    if width > image.width or height > image.height:
+        image = image.resize((max(width, image.width), max(height, image.height)), Image.Resampling.LANCZOS)
+    if image.size != (width, height):
+        image = image.crop((0, 0, width, height))
     return image
 
 
 @spaces.GPU(duration=120)
-def transform(image: Image.Image, style: str, consent: bool) -> Image.Image:
+def transform(
+    image: Image.Image,
+    style: str,
+    consent: bool,
+    progress: gr.Progress = gr.Progress(track_tqdm=True),
+):
     if not consent:
         raise gr.Error("Please confirm that you have permission to use this photograph.")
-
     if style not in STYLE_PROMPTS:
-        raise gr.Error("Choose one of the available astronaut styles.")
+        raise gr.Error("Choose one of the available astronaut missions.")
 
     try:
-        prepared = _prepare_image(image)
+        progress(0.08, desc="Preparing your photograph")
+        prepared = prepare_image(image)
         prompt = f"{STYLE_PROMPTS[style]} {IDENTITY_INSTRUCTIONS}"
+
+        progress(0.18, desc="Preparing the astronaut transformation")
         result = pipe(
             image=prepared,
             prompt=prompt,
             num_inference_steps=4,
             guidance_scale=1.0,
         ).images[0]
-        return result.convert("RGB")
+
+        progress(0.96, desc="Finishing your portrait")
+        result = result.convert("RGB")
+        logger.info("Astronaut portrait generated successfully")
+        # Show both images together so users can immediately judge likeness.
+        return [(prepared, "YOUR ORIGINAL"), (result, "YOUR ASTRONAUT PORTRAIT")]
     except gr.Error:
         raise
-    except Exception as exc:  # Do not expose provider internals to visitors.
-        logger.exception("Astronaut image transformation failed")
+    except (UnidentifiedImageError, OSError):
+        raise gr.Error("We could not read that image. Try a different JPG or PNG.")
+    except Exception as exc:
+        logger.exception("Astronaut portrait generation failed")
         raise gr.Error(
-            "Image generation failed. The free GPU may be busy or unavailable. "
-            "Please try again later."
+            "Generation could not be completed. The free GPU may be busy or "
+            "temporarily unavailable. Please try again later."
         ) from exc
 
 
@@ -113,49 +151,70 @@ with gr.Blocks(
         neutral_hue="slate",
     ),
     delete_cache=(3600, 3600),
+    analytics_enabled=False,
 ) as demo:
     gr.Markdown(
         """
-        # 🚀 ASTRA Astronaut Studio
-        Transform a photograph into an astronaut portrait.
+        # ASTRA / ASTRONAUT STUDIO
+        ### See yourself among the stars.
 
-        **Experimental identity-preserving edit:** generated results may still
-        change facial details. Exact identity preservation is not guaranteed.
+        Turn your own photograph into a realistic astronaut portrait.
+        Choose a mission, upload a clear photo, and generate your portrait.
+
+        **Identity-first editing is experimental.** AI image editing can still
+        alter facial details; exact identity preservation cannot be guaranteed.
         """
     )
-    with gr.Row():
-        with gr.Column():
+
+    with gr.Row(equal_height=False):
+        with gr.Column(scale=1, min_width=280):
             source = gr.Image(
-                label="Your photograph",
+                label="01 / Upload your photograph",
                 type="pil",
                 image_mode="RGB",
                 sources=["upload"],
+                height=340,
             )
             style = gr.Radio(
                 choices=list(STYLE_PROMPTS),
                 value="Classic Astronaut",
-                label="Mission style",
+                label="02 / Choose your mission",
             )
             consent = gr.Checkbox(
                 label=(
                     "I own this photograph or have permission to edit it, "
-                    "and I agree to send it to this Hugging Face Space for processing."
+                    "and I consent to its processing by this Hugging Face Space."
                 ),
                 value=False,
             )
-            generate = gr.Button("Generate astronaut portrait", variant="primary")
-        with gr.Column():
-            output = gr.Image(label="Generated portrait", type="pil")
-            note = gr.Markdown(
-                "Your image is processed by this hosted demo. Do not upload "
-                "sensitive photographs. No public gallery is provided."
+            generate = gr.Button("GENERATE MY ASTRONAUT PORTRAIT", variant="primary")
+            gr.Markdown(
+                "Use a clear, front-facing photo with your face unobstructed. "
+                "For privacy, avoid sensitive photographs."
+            )
+
+        with gr.Column(scale=2, min_width=340):
+            result = gr.Gallery(
+                label="03 / Your transformation — compare original and result",
+                columns=2,
+                rows=1,
+                height=430,
+                object_fit="contain",
+                allow_preview=True,
+                show_download_button=True,
+                show_share_button=False,
+            )
+            gr.Markdown(
+                "Your original and generated portrait are shown side by side. "
+                "Review the face carefully before downloading or sharing."
             )
 
     generate.click(
         fn=transform,
         inputs=[source, style, consent],
-        outputs=[output],
+        outputs=[result],
         api_name="transform",
+        show_progress="full",
     )
 
 demo.queue(default_concurrency_limit=1, max_size=8)
