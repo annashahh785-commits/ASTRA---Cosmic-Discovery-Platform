@@ -15,7 +15,8 @@ def test_every_style_builds_an_identity_first_prompt(style):
     assert STYLE_PROMPTS[style] in prompt
     assert "IDENTITY IS THE HIGHEST VISUAL PRIORITY" in prompt
     assert "one and the same real person" in prompt
-    assert "second reference" in prompt
+    assert "second image" in prompt
+    assert "Do not paste, cut out, overlay" in prompt
 
 
 def test_unknown_style_is_rejected():
@@ -63,3 +64,10 @@ def test_image_edit_keeps_single_reference_when_no_identity_crop_is_supplied():
     run_image_edit(fake_pipeline, source, "Classic Astronaut")
     assert calls["image"] is source
     assert "second reference" not in calls["prompt"]
+
+
+
+def test_generated_prompt_requires_a_coherent_whole_image():
+    prompt = build_prompt("Classic Astronaut")
+    assert "face, hair, neck, clothing, lighting" in prompt
+    assert "one coherent generative pass" in prompt
