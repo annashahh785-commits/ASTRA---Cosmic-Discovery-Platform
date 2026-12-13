@@ -42,9 +42,6 @@ FRONTEND_DIR = (
 
 # Mount the website after API routes so /discover, /chat, and /health
 # remain API endpoints while the root serves the ASTRA frontend.
-app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
-
-
 # Live astronomy calendar feed. The upstream ICS calendar is refreshed regularly;
 # this endpoint caches successful responses briefly to avoid repeated requests.
 import re
@@ -137,3 +134,6 @@ def upcoming_events():
         if _events_cache["items"]:
             return {"events": _events_cache["items"], "updated_at": now.isoformat(), "source": "Astrovents", "stale": True}
         raise HTTPException(status_code=502, detail="The live astronomy calendar is temporarily unavailable.") from exc
+
+
+app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
