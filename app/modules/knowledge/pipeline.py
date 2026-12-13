@@ -2,6 +2,7 @@ from app.modules.knowledge.loader import load_document
 from app.modules.knowledge.splitter import split_documents
 from app.modules.knowledge.vector_store import (
     sync_vector_store,
+    get_persist_directory,
 )
 from langchain_chroma import Chroma
 from app.modules.knowledge.embeddings import get_embedding_model
