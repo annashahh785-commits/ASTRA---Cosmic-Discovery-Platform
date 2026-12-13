@@ -1,4 +1,4 @@
-""""ASTRA Astronaut Studio — photorealistic image-to-image prototype.
+"""ASTRA Astronaut Studio — photorealistic image-to-image prototype.
 
 The model runs in an isolated Hugging Face ZeroGPU Space. ASTRA's main
 FastAPI service does not load the image model or hold a Hugging Face token.
@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import logging
 import os
-import warnings
 from typing import Final
 
 import gradio as gr
@@ -22,7 +21,6 @@ logger = logging.getLogger("astra.astronaut_studio")
 MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
 MAX_SIDE: Final = 1024
 MAX_PIXELS: Final = 20_000_000
-MAX_UPLOAD_BYTES: Final = 8 * 1024 * 1024
 
 # Presets are deliberately fixed: visitors cannot inject prompts or use the
 # Space as a general-purpose image-generation endpoint.
@@ -80,26 +78,35 @@ logger.info("Astronaut Studio model loaded")
 
 
 def prepare_image(image: Image.Image) -> Image.Image:
-    """Validate and normalise a user image without changing its aspect ratio."""
+    """Validate, orient, and normalise an image while retaining its proportions."""
     if not isinstance(image, Image.Image):
         raise gr.Error("Upload a JPG, PNG or WebP photograph to continue.")
 
+    if image.width < 64 or image.height < 64:
+        raise gr.Error("Please use a larger photograph (at least 64 × 64 pixels).")
     if image.width * image.height > MAX_PIXELS:
         raise gr.Error("This photograph is too large. Please use an image under 20 megapixels.")
 
     image = ImageOps.exif_transpose(image).convert("RGB")
     image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
 
-    # The model works best with dimensions divisible by 16. Crop only the
-    # trailing edge by at most 15 px rather than stretching the person's face.
+    # Remove source metadata by rebuilding from pixel bytes.
+    image = Image.frombytes("RGB", image.size, image.tobytes())
+
+    # Diffusion models work best with dimensions divisible by 16. A centred
+    # crop avoids stretching facial proportions to force the target size.
     width = max(256, (image.width // 16) * 16)
     height = max(256, (image.height // 16) * 16)
     if width > image.width or height > image.height:
-        image = image.resize((max(width, image.width), max(height, image.height)), Image.Resampling.LANCZOS)
-    if image.size != (width, height):
-        image = image.crop((0, 0, width, height))
-    return image
-
+        scale = max(width / image.width, height / image.height)
+        resized = image.resize(
+            (round(image.width * scale), round(image.height * scale)),
+            Image.Resampling.LANCZOS,
+        )
+        image = resized
+    left = max(0, (image.width - width) // 2)
+    top = max(0, (image.height - height) // 2)
+    return image.crop((left, top, left + width, top + height))
 
 @spaces.GPU(duration=120)
 def transform(
