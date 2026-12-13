@@ -6,6 +6,10 @@ Run from the repository root:
 This script fetches provider data but does not write to the ASTRA database.
 """
 from collections.abc import Callable
+from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from app.modules.discovery.esa_client import get_esa_data
 from app.modules.discovery.nasa_client import get_apod_data
