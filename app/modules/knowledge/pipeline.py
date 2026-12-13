@@ -1,16 +1,5 @@
 from app.modules.knowledge.loader import load_document
 from app.modules.knowledge.splitter import split_documents
-from app.modules.knowledge.vector_store import (
-    sync_vector_store,
-    get_persist_directory,
-)
-from langchain_chroma import Chroma
-from app.modules.knowledge.embeddings import get_embedding_model
-
-
-# A new collection prevents dimension mismatches with the previous
-# OpenAI text-embedding-3-small vectors.
-COLLECTION_NAME = "astra_scientific_knowledge_minilm_v1"
 
 
 def prepare_knowledge_base(source):
@@ -24,15 +13,17 @@ def prepare_knowledge_base(source):
 
 
 def index_knowledge_base(sources):
-    embedding_model = get_embedding_model()
-    vector_store = Chroma(
-        collection_name=COLLECTION_NAME,
-        embedding_function=embedding_model,
-        persist_directory=get_persist_directory(),
-    )
+    """Load and split the local scientific knowledge sources.
+
+    Retrieval is performed locally with BM25, so deployment does not
+    depend on a paid embedding-inference endpoint or persistent disk.
+    """
+    chunks = []
 
     for source in sources:
-        chunks = prepare_knowledge_base(source)
-        sync_vector_store(vector_store, chunks)
+        chunks.extend(prepare_knowledge_base(source))
 
-    return vector_store
+    if not chunks:
+        raise ValueError("The astronomy knowledge base contains no documents.")
+
+    return chunks
