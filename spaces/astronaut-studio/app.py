@@ -20,9 +20,7 @@ logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("astra.astronaut_studio")
 
 MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
-MAX_INPUT_BYTES: Final = 8 * 1024 * 1024
 MAX_SIDE: Final = 1024
-ALLOWED_MODES: Final = {"RGB", "RGBA"}
 
 STYLE_PROMPTS: Final = {
     "Classic Astronaut": (
@@ -67,12 +65,7 @@ def _prepare_image(image: Image.Image) -> Image.Image:
     if not isinstance(image, Image.Image):
         raise gr.Error("Please upload a valid image.")
 
-    if image.mode not in ALLOWED_MODES:
-        image = image.convert("RGB")
-    else:
-        image = image.convert("RGB")
-
-    image = ImageOps.exif_transpose(image)
+    image = ImageOps.exif_transpose(image).convert("RGB")
     image.thumbnail((MAX_SIDE, MAX_SIDE), Image.Resampling.LANCZOS)
 
     # Keep dimensions divisible by 16 for robust diffusion preprocessing.
@@ -119,6 +112,7 @@ with gr.Blocks(
         secondary_hue="violet",
         neutral_hue="slate",
     ),
+    delete_cache=(3600, 3600),
 ) as demo:
     gr.Markdown(
         """
@@ -165,4 +159,4 @@ with gr.Blocks(
     )
 
 demo.queue(default_concurrency_limit=1, max_size=8)
-demo.launch()
+demo.launch(max_file_size="8mb", show_error=False)
