@@ -92,6 +92,25 @@ function discoveryCard(item) {
       if (status) status.textContent = "Discovery service unavailable.";
     }
   }
+  function initialiseAstronautStudio() {
+    const frame = $("#astronaut-studio-frame");
+    const placeholder = $("#astronaut-studio-unconfigured");
+    const configuredUrl = window.ASTRA_CONFIG?.astronautStudioUrl;
+    if (!frame || !placeholder) return;
+    try {
+      const url = new URL(configuredUrl);
+      if (url.protocol !== "https:" || !url.hostname.endsWith(".hf.space")) {
+        throw new Error("Use the HTTPS public Hugging Face Space host.");
+      }
+      frame.src = url.href;
+      frame.hidden = false;
+      placeholder.hidden = true;
+    } catch {
+      frame.hidden = true;
+      placeholder.hidden = false;
+    }
+  }
+
   function showPage(id) {
     const target = document.getElementById(id) ? id : "home";
     $$(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
@@ -209,6 +228,6 @@ renderEvents($("#home-events"));
     area.innerHTML=`<div class="quiz-progress">QUESTION ${String(quizIndex+1).padStart(2,"0")} / ${questions.length}</div><h3 class="quiz-question">${q.q}</h3><div>${q.a.map((a,i)=>`<button class="quiz-option" data-answer="${i}">${String.fromCharCode(65+i)}. ${a}</button>`).join("")}</div><div id="quiz-feedback"></div>`;
     $$(".quiz-option",area).forEach(button=>button.addEventListener("click",()=>{if(answered)return;answered=true;const correct=Number(button.dataset.answer)===q.correct;if(correct)score++;$$(".quiz-option",area).forEach((b,i)=>{b.disabled=true;if(i===q.correct)b.classList.add("selected")});$("#quiz-feedback").innerHTML=`<div class="quiz-feedback">${correct?"Correct.":"Not quite."} ${q.why}<br><br><button class="button button-light" id="quiz-next">${quizIndex===questions.length-1?"See result":"Next question"} <span>→</span></button></div>`;$("#quiz-next").addEventListener("click",()=>{quizIndex++;renderQuiz()});}));
   }
-  renderQuiz(); loadDiscoveries("all");
+  renderQuiz(); loadDiscoveries("all"); initialiseAstronautStudio();
   const initial=location.hash.slice(1); if(initial)showPage(initial);
 })();
