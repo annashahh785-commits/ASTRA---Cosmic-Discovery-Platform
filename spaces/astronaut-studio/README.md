@@ -16,22 +16,24 @@ This Gradio Space is the isolated image-inference component for ASTRA. It is des
 
 ## Generator
 
-`black-forest-labs/FLUX.2-klein-4B` generates the complete astronaut portrait. ASTRA supplies the uploaded photograph and a face close-up as visual references. The returned image is the model's generated output: ASTRA does not paste, restore, or composite original face/head pixels into it.
+`black-forest-labs/FLUX.2-klein-4B` generates the complete astronaut portrait. ASTRA extracts an InsightFace identity embedding and EVA-CLIP visual embedding, converts them into trained PuLID identity tokens, and injects learned identity corrections into the Diffusers FLUX.2 Klein transformer blocks during denoising. The original photo and detected face crop are also supplied as visual references. The returned image is model-generated: ASTRA never pastes, restores, or composites original face/head pixels.
 
 ## Current identity-guidance pipeline
 
 1. Validate and normalize the uploaded photograph.
-2. MediaPipe Face Landmarker verifies that exactly one face is visible and locates a face region.
-3. ASTRA builds a square close-up reference from that face region.
-4. FLUX.2 Klein receives two reference images: the full photograph for overall pose/composition and the face close-up for identity guidance.
-5. The model generates the complete portrait in one pass. Face, hair, neck, suit, lighting and background are all part of the generated image.
-6. The generated image is returned without pixel compositing.
+2. InsightFace detects faces and extracts a 512-dimensional identity embedding. The largest detected face is selected.
+3. EVA-CLIP extracts a 768-dimensional visual feature from the detected face crop.
+4. The trained Klein-specific PuLID IDFormer converts the two embeddings into four identity tokens.
+5. ASTRA injects trained PuLID cross-attention corrections into the Diffusers FLUX.2 Klein double-stream and single-stream transformer blocks during generation.
+6. FLUX.2 Klein generates the complete astronaut portrait. A temporary patch context restores every original transformer forward method in a finally block after inference.
 
-The prompt and two-reference conditioning are guidance, not a biometric identity guarantee. FLUX.2 Klein may still change facial details or produce a lookalike. This implementation intentionally prefers a coherent fully generated portrait over the visibly pasted-face result produced by the previous head-compositing stage.
+The adapter loader uses strict state-dictionary validation. If checkpoint keys or hidden dimensions do not match the running transformer, generation fails rather than silently creating random projections. The output is never composited with source pixels.
 
-## Dedicated identity-adapter investigation
+## Identity and deployment status
 
-A community PuLID implementation now advertises native FLUX.2 Klein weights and uses InsightFace identity embeddings plus EVA-CLIP visual features. Its published implementation is a ComfyUI custom node that patches ComfyUI's FLUX transformer blocks; it is not a drop-in Diffusers adapter. Before adopting it here, ASTRA must validate the transformer architecture, weight dimensions, inference hooks, ZeroGPU memory/runtime requirements, dependency compatibility and licensing in an isolated prototype. Do not assume the ComfyUI node can safely be imported into this Diffusers Space.
+This is an experimental Diffusers port of the published PuLID-Flux2 Klein architecture. The upstream reference implementation is a ComfyUI extension, so this port must pass hosted inference validation before it can be called production-ready. Automated tests can verify the injection contract and restoration behavior, but only real GPU runs can establish whether the trained checkpoint, current Diffusers version, and ZeroGPU runtime are compatible and whether identity similarity is acceptable.
+
+The additional runtime dependencies are InsightFace with CPU ONNX Runtime, EVA-CLIP, and the 1.36 GB native Klein PuLID checkpoint. First use may take longer while the face models and checkpoint are downloaded and cached. ZeroGPU has daily quotas and may queue requests.
 
 References:
 - PuLID FLUX.2 implementation: https://github.com/iFayens/ComfyUI-PuLID-Flux2
