@@ -1,0 +1,43 @@
+name: Deploy Astronaut Studio to Hugging Face
+
+on:
+  push:
+    branches:
+      - fix/astronaut-photomaker-v2
+    paths:
+      - "spaces/astronaut-studio/**"
+      - ".github/workflows/deploy-astronaut-studio.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out ASTRA
+        uses: actions/checkout@v4
+
+      - name: Deploy Space files
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HF_TOKEN}" ]; then
+            echo "HF_TOKEN repository secret is missing."
+            exit 1
+          fi
+
+          git clone "https://user:${HF_TOKEN}@huggingface.co/spaces/annashahh785/astra-astronaut-studio.git" /tmp/astronaut-space
+          cp -R spaces/astronaut-studio/. /tmp/astronaut-space/
+          cd /tmp/astronaut-space
+          git config user.name "ASTRA Deployment"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Hugging Face Space already matches this branch."
+          else
+            git commit -m "Deploy ASTRA Astronaut Studio from GitHub"
+            git push origin HEAD:main
+          fi
