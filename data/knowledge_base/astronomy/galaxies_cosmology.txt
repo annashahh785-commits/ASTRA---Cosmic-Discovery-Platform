@@ -1,0 +1,31 @@
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+Topic: Galaxies and Cosmology
+Category: Extragalactic Astronomy
+Source Organization: NASA
+Reference: https://science.nasa.gov/universe/galaxies/
+
+1. WHAT IS A GALAXY?
+A galaxy is a gravitationally bound system containing stars, stellar remnants, gas, dust, and dark matter. Galaxies range from small dwarf systems to giant galaxies containing hundreds of billions of stars. The Milky Way is the galaxy that contains our Solar System.
+
+2. GALAXY STRUCTURE
+Common broad categories include spiral, elliptical, and irregular galaxies. Spiral galaxies have disks and spiral structure; elliptical galaxies have smoother, often older stellar populations; irregular galaxies lack a simple regular shape. Real galaxies can have complex histories and mixed features.
+
+3. HOW GALAXIES EVOLVE
+Galaxies change as gas cools and forms stars, stars age and return material to space, and galaxies interact or merge. Supermassive black holes in galactic centers can influence surrounding gas through energetic feedback. The relative importance of these processes varies across cosmic history.
+
+4. REDSHIFT AND EXPANSION
+Light from distant galaxies is often shifted toward longer wavelengths. For sufficiently distant galaxies, cosmological redshift is related to the expansion of space during the light's journey. Measuring redshifts and distances helps astronomers study how the universe expands over time.
+
+5. HUBBLE–Lemaître RELATION
+On large scales in the nearby universe, the average recession speed of galaxies is approximately proportional to their distance. This relation is evidence that the universe is expanding. It does not mean that every galaxy is moving away from every other object locally; gravitationally bound systems such as the Solar System and the Milky Way do not expand with the cosmic scale in this simple way.
+
+6. COSMIC MICROWAVE BACKGROUND
+The cosmic microwave background is relic radiation released when the early universe became transparent, about 380,000 years after the Big Bang. Its tiny temperature variations preserve information about the early universe and the seeds from which large-scale structure developed.
+
+7. DARK MATTER AND DARK ENERGY
+Dark matter is inferred from gravitational effects and helps explain galaxy dynamics and the growth of cosmic structure. Dark energy is the name given to whatever is driving the observed accelerated expansion of the universe. Their physical identities remain unknown, and they are distinct concepts.
+
+8. OPEN QUESTIONS
+Important questions include the nature of dark matter and dark energy, the rate of cosmic expansion, the formation of the first galaxies, and how galaxies and their central black holes co-evolve.
+
+Document type: Curated educational reference on galaxies and the expanding universe.
