@@ -9,13 +9,12 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from functools import lru_cache
-from pathlib import Path
 from threading import RLock
 from typing import Any, Iterator
 
 import numpy as np
 import torch
-from PIL import Image
+from PIL import Image, ImageOps
 from torch import nn
 from torch.nn import functional as F
 from safetensors.torch import load_file
@@ -190,11 +189,9 @@ def extract_identity_tokens(image: Image.Image, adapter: PuLIDFlux2, device: tor
         if clip_embed.ndim == 3:
             clip_embed = clip_embed[:, 0, :]
         clip_embed = clip_embed.to(device=device, dtype=torch.bfloat16)
-        if adapter.dim != int(id_embed.shape[-1] * 0 + adapter.dim):
-            raise RuntimeError("Invalid PuLID adapter dimensions.")
         tokens = adapter.id_former(id_embed, clip_embed)
         tokens = F.normalize(tokens, p=2, dim=-1)
-    reference = crop.resize((512, 512), Image.Resampling.LANCZOS)
+    reference = ImageOps.pad(crop, (512, 512), method=Image.Resampling.LANCZOS)
     return tokens, reference
 
 
