@@ -21,7 +21,9 @@ STYLE_PROMPTS = {
         "in the reference photograph aboard an orbital spacecraft. Dress "
         "them in a realistic flight suit. Show Earth through a spacecraft "
         "window and natural window light. Keep the face fully visible and "
-        "unobstructed; no glass or visor over the face."
+        "unobstructed; no glass or visor over the face. Keep the head "
+        "position, head size, camera angle and crop aligned with the "
+        "reference; do not rotate, zoom or reposition the person's head."
     ),
 }
 
