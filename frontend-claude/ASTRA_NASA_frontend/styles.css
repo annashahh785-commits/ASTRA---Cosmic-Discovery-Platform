@@ -21,3 +21,95 @@
     background-size: cover !important;
     background-position: center !important;
 }
+
+/* ASTRA UI/UX refinement — responsive polish, interaction clarity, and accessibility */
+:root {
+  --focus-ring: #9bd8f0;
+  --surface-glass: rgba(9, 18, 30, .88);
+}
+html { scroll-padding-top: 92px; }
+body { text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased; }
+a, button { -webkit-tap-highlight-color: transparent; }
+a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 4px;
+}
+.site-header {
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 10px 30px rgba(0,0,0,.12);
+}
+.brand { flex-shrink: 0; }
+.brand-mark { transform: none; border-radius: 50%; position: relative; }
+.brand-mark::after {
+  content: ""; position: absolute; width: 5px; height: 5px;
+  border-radius: 50%; background: var(--cyan); right: -3px; top: 2px;
+  box-shadow: 0 0 12px rgba(114,185,214,.8);
+}
+.main-nav a { padding: 10px 0; }
+.main-nav a:hover { color: #d7effa; }
+.button, .filter, .topic-link, .quiz-option, .domain-card, .discovery-card {
+  transition: border-color .2s ease, background-color .2s ease, transform .2s ease, box-shadow .2s ease;
+}
+.button { border-radius: 2px; }
+.button:disabled { opacity: .58; cursor: wait; }
+.button-light:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,.2); }
+.discovery-card {
+  overflow: hidden; border: 1px solid var(--line); background: #0b1421;
+}
+.discovery-card:hover { border-color: rgba(114,185,214,.55); transform: translateY(-3px); }
+.discovery-image { background-color: #101d2c; }
+.discovery-copy { padding: 22px; }
+.discovery-copy h3 { line-height: 1.35; }
+.discovery-copy > a {
+  display: inline-flex; margin-top: 10px; color: #b9d8e8;
+  font: 9px var(--mono); letter-spacing: .08em;
+}
+.discovery-copy > a:hover { color: white; }
+.discovery-details { margin-top: 12px; color: #aebdca; font-size: 11px; }
+.discovery-details summary { cursor: pointer; color: #b9d8e8; font: 8px var(--mono); letter-spacing: .08em; }
+.discovery-details p { margin: 10px 0 0; }
+.filter { border-radius: 2px; }
+.filter:hover { border-color: rgba(114,185,214,.65); color: white; }
+.status-line { min-height: 1.5em; line-height: 1.6; color: #a8bac9; font-size: 9px; }
+.loading-state {
+  grid-column: 1 / -1; padding: 28px; border: 1px dashed rgba(185,205,225,.24);
+  background: rgba(12,21,35,.55); color: #b4c3d0; font: 10px var(--mono);
+}
+.chat-workspace { border-radius: 3px; overflow: hidden; }
+.chat-form textarea { border-radius: 2px; line-height: 1.6; }
+.chat-form textarea::placeholder { color: #8293a4; }
+.chat-form textarea:focus { box-shadow: 0 0 0 3px rgba(114,185,214,.12); }
+.chat-top { gap: 14px; flex-wrap: wrap; }
+.assistant-message, .user-message { border-radius: 3px; }
+.source-list a:hover { color: white; }
+.event-row { border-bottom: 1px solid var(--line); }
+.event-row a { color: #b9d8e8; font: 8px var(--mono); letter-spacing: .08em; }
+.event-row a:hover { color: white; }
+.quiz-option:disabled { cursor: default; opacity: .9; }
+.quiz-option:not(:disabled):hover { transform: translateX(3px); border-color: var(--cyan); }
+.site-footer { border-top: 1px solid var(--line); }
+.footer-nav a:hover { color: white; }
+@media (max-width: 1050px) {
+  .main-nav { gap: 12px; }
+  .main-nav a { font-size: 9px; }
+}
+@media (max-width: 760px) {
+  html { scroll-padding-top: 72px; }
+  .main-nav { box-shadow: 0 18px 30px rgba(0,0,0,.35); }
+  .main-nav a { font-size: 12px; }
+  .hero-actions { align-items: flex-start; flex-direction: column; gap: 18px; }
+  .hero-foot { flex-wrap: wrap; }
+  .filter-row .filters { display: flex; flex-wrap: wrap; gap: 8px; }
+  .filter { min-height: 38px; }
+  .chat-form-bottom { gap: 12px; align-items: flex-start; }
+  .chat-form-bottom .button { flex-shrink: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+}
