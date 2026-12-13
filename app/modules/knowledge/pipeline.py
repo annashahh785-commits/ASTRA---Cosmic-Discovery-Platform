@@ -26,7 +26,7 @@ def index_knowledge_base(sources):
     vector_store = Chroma(
         collection_name="astra_scientific_knowledge",
         embedding_function=embedding_model,
-        persist_directory="data/vector_store"
+        persist_directory=get_persist_directory()
     )
 
     for source in sources:
