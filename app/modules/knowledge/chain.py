@@ -21,8 +21,9 @@ INSUFFICIENT_EVIDENCE = (
 def get_chat_model():
     """Return the configured open-weight chat model.
 
-    Hugging Face is the production default. Ollama is available for local
-    development without a hosted inference API.
+    Hugging Face's current OpenAI-compatible router is used for production.
+    The OpenAI-compatible client library does not require an OpenAI API key;
+    the Hugging Face inference token authenticates the request.
     """
     load_dotenv()
     provider = os.getenv("ASTRA_LLM_PROVIDER", "huggingface").lower()
@@ -36,7 +37,7 @@ def get_chat_model():
         )
 
     if provider == "huggingface":
-        from langchain_huggingface import ChatHuggingFace, HuggingFaceEndpoint
+        from langchain_openai import ChatOpenAI
 
         token = os.getenv("HUGGINGFACEHUB_API_TOKEN") or os.getenv("HF_TOKEN")
         if not token:
@@ -45,17 +46,16 @@ def get_chat_model():
                 "or set ASTRA_LLM_PROVIDER=ollama for local development."
             )
 
-        endpoint = HuggingFaceEndpoint(
-            repo_id=os.getenv(
+        return ChatOpenAI(
+            base_url="https://router.huggingface.co/v1",
+            api_key=token,
+            model=os.getenv(
                 "HF_MODEL_ID",
                 "Qwen/Qwen2.5-7B-Instruct",
             ),
-            task="text-generation",
-            max_new_tokens=int(os.getenv("HF_MAX_NEW_TOKENS", "700")),
-            do_sample=False,
-            huggingfacehub_api_token=token,
+            temperature=0,
+            max_tokens=int(os.getenv("HF_MAX_NEW_TOKENS", "700")),
         )
-        return ChatHuggingFace(llm=endpoint)
 
     raise ValueError(
         "Unsupported ASTRA_LLM_PROVIDER. Choose 'huggingface' or 'ollama'."
