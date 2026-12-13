@@ -113,3 +113,9 @@ a:focus-visible, button:focus-visible, textarea:focus-visible, summary:focus-vis
     transition-duration: .01ms !important;
   }
 }
+.skip-link {
+  position: fixed; z-index: 1000; left: 16px; top: 12px;
+  padding: 10px 14px; background: #eaf0f4; color: #101b28;
+  transform: translateY(-160%); font: 10px var(--mono);
+}
+.skip-link:focus { transform: translateY(0); }
