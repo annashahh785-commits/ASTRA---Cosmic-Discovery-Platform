@@ -10,10 +10,12 @@ import spaces
 import gradio as gr
 import torch
 from diffusers import EulerDiscreteScheduler, T2IAdapter
-from huggingface_hub import hf_hub_download
-from photomaker import FaceAnalysis2, analyze_faces
 from PIL import Image, UnidentifiedImageError
-from photomaker import PhotoMakerStableDiffusionXLAdapterPipeline
+from photomaker import (
+    FaceAnalysis2,
+    PhotoMakerStableDiffusionXLAdapterPipeline,
+    analyze_faces,
+)
 
 from image_utils import prepare_image
 
