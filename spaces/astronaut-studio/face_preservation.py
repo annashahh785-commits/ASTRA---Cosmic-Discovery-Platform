@@ -161,9 +161,11 @@ def build_identity_reference(
     side = int(round(max(face_width * 2.0, face_height * 1.85)))
     center_x = (x0 + x1) / 2.0
     center_y = (y0 + y1) / 2.0 - face_height * 0.08
-    left = int(round(center_x - side / 2))
-    top = int(round(center_y - side / 2))
-    crop = source.crop((left, top, left + side, top + side))
+    left = max(0, int(round(center_x - side / 2)))
+    top = max(0, int(round(center_y - side / 2)))
+    right = min(source.width, left + side)
+    bottom = min(source.height, top + side)
+    crop = source.crop((left, top, right, bottom))
     return ImageOps.pad(
         crop,
         (output_size, output_size),
