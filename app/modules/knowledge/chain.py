@@ -19,14 +19,9 @@ INSUFFICIENT_EVIDENCE = (
 
 
 def get_chat_model():
-    """Return the configured open-weight chat model.
-
-    Hugging Face's current OpenAI-compatible router is used for production.
-    The OpenAI-compatible client library does not require an OpenAI API key;
-    the Hugging Face inference token authenticates the request.
-    """
+    """Return the open-weight model hosted on Groq's API."""
     load_dotenv()
-    provider = os.getenv("ASTRA_LLM_PROVIDER", "huggingface").lower()
+    provider = os.getenv("ASTRA_LLM_PROVIDER", "groq").lower()
 
     if provider == "ollama":
         from langchain_ollama import ChatOllama
@@ -36,29 +31,25 @@ def get_chat_model():
             temperature=0,
         )
 
-    if provider == "huggingface":
+    if provider == "groq":
         from langchain_openai import ChatOpenAI
 
-        token = os.getenv("HUGGINGFACEHUB_API_TOKEN") or os.getenv("HF_TOKEN")
-        if not token:
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
             raise RuntimeError(
-                "Set HUGGINGFACEHUB_API_TOKEN for hosted Hugging Face inference, "
-                "or set ASTRA_LLM_PROVIDER=ollama for local development."
+                "Set GROQ_API_KEY to enable Groq-hosted open-weight inference."
             )
 
         return ChatOpenAI(
-            base_url="https://router.huggingface.co/v1",
-            api_key=token,
-            model=os.getenv(
-                "HF_MODEL_ID",
-                "Qwen/Qwen2.5-7B-Instruct",
-            ),
+            base_url="https://api.groq.com/openai/v1",
+            api_key=api_key,
+            model=os.getenv("GROQ_MODEL", "openai/gpt-oss-20b"),
             temperature=0,
-            max_tokens=int(os.getenv("HF_MAX_NEW_TOKENS", "700")),
+            max_tokens=int(os.getenv("GROQ_MAX_TOKENS", "700")),
         )
 
     raise ValueError(
-        "Unsupported ASTRA_LLM_PROVIDER. Choose 'huggingface' or 'ollama'."
+        "Unsupported ASTRA_LLM_PROVIDER. Choose 'groq' or 'ollama'."
     )
 
 
