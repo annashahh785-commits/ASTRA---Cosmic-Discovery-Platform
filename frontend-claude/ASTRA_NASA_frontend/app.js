@@ -210,4 +210,20 @@ renderEvents($("#home-events"));
   }
   renderQuiz(); loadDiscoveries("all");
   const initial=location.hash.slice(1); if(initial)showPage(initial);
+
+  // Subtle entrance reveals for editorial sections and content cards.
+  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const revealTargets = $(".section-heading, .intro-strip, .feature-story, .domain-card, .science-card, .mystery-banner, .lab-preview, .event-row");
+    revealTargets.forEach(element => element.classList.add("astra-reveal"));
+    const revealObserver = new IntersectionObserver(entries => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add("astra-visible");
+          revealObserver.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: "0px 0px -35px 0px" });
+    revealTargets.forEach(element => revealObserver.observe(element));
+  }
+
 })();
