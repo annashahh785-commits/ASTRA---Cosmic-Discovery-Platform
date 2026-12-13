@@ -1,0 +1,34 @@
+---
+title: ASTRA Astronaut Studio
+emoji: 🚀
+colorFrom: indigo
+colorTo: purple
+sdk: gradio
+sdk_version: 5.49.1
+app_file: app.py
+pinned: false
+---
+
+# ASTRA Astronaut Studio — inference prototype
+
+This Gradio Space is the isolated image-inference component for ASTRA. It is designed for Hugging Face ZeroGPU.
+
+## Model
+
+`black-forest-labs/FLUX.2-klein-4B` (Apache-2.0). It supports image editing, but it does **not** guarantee exact facial identity preservation. Evaluate outputs before describing the feature as identity-preserving.
+
+## Deploy
+
+1. Create a new Hugging Face Space using the Gradio SDK.
+2. Select **ZeroGPU** hardware in Space settings.
+3. Upload the contents of this directory to the Space repository root.
+4. Wait for the Space to build and load the model.
+5. Test with photographs you own or have explicit permission to use.
+
+## Important
+
+- This is an experimental prototype, not a production service.
+- The Space receives uploaded photographs for processing. Do not upload sensitive images.
+- Do not expose a private Space token in frontend code.
+- ZeroGPU is quota-limited and may queue requests or be temporarily unavailable.
+- The app offers fixed astronaut styles rather than unrestricted prompts.
