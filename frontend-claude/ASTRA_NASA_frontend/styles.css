@@ -21,3 +21,17 @@
     background-size: cover !important;
     background-position: center !important;
 }
+/* ASTRA Astronaut Studio */
+.page-hero-astronaut{background-image:url("https://images-assets.nasa.gov/image/PIA14890/PIA14890~orig.jpg")}
+.astronaut-studio-wrap{padding-top:58px}
+.astronaut-studio-heading{display:flex;justify-content:space-between;align-items:start;gap:30px;margin-bottom:28px}
+.astronaut-studio-heading h2{font:500 clamp(28px,3.5vw,42px)/1.2 var(--display);margin:12px 0}
+.astronaut-studio-heading p{max-width:660px;color:var(--muted);font-size:12px;line-height:1.9}
+.studio-connect-state{padding:42px;border:1px solid var(--line);background:linear-gradient(135deg,#0c1b2d,#080d16);max-width:850px}
+.studio-connect-state h3{font:500 25px var(--display);margin:18px 0 10px}
+.studio-connect-state p{font-size:12px;color:var(--muted);line-height:1.9}
+.studio-connect-state code{color:#c8deed}
+.astronaut-studio-frame{display:block;width:100%;height:900px;border:1px solid var(--line);background:#080d16}
+.astronaut-studio-frame[hidden],.studio-connect-state[hidden]{display:none}
+.studio-privacy-note{font-size:10px;color:#8493a4;margin-top:18px}
+@media(max-width:760px){.astronaut-studio-heading{flex-direction:column}.studio-connect-state{padding:25px 20px}.astronaut-studio-frame{height:1050px}}
