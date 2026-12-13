@@ -7,14 +7,18 @@ STYLE_PROMPTS = {
         "the reference photograph. Dress them in a detailed white astronaut "
         "suit with realistic fabric, stitching and mission patches. Show a "
         "spacecraft observation area with Earth behind them. Keep the face "
-        "open, clear and unobstructed; no visor over the face."
+        "open, clear and unobstructed; no visor over the face. Keep the head "
+        "position, head size, camera angle and crop aligned with the "
+        "reference; do not rotate, zoom or reposition the person's head."
     ),
     "Mars Explorer": (
         "Create a photorealistic portrait of the exact person in the "
         "reference photograph as a Mars surface explorer. Add a realistic "
         "advanced exploration suit and a scientifically plausible Martian "
         "landscape. Frame chest-up; keep the entire face visible and "
-        "unobstructed, with no helmet visor over the face."
+        "unobstructed, with no helmet visor over the face. Keep the head "
+        "position, head size, camera angle and crop aligned with the "
+        "reference; do not rotate, zoom or reposition the person's head."
     ),
     "Orbital Mission": (
         "Create a photorealistic documentary portrait of the exact person "
