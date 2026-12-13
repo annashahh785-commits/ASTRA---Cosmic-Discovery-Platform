@@ -55,9 +55,9 @@ _EVENTS_ICS_URL = "https://astrovents.com/api/v1/calendar.ics?filter=featured&la
 
 
 @app.get("/events")
-def upcoming_events():
+def upcoming_events(refresh: bool = False):
     now = datetime.now(timezone.utc)
-    if _events_cache["expires"] > time.monotonic():
+    if not refresh and _events_cache["expires"] > time.monotonic():
         return {"events": _events_cache["items"], "updated_at": now.isoformat(), "source": "Astrovents"}
 
     try:
