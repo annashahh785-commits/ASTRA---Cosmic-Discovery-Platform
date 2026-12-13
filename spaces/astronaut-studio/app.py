@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import os
+import traceback
 from typing import Final
 
 import numpy as np
@@ -176,7 +177,7 @@ def transform(
         # or checkpoint error as a busy GPU.
         # Include the exception message and stage so a failed hosted inference
         # can be diagnosed from the UI without asking the user to open logs.
-        detail = str(exc).strip() or "No additional exception message was provided."
+        detail = traceback.format_exc()[-12000:]
         raise gr.Error(
             f"Astronaut generation failed during {stage} "
             f"({type(exc).__name__}): {detail}"
