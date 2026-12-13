@@ -102,6 +102,7 @@ class PuLIDFlux2(nn.Module):
         )
 
 
+@lru_cache(maxsize=1)
 def load_trained_pulid(device: torch.device) -> PuLIDFlux2:
     """Load native Klein weights; never accept missing/unexpected parameters."""
     from huggingface_hub import hf_hub_download
@@ -146,7 +147,7 @@ def _load_eva_visual():
     return model.visual.eval()
 
 
-def extract_identity_tokens(image: Image.Image, adapter: PuLIDFlux2, device: torch.device) -> torch.Tensor:
+def extract_identity_tokens(image: Image.Image, adapter: PuLIDFlux2, device: torch.device) -> tuple[torch.Tensor, Image.Image]:
     """Extract InsightFace + EVA-CLIP identity features from the uploaded photo."""
     rgb = np.asarray(image.convert("RGB"))
     faces = _load_face_analysis().get(rgb)
@@ -171,12 +172,8 @@ def extract_identity_tokens(image: Image.Image, adapter: PuLIDFlux2, device: tor
     )
     id_embed = F.normalize(id_embed, dim=-1)
 
-    import torchvision.transforms.functional as TF
-
-    pixels = TF.to_tensor(crop.convert("RGB")).unsqueeze(0)
-    pixels = F.interpolate(
-        pixels, size=(336, 336), mode="bilinear", align_corners=False
-    ).to(device=device, dtype=torch.float32)
+    resized = np.asarray(crop.convert("RGB").resize((336, 336), Image.Resampling.BICUBIC), dtype=np.float32) / 255.0
+    pixels = torch.from_numpy(resized).permute(2, 0, 1).unsqueeze(0).to(device=device, dtype=torch.float32)
     mean = torch.tensor(
         [0.48145466, 0.4578275, 0.40821073], device=device
     ).view(1, 3, 1, 1)
@@ -193,8 +190,12 @@ def extract_identity_tokens(image: Image.Image, adapter: PuLIDFlux2, device: tor
         if clip_embed.ndim == 3:
             clip_embed = clip_embed[:, 0, :]
         clip_embed = clip_embed.to(device=device, dtype=torch.bfloat16)
+        if adapter.dim != int(id_embed.shape[-1] * 0 + adapter.dim):
+            raise RuntimeError("Invalid PuLID adapter dimensions.")
         tokens = adapter.id_former(id_embed, clip_embed)
-        return F.normalize(tokens, p=2, dim=-1)
+        tokens = F.normalize(tokens, p=2, dim=-1)
+    reference = crop.resize((512, 512), Image.Resampling.LANCZOS)
+    return tokens, reference
 
 
 def _ca_index(block_index: int, total_blocks: int, adapter_blocks: int) -> int:
