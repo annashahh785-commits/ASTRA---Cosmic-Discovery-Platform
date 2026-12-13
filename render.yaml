@@ -16,6 +16,6 @@ services:
       - key: HF_MODEL_ID
         value: Qwen/Qwen2.5-7B-Instruct
       - key: ASTRA_EMBEDDING_MODEL
-        value: sentence-transformers/all-MiniLM-L6-v2
-      - key: ASTRA_EMBEDDING_DEVICE
-        value: cpu
+        value: BAAI/bge-small-en-v1.5
+      - key: ASTRA_EMBEDDING_THREADS
+        value: "2"
