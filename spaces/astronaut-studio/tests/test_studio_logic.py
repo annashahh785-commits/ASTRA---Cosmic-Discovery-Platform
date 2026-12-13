@@ -13,8 +13,8 @@ from studio_logic import STYLE_PROMPTS, build_prompt, run_image_edit
 def test_every_style_builds_an_identity_first_prompt(style):
     prompt = build_prompt(style)
     assert STYLE_PROMPTS[style] in prompt
-    assert "IDENTITY PRESERVATION IS THE HIGHEST PRIORITY" in prompt
-    assert "same person's facial identity" in prompt
+    assert "IDENTITY IS THE HIGHEST VISUAL PRIORITY" in prompt
+    assert "one and the same real person" in prompt
     assert "second reference" in prompt
 
 
