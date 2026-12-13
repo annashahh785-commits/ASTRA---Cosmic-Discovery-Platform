@@ -140,6 +140,10 @@ def transform(
         progress(0.42, desc="Generating a complete astronaut portrait")
         result = pipe(
             prompt=prompt,
+            # The adapter pipeline cannot infer dimensions when image=None.
+            # Set explicit SDXL output dimensions for text-to-image generation.
+            height=1024,
+            width=1024,
             input_id_images=[prepared],
             id_embeds=id_embeds,
             negative_prompt=NEGATIVE_PROMPT,
