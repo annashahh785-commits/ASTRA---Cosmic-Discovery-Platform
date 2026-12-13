@@ -13,14 +13,91 @@ import gradio as gr
 import spaces
 import torch
 from diffusers import Flux2KleinPipeline
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
+from image_utils import prepare_image
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("astra.astronaut_studio")
 
 MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
-MAX_SIDE: Final = 1024
-MAX_PIXELS: Final = 20_000_000
+
+# Presets are deliberately fixed: visitors cannot inject prompts or use the
+# Space as a general-purpose image-generation endpoint.
+STYLE_PROMPTS: Final = {
+    "Classic Astronaut": (
+        "Create a photorealistic, premium NASA-style astronaut portrait of "
+        "the exact person in the reference photograph. Dress the person in a "
+        "detailed white extravehicular space suit with realistic fabric, "
+        "stitching, mission patches and life-support details. Place them in "
+        "a spacecraft observation area with Earth softly visible behind them. "
+        "Use a clear, unobstructed, open-face portrait; do not put a visor or "
+        "glass over the face."
+    ),
+    "Mars Explorer": (
+        "Create a photorealistic cinematic portrait of the exact person in "
+        "the reference photograph as a Mars surface explorer. Dress them in "
+        "a realistic advanced exploration suit with subtle mission patches. "
+        "Show a scientifically plausible red Martian landscape and habitat "
+        "in the background. Frame the person from the chest up, with the "
+        "entire face clearly visible and unobstructed; no helmet visor over "
+        "the face."
+    ),
+    "Orbital Mission": (
+        "Create a photorealistic documentary-style portrait of the exact "
+        "person in the reference photograph aboard an orbital spacecraft. "
+        "Dress them in a realistic flight suit with mission details. Show "
+        "Earth through a spacecraft window, soft natural window light and "
+        "authentic spacecraft details. Keep the person's face fully visible "
+        "and unobstructed; no glass or visor over the face."
+    ),
+}
+
+IDENTITY_INSTRUCTIONS: Final = (
+    "IDENTITY PRESERVATION IS THE HIGHEST PRIORITY. Treat the uploaded "
+    "photograph as the source image, not merely inspiration. It must remain "
+    "the same real person. Preserve their facial identity and geometry: "
+    "face shape, jawline, cheeks, forehead, eye shape and spacing, eyebrows, "
+    "nose, lips, ears, skin tone, age appearance, hairstyle, hairline and "
+    "natural expression. Do not beautify, retouch, idealize, stylize, age, "
+    "de-age, change gender presentation, or substitute another face. Keep "
+    "the face natural, sharp, correctly proportioned and clearly recognisable. "
+    "Change the clothing and background only. Photographic realism, natural "
+    "skin texture, realistic anatomy, believable lighting, detailed fabric, "
+    "professional space-agency documentary photography."
+)
+
+# Model initialization is intentionally at module scope for ZeroGPU.
+logger.info("Loading image-editing model: %s", MODEL_ID)
+pipe = Flux2KleinPipeline.from_pretrained(
+    MODEL_ID,
+    torch_dtype=torch.bfloat16,
+)
+pipe.to("cuda")
+logger.info("Astronaut Studio model loaded")
+
+
+""ASTRA Astronaut Studio — photorealistic image-to-image prototype.
+
+The model runs in an isolated Hugging Face ZeroGPU Space. ASTRA's main
+FastAPI service does not load the image model or hold a Hugging Face token.
+"""
+from __future__ import annotations
+
+import logging
+import os
+from typing import Final
+
+import gradio as gr
+import spaces
+import torch
+from diffusers import Flux2KleinPipeline
+from PIL import Image, UnidentifiedImageError
+from image_utils import prepare_image
+
+logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
+logger = logging.getLogger("astra.astronaut_studio")
+
+MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
 
 # Presets are deliberately fixed: visitors cannot inject prompts or use the
 # Space as a general-purpose image-generation endpoint.
