@@ -17,7 +17,7 @@ from PIL import Image, UnidentifiedImageError
 from face_preservation import (
     FACE_MODEL_SHA256,
     FACE_MODEL_URL,
-    composite_original_face,
+    composite_original_head,
     detect_single_face_landmarks,
 )
 from image_utils import prepare_image
@@ -94,7 +94,7 @@ def transform(
                 "may change your face. Please try again later."
             )
 
-        progress(0.16, desc="Detecting and protecting your face")
+        progress(0.16, desc="Mapping your original facial structure")
         try:
             face_landmarks = detect_single_face_landmarks(
                 prepared, FACE_LANDMARKER_PATH
@@ -105,10 +105,21 @@ def transform(
         progress(0.28, desc="Creating your astronaut portrait")
         generated = run_image_edit(pipe, prepared, style)
 
-        progress(0.88, desc="Restoring your original facial details")
-        generated = composite_original_face(
-            prepared, generated, face_landmarks
-        )
+        progress(0.72, desc="Mapping the generated head position")
+        try:
+            generated_landmarks = detect_single_face_landmarks(
+                generated, FACE_LANDMARKER_PATH
+            )
+            progress(0.88, desc="Aligning and restoring your original head")
+            generated = composite_original_head(
+                prepared, generated, face_landmarks, generated_landmarks
+            )
+        except ValueError as exc:
+            raise gr.Error(
+                "ASTRA could not safely align the generated head with your "
+                "original photo. Your result was not returned. Please try "
+                "again with a clear, front-facing photograph."
+            ) from exc
 
         progress(0.96, desc="Finishing your portrait")
         generated = generated.convert("RGB")
@@ -145,10 +156,11 @@ with gr.Blocks(
         Turn your own photograph into a realistic astronaut portrait.
         Choose a mission, upload a clear photo, and generate your portrait.
 
-        **Face-preserving editing:** ASTRA detects the face and restores the
-        facial region from your original photograph after generation. This
-        protects the central face pixels; hair, lighting and mask edges can
-        still vary, so review the result before sharing.
+        **Head-preserving editing:** ASTRA maps facial landmarks in both
+        images, aligns the original head to the generated portrait, and restores
+        the original face, hairline and most of the hair region. The suit and
+        environment are generated separately. Alignment is bounded to avoid
+        returning a visibly mismatched face; review every result before sharing.
         """
     )
 
@@ -175,8 +187,9 @@ with gr.Blocks(
             )
             generate = gr.Button("GENERATE MY ASTRONAUT PORTRAIT", variant="primary")
             gr.Markdown(
-                "Use a clear, front-facing photo with one person and an "
-                "unobstructed face. Avoid uploading sensitive photographs."
+                "For best alignment, use a sharp, front-facing portrait with "
+                "one person, visible hairline and unobstructed facial features. "
+                "Avoid uploading sensitive photographs."
             )
 
         with gr.Column(scale=2, min_width=340):
