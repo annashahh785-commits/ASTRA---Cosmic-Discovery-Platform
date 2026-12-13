@@ -1,39 +1,88 @@
-"""ASTRA Astronaut Studio — fully generated identity-guided astronaut portraits."""
+"""ASTRA Astronaut Studio — PhotoMaker V2 identity-guided generation."""
 from __future__ import annotations
 
 import logging
 import os
 from typing import Final
 
+import numpy as np
 import spaces
 import gradio as gr
 import torch
-from diffusers import Flux2KleinPipeline
+from diffusers import EulerDiscreteScheduler
+from huggingface_hub import hf_hub_download
+from insightface.app import FaceAnalysis
 from PIL import Image, UnidentifiedImageError
+from photomaker import PhotoMakerStableDiffusionXLPipeline
 
 from image_utils import prepare_image
-from studio_logic import STYLE_PROMPTS, run_image_edit
-from pulid_diffusers import (
-    apply_pulid_to_transformer,
-    extract_identity_tokens,
-    load_identity_adapter,
-)
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("astra.astronaut_studio")
 
-MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
+BASE_MODEL: Final = "SG161222/RealVisXL_V4.0"
+IDENTITY_MODEL: Final = "TencentARC/PhotoMaker-V2"
+TRIGGER_WORD: Final = "img"
 
+STYLE_PROMPTS: Final = {
+    "Classic Astronaut": (
+        "A cinematic, photorealistic chest-up portrait of a person img wearing "
+        "a detailed white astronaut flight suit, realistic stitching and subtle "
+        "mission patches, inside a spacecraft observation module, Earth visible "
+        "through a large window, face fully visible, natural skin texture, "
+        "professional space-agency portrait photography."
+    ),
+    "Mars Explorer": (
+        "A cinematic, photorealistic chest-up portrait of a person img as a "
+        "Mars surface explorer, wearing a realistic advanced exploration suit, "
+        "standing on the Martian surface with a rover and distant habitat, "
+        "dramatic but natural sunlight, face fully visible and unobstructed, "
+        "professional documentary photography."
+    ),
+    "Orbital Mission": (
+        "A photorealistic portrait of a person img aboard an orbital spacecraft, "
+        "wearing a realistic flight suit, floating near a spacecraft window with "
+        "Earth below, soft natural window light, face fully visible, detailed "
+        "fabric and believable space-station environment."
+    ),
+}
 
-# Hugging Face ZeroGPU requires the model to be declared at module scope.
-logger.info("Loading image-editing model: %s", MODEL_ID)
-pipe = Flux2KleinPipeline.from_pretrained(
-    MODEL_ID,
-    torch_dtype=torch.bfloat16,
+NEGATIVE_PROMPT: Final = (
+    "face cutout, pasted face, collage, overlay, mask, duplicate person, "
+    "different person, distorted face, asymmetrical eyes, bad anatomy, "
+    "extra fingers, missing fingers, blurry, low quality, watermark, text"
 )
-pipe.to("cuda")
-logger.info("Astronaut Studio model loaded")
 
+# ZeroGPU model loading is intentionally declared at module scope.
+logger.info("Loading PhotoMaker base model: %s", BASE_MODEL)
+pipe = PhotoMakerStableDiffusionXLPipeline.from_pretrained(
+    BASE_MODEL,
+    torch_dtype=torch.float16,
+    use_safetensors=True,
+    variant="fp16",
+).to("cuda")
+
+logger.info("Loading trained PhotoMaker V2 identity adapter: %s", IDENTITY_MODEL)
+pipe.load_photomaker_adapter(
+    IDENTITY_MODEL,
+    subfolder="",
+    weight_name="photomaker-v2.bin",
+    trigger_word=TRIGGER_WORD,
+    pm_version="v2",
+)
+pipe.id_encoder.to("cuda")
+pipe.scheduler = EulerDiscreteScheduler.from_config(pipe.scheduler.config)
+pipe.fuse_lora()
+pipe.to("cuda")
+
+# Face detection/recognition runs on CPU; image generation runs on ZeroGPU.
+face_analyzer = FaceAnalysis(
+    name="antelopev2",
+    providers=["CPUExecutionProvider"],
+    allowed_modules=["detection", "recognition"],
+)
+face_analyzer.prepare(ctx_id=-1, det_size=(640, 640))
+logger.info("ASTRA PhotoMaker V2 pipeline and face analyzer loaded")
 
 
 @spaces.GPU(duration=120)
@@ -47,49 +96,69 @@ def transform(
         raise gr.Error("Please confirm that you have permission to use this photograph.")
     if style not in STYLE_PROMPTS:
         raise gr.Error("Choose one of the available astronaut missions.")
+    if image is None:
+        raise gr.Error("Upload a clear photograph before generating.")
 
     try:
         progress(0.08, desc="Preparing your photograph")
-        try:
-            prepared = prepare_image(image)
-        except ValueError as exc:
-            raise gr.Error(str(exc)) from exc
+        prepared = prepare_image(image)
 
-        progress(0.20, desc="Loading trained identity guidance")
-        adapter = load_identity_adapter(torch.device("cuda"))
-
-        progress(0.32, desc="Extracting identity features")
-        try:
-            identity_tokens, identity_reference = extract_identity_tokens(
-                prepared, adapter, torch.device("cuda")
+        progress(0.18, desc="Checking the reference face")
+        # InsightFace expects BGR pixels. Only the embedding is passed to the
+        # generator; no source pixels are copied into the generated portrait.
+        bgr = np.asarray(prepared)[:, :, ::-1].copy()
+        faces = face_analyzer.get(bgr)
+        if len(faces) != 1:
+            raise gr.Error(
+                "Please upload a photograph showing exactly one clearly visible face."
             )
-        except ValueError as exc:
-            raise gr.Error(str(exc)) from exc
+        id_embeds = torch.from_numpy(
+            np.asarray(faces[0].embedding, dtype=np.float32)
+        ).unsqueeze(0)
 
-        progress(0.42, desc="Generating your complete astronaut portrait")
-        with apply_pulid_to_transformer(
-            pipe.transformer, adapter, identity_tokens, strength=1.0
-        ):
-            generated = run_image_edit(
-                pipe, prepared, style, identity_reference=identity_reference
-            )
+        prompt = STYLE_PROMPTS[style]
+        generator = torch.Generator(device="cuda").manual_seed(
+            int.from_bytes(os.urandom(4), "big")
+        )
 
-        # The result must be a single model-generated image. Never paste,
-        # restore, or composite pixels from the uploaded photograph.
-        progress(0.94, desc="Finishing your generated portrait")
-        generated = generated.convert("RGB")
-        logger.info("Fully generated astronaut portrait returned without compositing")
-        return [(prepared, "YOUR ORIGINAL"), (generated, "YOUR GENERATED ASTRONAUT PORTRAIT")]
+        progress(0.32, desc="Loading trained identity features")
+        logger.info("Starting PhotoMaker V2 astronaut generation: style=%s", style)
+
+        progress(0.42, desc="Generating a complete astronaut portrait")
+        result = pipe(
+            prompt=prompt,
+            input_id_images=[prepared],
+            id_embeds=id_embeds,
+            negative_prompt=NEGATIVE_PROMPT,
+            num_images_per_prompt=1,
+            num_inference_steps=30,
+            start_merge_step=12,
+            guidance_scale=5.0,
+            generator=generator,
+        )
+        if not result.images:
+            raise RuntimeError("PhotoMaker returned no generated image.")
+
+        generated = result.images[0].convert("RGB")
+        logger.info("PhotoMaker V2 returned a newly generated astronaut portrait")
+        progress(0.96, desc="Finishing your portrait")
+        return [
+            (prepared, "YOUR ORIGINAL"),
+            (generated, "YOUR GENERATED ASTRONAUT PORTRAIT"),
+        ]
+
     except gr.Error:
         raise
-    except (UnidentifiedImageError, OSError) as exc:
-        logger.warning("Uploaded image could not be processed: %s", type(exc).__name__)
-        raise gr.Error("We could not read that photograph. Try another JPG or PNG.") from exc
+    except (ValueError, UnidentifiedImageError, OSError) as exc:
+        logger.exception("Astronaut photograph validation/decoding failed")
+        raise gr.Error(f"Photograph processing failed: {exc}") from exc
     except Exception as exc:
-        logger.exception("Astronaut portrait generation failed")
+        logger.exception("PhotoMaker V2 generation failed")
+        # Keep the real exception in the Space logs; never mislabel a model
+        # or checkpoint error as a busy GPU.
         raise gr.Error(
-            "Generation could not be completed. The free GPU may be busy or "
-            "temporarily unavailable. Please try again later."
+            f"Astronaut generation failed ({type(exc).__name__}). "
+            "The technical details have been recorded in the Space logs."
         ) from exc
 
 
@@ -108,15 +177,13 @@ with gr.Blocks(
         # ASTRA / ASTRONAUT STUDIO
         ### See yourself among the stars.
 
-        Turn your own photograph into a newly generated astronaut portrait.
-        Choose a mission, upload a clear photo, and generate your portrait.
+        Turn your photograph into a newly generated astronaut portrait.
 
-        **Trained identity-guided whole-image generation:** ASTRA extracts
-        identity features with InsightFace and EVA-CLIP, then injects trained
-        PuLID identity tokens into FLUX.2 Klein during denoising. The model
-        generates the complete portrait. Original face pixels are never pasted
-        into the result. Identity similarity remains experimental and must be
-        evaluated with real photographs.
+        **Identity-guided generation:** ASTRA uses Tencent ARC's trained
+        PhotoMaker V2 identity adapter with a face embedding and an SDXL
+        diffusion model. The entire portrait — face, suit, lighting and
+        environment — is generated by the model. Original face pixels are
+        never pasted, restored or composited into the result.
         """
     )
 
@@ -136,21 +203,22 @@ with gr.Blocks(
             )
             consent = gr.Checkbox(
                 label=(
-                    "I own this photograph or have permission to edit it, "
+                    "I own this photograph or have permission to use it, "
                     "and I consent to its processing by this Hugging Face Space."
                 ),
                 value=False,
             )
-            generate = gr.Button("GENERATE MY ASTRONAUT PORTRAIT", variant="primary")
+            generate = gr.Button(
+                "GENERATE MY ASTRONAUT PORTRAIT", variant="primary"
+            )
             gr.Markdown(
-                "For best results, use a sharp, front-facing portrait with "
-                "one person and unobstructed facial features. Avoid uploading "
-                "sensitive photographs."
+                "Use a sharp, front-facing photograph with exactly one person "
+                "and an unobstructed face. Avoid sensitive photographs."
             )
 
         with gr.Column(scale=2, min_width=340):
             result = gr.Gallery(
-                label="03 / Compare your original and generated portrait",
+                label="03 / Original and generated portrait",
                 columns=2,
                 rows=1,
                 height=430,
@@ -160,8 +228,8 @@ with gr.Blocks(
                 show_share_button=False,
             )
             gr.Markdown(
-                "The complete image is generated by the model. Review identity "
-                "similarity carefully before downloading or sharing."
+                "PhotoMaker V2 generates a new image from learned identity "
+                "features. Review the resemblance before downloading."
             )
 
     generate.click(
