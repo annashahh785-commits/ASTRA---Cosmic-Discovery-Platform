@@ -1,12 +1,14 @@
-/* ASTRA API adapter — all backend URLs are centralized here. */
+/* ASTRA API adapter — all backend URLs are centralised in config.js. */
 (() => {
-  const API_BASE = window.ASTRA_API_BASE || "http://127.0.0.1:8000";
+  function apiBase() {
+    return (window.ASTRA_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
+  }
 
   async function request(path, options = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 18000);
     try {
-      const response = await fetch(`${API_BASE}${path}`, {
+      const response = await fetch(apiBase() + path, {
         ...options,
         signal: controller.signal,
         headers: { "Content-Type": "application/json", ...(options.headers || {}) }
