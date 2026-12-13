@@ -35,7 +35,8 @@
   }[ch]));
 
   function card(item) {
-    const image = item.image_url && /^https?:\/\//i.test(item.image_url) ? item.image_url : "";
+    const image = item.image_url && /^https:\/\//i.test(item.image_url) ? item.image_url : "";
+    const sourceUrl = item.source_url && /^https:\/\//i.test(item.source_url) ? item.source_url : "";
     const preview = String(item.description || "").slice(0, 190);
     return `
       <article class="discovery-card">
@@ -44,7 +45,7 @@
           <div class="discovery-meta"><span>${escapeHtml(item.source)}</span><span>${escapeHtml(item.date || "DATE UNAVAILABLE")}</span></div>
           <h3>${escapeHtml(item.title)}</h3>
           <p>${escapeHtml(preview)}${String(item.description || "").length > 190 ? "…" : ""}</p>
-          ${item.source_url ? `<a href="${escapeHtml(item.source_url)}" target="_blank" rel="noopener noreferrer">READ ORIGINAL SOURCE ↗</a>` : ""}
+          ${sourceUrl ? `<a href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">READ ORIGINAL SOURCE ↗</a>` : ""}
           <button class="discovery-like" data-discovery-id="${escapeHtml(item.id)}" aria-pressed="${item.liked ? "true" : "false"}">
             ${item.liked ? "♥" : "♡"} <span>${item.like_count || 0}</span> <span>LIKE</span>
           </button>
