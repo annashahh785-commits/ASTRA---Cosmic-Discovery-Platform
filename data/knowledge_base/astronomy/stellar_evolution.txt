@@ -1,0 +1,34 @@
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+Topic: Stars and Stellar Evolution
+Category: Astrophysics
+Source Organization: NASA
+Reference: https://science.nasa.gov/universe/stars/
+
+1. WHAT IS A STAR?
+A star is a gravitationally bound sphere of hot plasma that produces energy, primarily through nuclear fusion in its core during most of its life. The Sun is the nearest star to Earth.
+
+2. HOW DO STARS FORM?
+Stars form in cold, dense regions of molecular clouds. Gravity causes parts of a cloud to contract. As the forming protostar gathers mass, its central temperature and pressure rise. When conditions become sufficient for sustained hydrogen fusion, it enters the main sequence.
+
+3. NUCLEAR FUSION
+In Sun-like stars, hydrogen nuclei ultimately combine to form helium through nuclear reaction chains, releasing energy. The energy moves outward through the star and is eventually radiated from its surface. Fusion energy provides pressure that helps balance gravity.
+
+4. STELLAR LIFETIMES
+A star's mass is a major factor determining its luminosity, temperature, and lifetime. Massive stars use their fuel more rapidly and generally live shorter lives than lower-mass stars.
+
+5. HOW STARS END
+The details depend strongly on initial mass and mass loss:
+- Sun-like stars expand into red giants, shed outer layers, and leave white-dwarf remnants.
+- More massive stars can undergo core collapse and explode as supernovae, leaving neutron stars or black holes depending on the remaining core.
+These are broad pathways; binary interactions and other processes can change outcomes.
+
+6. HOW ASTRONOMERS STUDY STARS
+Scientists measure brightness, color, spectra, distance, and changes over time. Spectra reveal chemical composition, temperature, motion, and magnetic or atmospheric properties. The Hertzsprung–Russell diagram relates stellar luminosity to surface temperature and helps classify stars and understand stellar evolution.
+
+7. SUPERNOVAE AND ELEMENTS
+Stellar explosions and other astrophysical processes distribute elements into space. Many elements are produced through stellar fusion and explosive nucleosynthesis; the origins of the heaviest elements involve additional processes, including neutron-star mergers.
+
+8. OPEN QUESTIONS
+Research continues on stellar magnetic activity, mass loss, rotation, binary evolution, and the detailed physics of supernova explosions.
+
+Document type: Curated educational reference on the life cycles of stars.
