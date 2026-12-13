@@ -12,4 +12,7 @@
       }
     }
   })();
+  window.ASTRA_FEED_BOOTSTRAP.finally(() => {
+    window.dispatchEvent(new Event("astra-feed-ready"));
+  });
 })();
