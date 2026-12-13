@@ -5,3 +5,4 @@ accelerate>=1.10.0
 safetensors>=0.6.0
 pillow>=11.0.0
 git+https://github.com/huggingface/diffusers.git
+mediapipe==0.10.21
