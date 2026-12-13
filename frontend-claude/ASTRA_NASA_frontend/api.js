@@ -25,8 +25,8 @@
     async investigate(question) {
       return request("/chat", { method: "POST", body: JSON.stringify({ question }) });
     },
-    async events() {
-      return request("/events");
+    async events(forceRefresh = false) {
+      return request(`/events${forceRefresh ? "?refresh=true" : ""}`);
     }
   };
 })();
