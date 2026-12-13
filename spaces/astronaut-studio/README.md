@@ -54,7 +54,7 @@ References:
 - Identity similarity has not been validated against a representative set of real photographs.
 - Two visual references and prompt engineering alone cannot guarantee identity preservation.
 - The uploaded photograph is processed by the Hugging Face Space. Do not upload sensitive photographs.
-- The Space uses `mediapipe==0.10.21` and Python 3.12.
+- The Space uses InsightFace with CPU ONNX Runtime, EVA-CLIP, and Python 3.12.
 - ZeroGPU is quota-limited and may queue requests or be temporarily unavailable.
 - Fixed astronaut styles are provided instead of unrestricted prompts.
 
