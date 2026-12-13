@@ -10,64 +10,37 @@ python_version: 3.12
 pinned: false
 ---
 
-# ASTRA Astronaut Studio — identity-guided generation prototype
+# ASTRA Astronaut Studio — PhotoMaker V2 identity-guided generation
 
-This Gradio Space is the isolated image-inference component for ASTRA. It is designed for Hugging Face ZeroGPU.
+This Gradio Space is ASTRA's astronaut portrait generator and is configured for Hugging Face ZeroGPU.
 
 ## Generator
 
-`black-forest-labs/FLUX.2-klein-4B` generates the complete astronaut portrait. ASTRA extracts an InsightFace identity embedding and EVA-CLIP visual embedding, converts them into trained PuLID identity tokens, and injects learned identity corrections into the Diffusers FLUX.2 Klein transformer blocks during denoising. The original photo and detected face crop are also supplied as visual references. The returned image is model-generated: ASTRA never pastes, restores, or composites original face/head pixels.
+This implementation uses Tencent ARC's PhotoMaker V2 identity-personalization adapter with an SDXL base model. The uploaded face is encoded into learned identity features and supplied to the diffusion pipeline. The model generates the complete portrait — face, hair, suit, lighting and environment — as one image. ASTRA never pastes, restores, overlays or composites source-face pixels into the output.
 
-## Current identity-guidance pipeline
+## Generation flow
 
 1. Validate and normalize the uploaded photograph.
-2. InsightFace requires exactly one detected face and extracts a 512-dimensional identity embedding. Ambiguous multi-person photos are rejected.
-3. EVA-CLIP extracts a 768-dimensional visual feature from the detected face crop.
-4. The trained Klein-specific PuLID IDFormer converts the two embeddings into four identity tokens.
-5. ASTRA injects trained PuLID cross-attention corrections into the Diffusers FLUX.2 Klein double-stream and single-stream transformer blocks during generation.
-6. FLUX.2 Klein generates the complete astronaut portrait. A temporary patch context restores every original transformer forward method in a finally block after inference.
+2. Require exactly one clearly detected face.
+3. Extract a 512-dimensional InsightFace identity embedding.
+4. Pass the normalized source photo and identity embedding to the trained PhotoMaker V2 adapter.
+5. Generate a complete astronaut portrait with an SDXL diffusion model.
+6. Return the original and generated images side by side.
 
-The adapter loader uses strict state-dictionary validation. If checkpoint keys or hidden dimensions do not match the running transformer, generation fails rather than silently creating random projections. The output is never composited with source pixels.
+## Deployment status
 
-## Identity and deployment status
+This is a replacement implementation prepared after the previously selected FLUX.2 Klein PuLID checkpoint failed strict state-dictionary loading. PhotoMaker V2 is an independently trained identity-personalization model with an official Diffusers integration and an official Hugging Face Space. This replacement still requires a successful build and hosted inference test in the ASTRA Space before it can be described as working or production-ready.
 
-This is an experimental Diffusers port of the published PuLID-Flux2 Klein architecture. The upstream reference implementation is a ComfyUI extension, so this port must pass hosted inference validation before it can be called production-ready. Automated tests can verify the injection contract and restoration behavior, but only real GPU runs can establish whether the trained checkpoint, current Diffusers version, and ZeroGPU runtime are compatible and whether identity similarity is acceptable.
+## References
 
-The additional runtime dependencies are InsightFace with CPU ONNX Runtime, EVA-CLIP, and the 1.36 GB native Klein PuLID checkpoint. First use may take longer while the face models and checkpoint are downloaded and cached. ZeroGPU has daily quotas and may queue requests.
+- PhotoMaker V2 model: https://huggingface.co/TencentARC/PhotoMaker-V2
+- PhotoMaker implementation: https://github.com/TencentARC/PhotoMaker
+- Official PhotoMaker V2 demo: https://huggingface.co/spaces/TencentARC/PhotoMaker-V2
 
-References:
-- PuLID FLUX.2 implementation: https://github.com/iFayens/ComfyUI-PuLID-Flux2
-- Native Klein weights: https://huggingface.co/Fayens/Pulid-Flux2
+## Privacy and limitations
 
-## Deploy and test
-
-1. Create a Hugging Face Space using the Gradio SDK.
-2. Select ZeroGPU hardware in Space settings.
-3. Upload the contents of this directory to the Space repository root.
-4. Wait for the Space to build and load the model.
-5. Test only with photographs you own or have explicit permission to process.
-6. From this directory, run `python run_space_smoke.py --space-url https://YOUR-SPACE.hf.space --image ./your-photo.jpg` to verify a real hosted inference request.
-
-## Important limitations
-
-- This is an experimental prototype, not a production service.
-- Identity similarity has not been validated against a representative set of real photographs.
-- Two visual references and prompt engineering alone cannot guarantee identity preservation.
-- The uploaded photograph is processed by the Hugging Face Space. Do not upload sensitive photographs.
-- The Space uses InsightFace with CPU ONNX Runtime, EVA-CLIP, and Python 3.12.
-- ZeroGPU is quota-limited and may queue requests or be temporarily unavailable.
-- Fixed astronaut styles are provided instead of unrestricted prompts.
-
-## Connect it to the ASTRA website
-
-After the Space is running, copy its public `*.hf.space` host into
-`frontend-claude/ASTRA_NASA_frontend/config.js`:
-
-```js
-window.ASTRA_CONFIG = Object.freeze({
-  apiBase: "https://YOUR-ASTRA-API.onrender.com",
-  astronautStudioUrl: "https://YOUR-SPACE-HOST.hf.space"
-});
-```
-
-Set `apiBase` to the deployed FastAPI origin as well. Add that frontend origin to the backend's `ASTRA_FRONTEND_ORIGINS` environment variable for CORS. This configuration is public frontend data only; never place an HF access token in it.
+- Upload only photographs you own or have permission to process.
+- The photograph is processed by the Hugging Face Space.
+- One clearly visible face is required.
+- Identity similarity is not guaranteed; evaluate results with real photographs before public release.
+- The Space uses CPU-based face detection and cloud GPU image generation.
