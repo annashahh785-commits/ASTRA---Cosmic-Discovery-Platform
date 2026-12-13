@@ -144,6 +144,35 @@ def build_head_mask(
     )
 
 
+
+def build_identity_reference(
+    image: Image.Image,
+    landmarks: Sequence[object],
+    *,
+    output_size: int = 512,
+) -> Image.Image:
+    """Create a square close-up reference of the same person's head."""
+    source = ImageOps.exif_transpose(image).convert("RGB")
+    points = _points(source.size, landmarks, FACE_OVAL_INDICES)
+    x0, y0 = points.min(axis=0)
+    x1, y1 = points.max(axis=0)
+    face_width, face_height = max(1.0, x1 - x0), max(1.0, y1 - y0)
+
+    side = int(round(max(face_width * 2.0, face_height * 1.85)))
+    center_x = (x0 + x1) / 2.0
+    center_y = (y0 + y1) / 2.0 - face_height * 0.08
+    left = int(round(center_x - side / 2))
+    top = int(round(center_y - side / 2))
+    crop = source.crop((left, top, left + side, top + side))
+    return ImageOps.pad(
+        crop,
+        (output_size, output_size),
+        method=Image.Resampling.LANCZOS,
+        color=(96, 103, 118),
+        centering=(0.5, 0.5),
+    )
+
+
 def _warp_source(source: Image.Image, target_size: tuple[int, int], matrix: np.ndarray) -> Image.Image:
     inverse = np.linalg.inv(matrix)
     coeffs = tuple(float(v) for v in (
