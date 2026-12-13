@@ -1,8 +1,19 @@
 import hashlib
+import os
+from pathlib import Path
 
 from langchain_chroma import Chroma
 
 from app.modules.knowledge.embeddings import get_embedding_model
+
+
+def get_persist_directory():
+    """Return writable Chroma storage for the current runtime."""
+    if os.getenv("VERCEL"):
+        return "/tmp/astra_vector_store"
+
+    project_root = Path(__file__).resolve().parents[3]
+    return str(project_root / "data" / "vector_store")
 
 
 def generate_chunk_ids(chunks):
@@ -72,7 +83,7 @@ def create_vector_store(chunks):
     vector_store = Chroma(
         collection_name="astra_scientific_knowledge",
         embedding_function=embedding_model,
-        persist_directory="data/vector_store"
+        persist_directory=get_persist_directory()
     )
 
     sync_vector_store(vector_store, chunks)
