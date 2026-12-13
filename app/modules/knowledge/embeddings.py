@@ -1,20 +1,20 @@
 import os
 
-from langchain_huggingface import HuggingFaceEmbeddings
+from langchain_community.embeddings import FastEmbedEmbeddings
 
 
 def get_embedding_model():
-    """Load a local, open-weight embedding model for ASTRA's RAG pipeline.
+    """Load a lightweight open-weight embedding model.
 
-    The model is intentionally configurable. Changing this model requires
-    rebuilding the Chroma collection because embedding dimensions and vector
-    spaces are model-specific.
+    The model is configurable. Changing it requires rebuilding the Chroma
+    collection because vector spaces are model-specific.
     """
-    return HuggingFaceEmbeddings(
+    return FastEmbedEmbeddings(
         model_name=os.getenv(
             "ASTRA_EMBEDDING_MODEL",
-            "sentence-transformers/all-MiniLM-L6-v2",
+            "BAAI/bge-small-en-v1.5",
         ),
-        model_kwargs={"device": os.getenv("ASTRA_EMBEDDING_DEVICE", "cpu")},
-        encode_kwargs={"normalize_embeddings": True},
+        max_length=512,
+        threads=int(os.getenv("ASTRA_EMBEDDING_THREADS", "2")),
+        batch_size=32,
     )
