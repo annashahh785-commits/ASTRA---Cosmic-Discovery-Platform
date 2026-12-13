@@ -1,3 +1,4 @@
+import math
 import os
 from typing import List
 
@@ -6,31 +7,26 @@ from langchain_core.embeddings import Embeddings
 
 
 class HuggingFaceInferenceEmbeddings(Embeddings):
-    """Use Hugging Face's hosted feature-extraction provider.
-
-    The hosted client avoids downloading model weights inside Vercel functions.
-    """
+    """Generate embeddings through Hugging Face's routed inference API."""
 
     def __init__(self, model_name: str, token: str, timeout: int = 60):
         self.model_name = model_name
+        # Do not pin hf-inference: let the Hub router select a provider
+        # that currently serves this feature-extraction model.
         self.client = InferenceClient(
-            provider="hf-inference",
             api_key=token,
             timeout=timeout,
         )
 
     @staticmethod
     def _to_vectors(result, expected_count: int) -> List[List[float]]:
-        # InferenceClient returns a NumPy array. Convert it without requiring
-        # NumPy-specific logic in the rest of the application.
         if hasattr(result, "tolist"):
             result = result.tolist()
 
         if not isinstance(result, list) or not result:
             raise RuntimeError("Hugging Face returned an empty embedding response.")
 
-        # Some feature-extraction models return token-level vectors
-        # [batch, tokens, dimensions]. Mean-pool tokens to one vector per text.
+        # Handle token-level output [batch, tokens, dimensions] by mean pooling.
         if (
             isinstance(result[0], list)
             and result[0]
@@ -47,7 +43,6 @@ class HuggingFaceInferenceEmbeddings(Embeddings):
                 ])
             result = pooled
 
-        # A single text may be returned as a flat vector.
         if result and isinstance(result[0], (int, float)):
             result = [result]
 
@@ -57,7 +52,15 @@ class HuggingFaceInferenceEmbeddings(Embeddings):
                 f"expected {expected_count}, received {len(result)}."
             )
 
-        return [[float(value) for value in vector] for vector in result]
+        # Normalize locally instead of passing provider-specific normalize flags.
+        vectors = []
+        for vector in result:
+            values = [float(value) for value in vector]
+            norm = math.sqrt(sum(value * value for value in values))
+            if norm == 0:
+                raise RuntimeError("Hugging Face returned a zero-length embedding.")
+            vectors.append([value / norm for value in values])
+        return vectors
 
     def _embed(self, texts: List[str]) -> List[List[float]]:
         if not texts:
@@ -67,7 +70,6 @@ class HuggingFaceInferenceEmbeddings(Embeddings):
             result = self.client.feature_extraction(
                 texts,
                 model=self.model_name,
-                normalize=True,
                 truncate=True,
             )
         except Exception as exc:
