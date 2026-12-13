@@ -21,7 +21,7 @@ This Gradio Space is the isolated image-inference component for ASTRA. It is des
 ## Current identity-guidance pipeline
 
 1. Validate and normalize the uploaded photograph.
-2. InsightFace detects faces and extracts a 512-dimensional identity embedding. The largest detected face is selected.
+2. InsightFace requires exactly one detected face and extracts a 512-dimensional identity embedding. Ambiguous multi-person photos are rejected.
 3. EVA-CLIP extracts a 768-dimensional visual feature from the detected face crop.
 4. The trained Klein-specific PuLID IDFormer converts the two embeddings into four identity tokens.
 5. ASTRA injects trained PuLID cross-attention corrections into the Diffusers FLUX.2 Klein double-stream and single-stream transformer blocks during generation.
