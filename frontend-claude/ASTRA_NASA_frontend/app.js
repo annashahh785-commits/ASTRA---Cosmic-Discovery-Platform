@@ -105,8 +105,10 @@ function discoveryCard(item) {
   document.addEventListener("click", event => {
     const nav = event.target.closest('a[href^="#"]');
     if (nav) { const id = nav.getAttribute("href").slice(1); if (document.getElementById(id)) { event.preventDefault(); history.replaceState(null,"",`#${id}`); showPage(id); } }
+    const refresh = event.target.closest("[data-refresh-feed]");
+    if (refresh) { loadDiscoveries(currentSource); return; }
     const filter = event.target.closest("[data-source]");
-    if (filter) { currentSource = filter.dataset.source; $$(".filter").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
+    if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
     const prompt = event.target.closest("[data-prompt], [data-question]");
     if (prompt) { const q = prompt.dataset.prompt || prompt.dataset.question; $("#chat-input").value=q; history.replaceState(null,"","#investigate"); showPage("investigate"); $("#chat-input").focus(); }
   });
