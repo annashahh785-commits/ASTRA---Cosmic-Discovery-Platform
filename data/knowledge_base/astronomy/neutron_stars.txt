@@ -1,0 +1,28 @@
+ASTRA SCIENTIFIC KNOWLEDGE BASE
+Topic: Neutron Stars and Pulsars
+Category: Stellar Remnants
+Source Organization: NASA
+Reference: https://science.nasa.gov/universe/stars/
+
+1. WHAT IS A NEUTRON STAR?
+A neutron star is an extremely dense remnant left by the core collapse of some massive stars. It packs more mass than the Sun into a sphere roughly the size of a city. Matter under these conditions is far denser than ordinary atomic matter. The exact behavior of matter at the highest densities remains an active research area.
+
+2. HOW DOES ONE FORM?
+When a massive star's core can no longer be supported against gravity, it collapses. In a core-collapse supernova, the outer layers may be expelled while the core becomes a neutron star, provided the remnant mass is within the range that neutron-star matter can support. If the remnant is too massive, collapse may continue to form a black hole. Outcomes depend on the progenitor and explosion physics.
+
+3. PULSARS
+A pulsar is a rotating neutron star whose beams of electromagnetic radiation sweep across our line of sight. The pulses are observed when a beam points toward Earth, much like a lighthouse beam. Pulses can be extraordinarily regular. Pulsars can emit radio waves, X-rays, and gamma rays.
+
+4. MAGNETARS
+Magnetars are neutron stars with exceptionally strong magnetic fields. Their magnetic activity can produce energetic X-ray and gamma-ray outbursts. Magnetars are one class of neutron star, not a separate kind of planet or black hole.
+
+5. HOW ARE THEY STUDIED?
+Astronomers measure pulse timing, changes in rotation, radiation across the electromagnetic spectrum, and the motion of neutron stars in binary systems. Gravitational-wave observations of neutron-star mergers provide additional information about their masses and the behavior of ultra-dense matter.
+
+6. NEUTRON STARS COMPARED WITH BLACK HOLES
+A neutron star has a material surface and can emit radiation from its surface and magnetosphere. A black hole has an event horizon rather than a known material surface. Both can form from stellar evolution and both can be found in binary systems, but their physical structures differ.
+
+7. OPEN QUESTIONS
+Scientists investigate the maximum mass of a stable neutron star, the equation of state of ultra-dense matter, the internal composition, and how neutron-star mergers create heavy elements.
+
+Document type: Curated educational reference on compact stellar remnants.
