@@ -52,7 +52,7 @@ def test_chain_returns_insufficient_evidence_for_unrelated_question():
     mock_llm = RunnableLambda(lambda prompt: "This should not be called.")
     with patch("app.modules.knowledge.chain.get_chat_model", return_value=mock_llm):
         chain = create_investigation_chain(create_retriever(sample_documents()))
-        result = chain.invoke("How are exoplanet atmospheres studied?")
+        result = chain.invoke("What powers distant quasars and their jets?")
 
     assert result["answer"] == INSUFFICIENT_EVIDENCE
     assert result["sources"] == []
