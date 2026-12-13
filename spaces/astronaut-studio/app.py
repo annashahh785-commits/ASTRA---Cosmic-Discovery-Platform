@@ -1,12 +1,9 @@
 """ASTRA Astronaut Studio — fully generated identity-guided astronaut portraits."""
 from __future__ import annotations
 
-import hashlib
 import logging
 import os
-from pathlib import Path
 from typing import Final
-from urllib.request import urlopen
 
 import spaces
 import gradio as gr
@@ -14,14 +11,13 @@ import torch
 from diffusers import Flux2KleinPipeline
 from PIL import Image, UnidentifiedImageError
 
-from face_preservation import (
-    FACE_MODEL_SHA256,
-    FACE_MODEL_URL,
-    build_identity_reference,
-    detect_single_face_landmarks,
-)
 from image_utils import prepare_image
 from studio_logic import STYLE_PROMPTS, run_image_edit
+from pulid_diffusers import (
+    apply_pulid_to_transformer,
+    extract_identity_tokens,
+    load_identity_adapter,
+)
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("astra.astronaut_studio")
@@ -38,34 +34,6 @@ pipe = Flux2KleinPipeline.from_pretrained(
 pipe.to("cuda")
 logger.info("Astronaut Studio model loaded")
 
-
-def ensure_face_landmarker_model() -> str:
-    """Download and verify the small face-landmark model once at startup."""
-    model_path = Path("/tmp/astra_face_landmarker.task")
-    if model_path.exists():
-        digest = hashlib.sha256(model_path.read_bytes()).hexdigest()
-        if digest == FACE_MODEL_SHA256:
-            return str(model_path)
-        model_path.unlink()
-
-    temporary_path = model_path.with_suffix(".download")
-    logger.info("Downloading face-landmarker model")
-    with urlopen(FACE_MODEL_URL, timeout=45) as response:
-        model_bytes = response.read()
-    digest = hashlib.sha256(model_bytes).hexdigest()
-    if digest != FACE_MODEL_SHA256:
-        raise RuntimeError("Face-landmarker model checksum verification failed.")
-    temporary_path.write_bytes(model_bytes)
-    temporary_path.replace(model_path)
-    logger.info("Face-landmarker model verified")
-    return str(model_path)
-
-
-try:
-    FACE_LANDMARKER_PATH: str | None = ensure_face_landmarker_model()
-except Exception:
-    logger.exception("Face reference preparation model could not be prepared")
-    FACE_LANDMARKER_PATH = None
 
 
 @spaces.GPU(duration=120)
@@ -87,26 +55,24 @@ def transform(
         except ValueError as exc:
             raise gr.Error(str(exc)) from exc
 
-        if FACE_LANDMARKER_PATH is None:
-            raise gr.Error(
-                "ASTRA's face-reference preparation component is unavailable. "
-                "Generation is paused. Please try again later."
-            )
+        progress(0.20, desc="Loading trained identity guidance")
+        adapter = load_identity_adapter(torch.device("cuda"))
 
-        progress(0.20, desc="Preparing your identity reference")
+        progress(0.32, desc="Extracting identity features")
         try:
-            face_landmarks = detect_single_face_landmarks(
-                prepared, FACE_LANDMARKER_PATH
+            identity_tokens, identity_reference = extract_identity_tokens(
+                prepared, adapter, torch.device("cuda")
             )
         except ValueError as exc:
             raise gr.Error(str(exc)) from exc
 
-        identity_reference = build_identity_reference(prepared, face_landmarks)
-
-        progress(0.32, desc="Generating your complete astronaut portrait")
-        generated = run_image_edit(
-            pipe, prepared, style, identity_reference=identity_reference
-        )
+        progress(0.42, desc="Generating your complete astronaut portrait")
+        with apply_pulid_to_transformer(
+            pipe.transformer, adapter, identity_tokens, strength=1.0
+        ):
+            generated = run_image_edit(
+                pipe, prepared, style, identity_reference=identity_reference
+            )
 
         # The result must be a single model-generated image. Never paste,
         # restore, or composite pixels from the uploaded photograph.
@@ -145,11 +111,11 @@ with gr.Blocks(
         Turn your own photograph into a newly generated astronaut portrait.
         Choose a mission, upload a clear photo, and generate your portrait.
 
-        **Whole-image generation with identity references:** ASTRA gives
-        FLUX.2 Klein your full photograph and a dedicated face close-up as
-        visual references. The model generates the complete portrait as one
-        coherent image. ASTRA does not paste the original face or head onto
-        the result. Identity similarity is still experimental and must be
+        **Trained identity-guided whole-image generation:** ASTRA extracts
+        identity features with InsightFace and EVA-CLIP, then injects trained
+        PuLID identity tokens into FLUX.2 Klein during denoising. The model
+        generates the complete portrait. Original face pixels are never pasted
+        into the result. Identity similarity remains experimental and must be
         evaluated with real photographs.
         """
     )
