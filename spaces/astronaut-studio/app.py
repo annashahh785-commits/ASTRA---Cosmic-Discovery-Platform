@@ -123,10 +123,7 @@ def transform(
             raise gr.Error(
                 "Please upload a photograph showing exactly one clearly visible face."
             )
-        id_embeds = torch.from_numpy(
-            np.asarray(faces[0]["embedding"], dtype=np.float32)
-        ).unsqueeze(0)
-
+        # InsightFace returns float32 embeddings, while the ZeroGPU PhotoMaker\n        # identity encoder is loaded in fp16. Match both device and dtype before\n        # the embedding enters its linear layers (otherwise mat1/mat2 mismatch).\n        id_encoder_dtype = next(pipe.id_encoder.parameters()).dtype\n        id_embeds = torch.from_numpy(\n            np.asarray(faces[0]["embedding"], dtype=np.float32)\n        ).unsqueeze(0).to(device="cuda", dtype=id_encoder_dtype)\n
         prompt = STYLE_PROMPTS[style]
         generator = torch.Generator(device="cuda").manual_seed(
             int.from_bytes(os.urandom(4), "big")
