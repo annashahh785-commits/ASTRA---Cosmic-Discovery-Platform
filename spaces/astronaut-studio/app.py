@@ -5,54 +5,21 @@ import logging
 import os
 from typing import Final
 
-import gradio as gr
 import spaces
+import gradio as gr
 import torch
 from diffusers import Flux2KleinPipeline
 from PIL import Image, UnidentifiedImageError
 
 from image_utils import prepare_image
+from studio_logic import STYLE_PROMPTS, build_prompt, run_image_edit
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("astra.astronaut_studio")
 
 MODEL_ID: Final = "black-forest-labs/FLUX.2-klein-4B"
 
-STYLE_PROMPTS: Final = {
-    "Classic Astronaut": (
-        "Create a photorealistic NASA-style portrait of the exact person in "
-        "the reference photograph. Dress them in a detailed white astronaut "
-        "suit with realistic fabric, stitching and mission patches. Show a "
-        "spacecraft observation area with Earth behind them. Keep the face "
-        "open, clear and unobstructed; no visor over the face."
-    ),
-    "Mars Explorer": (
-        "Create a photorealistic portrait of the exact person in the "
-        "reference photograph as a Mars surface explorer. Add a realistic "
-        "advanced exploration suit and a scientifically plausible Martian "
-        "landscape. Frame chest-up; keep the entire face visible and "
-        "unobstructed, with no helmet visor over the face."
-    ),
-    "Orbital Mission": (
-        "Create a photorealistic documentary portrait of the exact person "
-        "in the reference photograph aboard an orbital spacecraft. Dress "
-        "them in a realistic flight suit. Show Earth through a spacecraft "
-        "window and natural window light. Keep the face fully visible and "
-        "unobstructed; no glass or visor over the face."
-    ),
-}
 
-IDENTITY_INSTRUCTIONS: Final = (
-    "IDENTITY PRESERVATION IS THE HIGHEST PRIORITY. Use the uploaded "
-    "photograph as the source image, not merely inspiration. Preserve the "
-    "same person's facial identity and geometry: face shape, jawline, "
-    "cheeks, forehead, eyes and spacing, eyebrows, nose, lips, ears, skin "
-    "tone, age appearance, hairstyle, hairline and natural expression. "
-    "Do not beautify, retouch, idealize, stylize, age or de-age the person, "
-    "or substitute another face. Change clothing and background only. "
-    "Keep natural skin texture, realistic anatomy, believable lighting, "
-    "detailed suit fabric and professional space-agency documentary realism."
-)
 
 # Hugging Face ZeroGPU requires the model to be declared at module scope.
 logger.info("Loading image-editing model: %s", MODEL_ID)
@@ -83,15 +50,8 @@ def transform(
         except ValueError as exc:
             raise gr.Error(str(exc)) from exc
 
-        prompt = f"{STYLE_PROMPTS[style]} {IDENTITY_INSTRUCTIONS}"
         progress(0.18, desc="Creating your astronaut portrait")
-
-        generated = pipe(
-            image=prepared,
-            prompt=prompt,
-            num_inference_steps=4,
-            guidance_scale=1.0,
-        ).images[0]
+        generated = run_image_edit(pipe, prepared, style)
 
         progress(0.96, desc="Finishing your portrait")
         generated = generated.convert("RGB")
@@ -184,4 +144,4 @@ with gr.Blocks(
     )
 
 demo.queue(default_concurrency_limit=1, max_size=8)
-demo.launch(max_file_size="8mb", show_error=False)
+demo.launch(max_file_size="8mb", show_error=False, share=False)
