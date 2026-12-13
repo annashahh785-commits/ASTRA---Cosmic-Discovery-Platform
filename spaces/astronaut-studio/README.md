@@ -25,6 +25,7 @@ This Gradio Space is the isolated image-inference component for ASTRA. It is des
 3. Upload the contents of this directory to the Space repository root.
 4. Wait for the Space to build and load the model.
 5. Test with photographs you own or have explicit permission to use.
+6. From this directory, run `python smoke_test.py --space-url https://YOUR-SPACE.hf.space --image ./your-photo.jpg` to verify a real hosted inference request. The selected photo is uploaded to the Space; only use a photo you are authorised to process.
 
 ## Important
 
@@ -41,9 +42,9 @@ After the Space is running, copy its public `*.hf.space` host into
 
 ```js
 window.ASTRA_CONFIG = Object.freeze({
+  apiBase: "https://YOUR-ASTRA-API.onrender.com",
   astronautStudioUrl: "https://YOUR-SPACE-HOST.hf.space"
 });
 ```
 
-The ASTRA Astronaut Studio navigation page embeds that public Space. This
-configuration is public frontend data only; never place an HF access token in it.
+The ASTRA Astronaut Studio navigation page embeds that public Space. Set `apiBase` to the deployed FastAPI origin as well. Add that frontend origin to the backend's `ASTRA_FRONTEND_ORIGINS` environment variable for CORS. This configuration is public frontend data only; never place an HF access token in it.
