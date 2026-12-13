@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 
 from sqlalchemy import Date, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column
@@ -14,7 +14,7 @@ class Discovery(Base):
     description: Mapped[str] = mapped_column(Text, nullable=False, default="")
     image_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     source: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
-    published_date: Mapped[object | None] = mapped_column(Date, nullable=True, index=True)
+    published_date: Mapped[date | None] = mapped_column(Date, nullable=True, index=True)
     source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     image_credit: Mapped[str | None] = mapped_column(String(500), nullable=True)
     updated_at: Mapped[datetime] = mapped_column(
