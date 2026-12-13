@@ -99,7 +99,10 @@ function discoveryCard(item) {
     $(".main-nav").classList.remove("open");
     $(".menu-toggle").setAttribute("aria-expanded","false");
     window.scrollTo({top:0,behavior:"instant"});
-    if (target === "discover") loadDiscoveries(currentSource);
+    if (target === "discover") {
+      if (window.ASTRA_DISCOVERY_FEED) window.ASTRA_DISCOVERY_FEED.load();
+      else loadDiscoveries(currentSource);
+    }
   }
   let currentSource = "all";
   document.addEventListener("click", event => {

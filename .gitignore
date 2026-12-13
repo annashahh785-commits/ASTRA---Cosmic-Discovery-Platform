@@ -13,6 +13,9 @@ __pycache__/
 .ruff_cache/
 
 data/vector_store/
+data/*.db
+data/*.sqlite
+data/*.sqlite3
 .idea/
 .vscode/
 .DS_Store
