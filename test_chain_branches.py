@@ -22,7 +22,29 @@ def sample_documents():
                 "source_title": "Black Holes",
                 "source_url": "https://science.nasa.gov/universe/black-holes/",
             },
-        )
+        ),
+        Document(
+            page_content=(
+                "Exoplanets are planets beyond our Solar System. "
+                "Transit observations measure dips in stellar brightness."
+            ),
+            metadata={
+                "organization": "NASA",
+                "source_title": "Exoplanets",
+                "source_url": "https://science.nasa.gov/exoplanets/",
+            },
+        ),
+        Document(
+            page_content=(
+                "Neutron stars are dense remnants of massive stars. "
+                "Pulsars emit beams of radiation as they rotate."
+            ),
+            metadata={
+                "organization": "NASA",
+                "source_title": "Neutron Stars",
+                "source_url": "https://science.nasa.gov/universe/stars/",
+            },
+        ),
     ]
 
 
