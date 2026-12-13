@@ -108,7 +108,7 @@ function discoveryCard(item) {
     const refresh = event.target.closest("[data-refresh-feed]");
     if (refresh) { loadDiscoveries(currentSource); return; }
     const refreshEvents = event.target.closest("[data-refresh-events]");
-    if (refreshEvents) { loadEvents(); return; }
+    if (refreshEvents) { loadEvents(true); return; }
     const filter = event.target.closest("[data-source]");
     if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
     const prompt = event.target.closest("[data-prompt], [data-question]");
@@ -149,11 +149,11 @@ function discoveryCard(item) {
   });
 
  
-async function loadEvents() {
+async function loadEvents(forceRefresh = false) {
     const targets = [$("#events-list"), $("#home-events")].filter(Boolean);
     targets.forEach(target => { target.innerHTML = '<div class="loading-state">Loading the latest astronomy calendar…</div>'; });
     try {
-      const result = await window.ASTRA_API.events();
+      const result = await window.ASTRA_API.events(forceRefresh);
       const events = Array.isArray(result.events) ? result.events : [];
       const markup = events.length ? events.map(event => `
         <article class="event-row">
