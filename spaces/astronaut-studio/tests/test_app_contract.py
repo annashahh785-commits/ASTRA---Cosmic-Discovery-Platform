@@ -48,10 +48,12 @@ def test_generation_handler_is_zero_gpu_decorated_and_registered():
 
 def test_generation_uses_trained_photomaker_v2_without_pixel_compositing():
     source = APP_PATH.read_text(encoding="utf-8")
-    assert "PhotoMakerStableDiffusionXLPipeline" in source
+    assert "PhotoMakerStableDiffusionXLAdapterPipeline" in source
     assert 'IDENTITY_MODEL: Final = "TencentARC/PhotoMaker-V2"' in source
     assert 'pm_version="v2"' in source
     assert "input_id_images=[prepared]" in source
+    assert "T2IAdapter.from_pretrained" in source
+    assert "adapter=adapter" in source
     assert "id_embeds=id_embeds" in source
     assert "composite_original_face" not in source
     assert "composite_original_head" not in source
