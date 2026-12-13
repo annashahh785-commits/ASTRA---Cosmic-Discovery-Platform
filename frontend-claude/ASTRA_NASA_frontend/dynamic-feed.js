@@ -92,12 +92,15 @@
     const sourceMarkup = sourceUrl
       ? '<a href="' + escapeHtml(sourceUrl) + '" target="_blank" rel="noopener noreferrer">READ ORIGINAL SOURCE ↗</a>'
       : "";
+    const creditMarkup = item.image_credit
+      ? '<small class="discovery-credit">IMAGE CREDIT: ' + escapeHtml(item.image_credit) + '</small>'
+      : "";
     const imageStyle = image ? ' style="background-image:url(&quot;' + escapeHtml(image).replace(/["\\\\]/g, "") + '&quot;)"' : "";
     return '<article class="discovery-card"><div class="discovery-image"' + imageStyle + '></div>' +
       '<div class="discovery-copy"><div class="discovery-meta"><span>' + escapeHtml(item.source) +
       '</span><span>' + escapeHtml(item.date || "DATE UNAVAILABLE") + '</span></div><h3>' +
       escapeHtml(item.title) + '</h3><p>' + escapeHtml(preview) +
-      (description.length > 190 ? "…" : "") + '</p>' + sourceMarkup + likeMarkup + '</div></article>';
+      (description.length > 190 ? "…" : "") + '</p>' + creditMarkup + sourceMarkup + likeMarkup + '</div></article>';
   }
 
   function updateHome(items) {
