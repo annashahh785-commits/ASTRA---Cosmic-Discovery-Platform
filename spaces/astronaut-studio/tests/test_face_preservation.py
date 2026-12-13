@@ -9,6 +9,7 @@ import pytest
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from image_utils import MAX_SIDE, MIN_SIDE, prepare_image
 from face_preservation import (
     build_identity_reference,
     FACE_OVAL_INDICES,
@@ -109,3 +110,40 @@ def test_face_detection_requires_one_face():
         validate_single_face([])
     with pytest.raises(ValueError, match="only one visible person"):
         validate_single_face([face, face])
+
+
+def test_upload_preprocessing_normalises_mode_and_dimensions():
+    source = Image.new("RGBA", (321, 257), (20, 40, 60, 128))
+    result = prepare_image(source)
+    assert result.mode == "RGB"
+    assert result.width % 16 == 0
+    assert result.height % 16 == 0
+    assert result.width <= MAX_SIDE
+    assert result.height <= MAX_SIDE
+
+
+def test_upload_preprocessing_rejects_non_image_input():
+    with pytest.raises(ValueError, match="Upload a JPG"):
+        prepare_image(None)
+
+
+@pytest.mark.parametrize("size", [(32, 256), (256, 48)])
+def test_upload_preprocessing_rejects_too_small_images(size):
+    with pytest.raises(ValueError, match="at least 64"):
+        prepare_image(Image.new("RGB", size))
+
+
+def test_upload_preprocessing_rejects_oversized_images():
+    with pytest.raises(ValueError, match="20 megapixels"):
+        prepare_image(Image.new("RGB", (5000, 5000)))
+
+
+def test_upload_preprocessing_preserves_landscape_orientation():
+    result = prepare_image(Image.new("RGB", (640, 480)))
+    assert result.size == (640, 480)
+
+
+def test_upload_preprocessing_keeps_minimum_dimension_for_non_aligned_sizes():
+    result = prepare_image(Image.new("RGB", (65, 80)))
+    assert result.width >= MIN_SIDE
+    assert result.height >= MIN_SIDE
