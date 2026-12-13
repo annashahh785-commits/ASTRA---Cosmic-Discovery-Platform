@@ -16,7 +16,7 @@
     <a class="brand" href="#home" aria-label="ASTRA home"><span class="brand-mark">A</span><span>ASTRA<small> COSMIC DISCOVERY</small></span></a>
     <button class="menu-toggle" aria-label="Toggle navigation" aria-expanded="false">☰</button>
     <nav class="main-nav" aria-label="Main navigation">
-      <a href="#home" class="active">Overview</a><a href="#discover">Discover</a><a href="#science">Explore Science</a><a href="#investigate">AI Investigation</a><a href="#events">Sky Events</a><a href="#lab">Learning Lab</a>
+      <a href="#home" class="active">Overview</a><a href="#discover">Discover</a><a href="#science">Explore Science</a><a href="#investigate">AI Investigation</a><a href="#events">Sky Events</a><a href="#lab">Learning Lab</a><a href="#astronaut-studio">Astronaut Studio</a>
     </nav>
     <a class="header-link" href="#investigate">OPEN INVESTIGATION <span>↗</span></a>
   </header>
@@ -94,13 +94,28 @@
       <section class="section-wrap"><div class="section-heading"><div><span class="eyebrow">ANNUAL OBSERVING WINDOWS</span><h2>Sky events</h2></div><span class="tag">REFERENCE CALENDAR</span></div><div id="events-list" class="event-list"></div><p class="disclaimer">These are approximate annual observing windows, not live event predictions. Dates and visibility vary by year and location.</p></section>
     </section>
 
-    <section id="lab" class="page">
+
+    <section id="astronaut-studio" class="page">
+      <div class="page-hero page-hero-astronaut"><div class="page-hero-inner"><span class="eyebrow">PERSONAL SPACEFLIGHT / 06</span><h1>Your face.<br><em>Your mission.</em></h1><p>Step into an astronaut portrait created from your own photograph. Choose a mission and see the transformation side by side with your original.</p></div></div>
+      <section class="section-wrap astronaut-studio-wrap">
+        <div class="astronaut-studio-heading"><div><span class="eyebrow">ASTRA IMAGE EXPERIENCE</span><h2>Astronaut Studio</h2><p>Upload a clear photograph in the studio below. The image model runs in a separate Hugging Face Space so ASTRA's main backend does not need a paid GPU.</p></div><span class="tag">EXPERIMENTAL AI IMAGE EDITING</span></div>
+        <div id="astronaut-studio-unconfigured" class="studio-connect-state">
+          <span class="eyebrow">STUDIO CONNECTION REQUIRED</span>
+          <h3>Connect the hosted image studio</h3>
+          <p>The interactive studio is implemented, but it will appear here after its Hugging Face Space has been created and its public Space URL has been added to <code>config.js</code>.</p>
+          <p>Until then, the image-generation interface is not live on this page.</p>
+        </div>
+        <iframe id="astronaut-studio-frame" class="astronaut-studio-frame" title="ASTRA Astronaut Studio image transformation" loading="lazy" referrerpolicy="no-referrer" allow="clipboard-read; clipboard-write" hidden></iframe>
+        <p class="studio-privacy-note">Only upload photographs you own or have permission to edit. AI-generated portraits can alter facial details; always review identity likeness before sharing.</p>
+      </section>
+    </section>
+\n    <section id="lab" class="page">
       <div class="page-hero page-hero-lab"><div class="page-hero-inner"><span class="eyebrow">SCIENTIFIC REASONING / 05</span><h1>Learning<br><em>laboratory.</em></h1><p>Work through short astronomy challenges and test how well you can interpret scientific concepts.</p></div></div>
       <section class="section-wrap"><div class="quiz-shell"><div class="quiz-heading"><span class="eyebrow">KNOWLEDGE CHECK / 01</span><h2>Cosmic reasoning</h2><p>Five questions. One opportunity to test your understanding.</p></div><div id="quiz-area"></div></div></section>
     </section>
   </main>
 
   <footer class="site-footer"><div class="footer-main"><a class="brand" href="#home"><span class="brand-mark">A</span><span>ASTRA<small> COSMIC DISCOVERY</small></span></a><p>A scientific exploration environment for discovery, learning, and evidence-grounded investigation.</p><div class="footer-nav"><a href="#discover">Discoveries</a><a href="#science">Science</a><a href="#investigate">AI Investigation</a><a href="#events">Sky Events</a></div></div><div class="footer-bottom"><span>ASTRA / STUDENT ENGINEERING PROTOTYPE</span><span>SCIENTIFIC SOURCES SHOULD ALWAYS BE VERIFIED AT ORIGIN.</span></div></footer>
-  <script src="api.js"></script><script src="app.js"></script><script src="bootstrap-feed.js"></script><script src="dynamic-feed.js"></script>
+  <script src="api.js"></script><script src="config.js"></script><script src="app.js"></script><script src="bootstrap-feed.js"></script><script src="dynamic-feed.js"></script>
 </body>
 </html>
