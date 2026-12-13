@@ -15,8 +15,8 @@ logger = logging.getLogger(__name__)
 def clean_description(value: str | None) -> str:
     """Convert provider HTML fragments into readable plain text."""
     text = BeautifulSoup(value or "", "html.parser").get_text(" ", strip=True)
-    text = re.sub(r"\\s+([.,!?;:])", r"\\1", text)
-    return re.sub(r"\\s+", " ", text).strip()
+    text = re.sub(r"\s+([.,!?;:])", r"\1", text)
+    return re.sub(r"\s+", " ", text).strip()
 
 
 def normalize_discovery(item: dict) -> DiscoverySchema:
