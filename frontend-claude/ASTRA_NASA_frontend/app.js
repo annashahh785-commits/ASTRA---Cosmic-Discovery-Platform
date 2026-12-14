@@ -151,7 +151,7 @@ function discoveryCard(item) {
     const filter = event.target.closest("[data-source]");
     if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
     const prompt = event.target.closest("[data-prompt], [data-question]");
-    if (prompt) { const q = prompt.dataset.prompt || prompt.dataset.question; $("#chat-input").value=q; history.replaceState(null,"","#investigate"); showPage("investigate"); $("#chat-input").focus(); }
+    if (prompt) { const q = prompt.dataset.prompt || prompt.dataset.question; $("#chat-input").value=q; history.replaceState(null,"","#investigate"); showPage("investigate"); updateComposer(); $("#chat-input").focus(); }
   });
   $(".menu-toggle").addEventListener("click", () => { const open=$(".main-nav").classList.toggle("open"); $(".menu-toggle").setAttribute("aria-expanded",String(open)); });
 
