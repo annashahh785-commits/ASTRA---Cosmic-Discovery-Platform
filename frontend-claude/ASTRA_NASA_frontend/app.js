@@ -576,7 +576,7 @@ loadEvents();
   function beginLab(topic=activeTopic){
     activeTopic=topic;quizSet=topic==="all"?questions:[...questions.filter(q=>q.topic===topic)];
     quizIndex=0;score=0;attempted=0;answered=false;
-    $Array.from(document.querySelectorAll("#lab-topics .lab-topic")).forEach(b=>b.classList.toggle("active",b.dataset.topic===topic));
+    Array.from(document.querySelectorAll("#lab-topics .lab-topic")).forEach(b=>b.classList.toggle("active",b.dataset.topic===topic));
     $("#lab-quiz-title").textContent=topicNames[topic];
     $("#lab-quiz-description").textContent=topic==="all"?"Five questions across astronomy. Immediate feedback. Evidence-led explanations.":quizSet.length+" focused questions · Instant feedback · Scientific context";
     renderQuiz();
