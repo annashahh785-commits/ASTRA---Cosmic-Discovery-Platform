@@ -22,40 +22,39 @@ QUERY_TERMS = {
 
 def expand_query(question):
     normalized = question.lower()
-    additions = [
-        terms for phrase, terms in QUERY_TERMS.items()
-        if phrase in normalized
-    ]
+    additions = [terms for phrase, terms in QUERY_TERMS.items() if phrase in normalized]
     return f"{question} {' '.join(additions)}".strip()
 
 
 def create_retriever(documents, live_research=None):
-    """Hybrid local/live retriever with model-knowledge fallback handled by the chain."""
+    """Combine relevant local passages with live public-web and paper results."""
     if not documents:
         raise ValueError("Cannot create a retriever without knowledge documents.")
-
     retriever = BM25Retriever.from_documents(documents, k=5)
 
     def retrieve(question):
         expanded = expand_query(question)
         tokens = retriever.preprocess_func(expanded)
         scores = retriever.vectorizer.get_scores(tokens)
-        ranked_indices = sorted(
-            range(len(scores)), key=lambda index: scores[index], reverse=True
-        )
-        relevant_indices = [
-            index for index in ranked_indices if scores[index] > 0.15
-        ][:5]
-        local_documents = [retriever.docs[index] for index in relevant_indices]
+        ranked = sorted(range(len(scores)), key=lambda i: scores[i], reverse=True)
+        indices = [i for i in ranked if scores[i] > 0.15][:3]
+        local_documents = [retriever.docs[i] for i in indices]
 
-        # Search live scholarly material when the local collection has no useful
-        # match, or when the user explicitly asks about recent/current research.
+        # Always attempt a bounded live lookup so answers are not limited to the
+        # small local collection. Failures are handled inside the source adapters.
         live_documents = []
-        if live_research is not None and (
-            not local_documents or live_research.needs_live_research(question)
-        ):
-            live_documents = live_research.search_arxiv_astronomy(question)
+        if live_research is not None:
+            live_documents = live_research.search_astronomy(question, limit=6)
 
-        return local_documents + live_documents
+        combined = []
+        seen = set()
+        for document in local_documents + live_documents:
+            url = document.metadata.get("source_url")
+            key = url or (document.metadata.get("source_title"), document.page_content[:80])
+            if key in seen:
+                continue
+            combined.append(document)
+            seen.add(key)
+        return combined[:8]
 
     return RunnableLambda(retrieve)
