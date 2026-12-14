@@ -36,7 +36,7 @@ def search_arxiv_astronomy(question: str, limit: int = 4) -> list[Document]:
         return []
 
     # arXiv's API expects a field-qualified term for each boolean clause.
-    query = " AND ".join(f"all:{term}" for term in terms)
+    query = " OR ".join(f"all:{term}" for term in terms)
     params = urllib.parse.urlencode({
         "search_query": query,
         "start": 0,
