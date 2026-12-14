@@ -11,13 +11,6 @@ from langchain_core.runnables import (
 from langchain_core.output_parsers import StrOutputParser
 
 
-INSUFFICIENT_EVIDENCE = (
-    "I couldn't find sufficiently relevant scientific evidence in ASTRA's "
-    "knowledge base to answer this question reliably. The knowledge base may "
-    "not cover this topic yet. Try a related astronomy question."
-)
-
-
 def get_chat_model():
     """Return the configured open-weight model hosted by Groq or Ollama."""
     load_dotenv()
@@ -56,19 +49,19 @@ def get_chat_model():
 
 def format_documents(documents):
     formatted_documents = []
-
     for index, document in enumerate(documents, start=1):
         source = document.metadata.get("source_title", "Unknown source")
         organization = document.metadata.get("organization", "Unknown organization")
         url = document.metadata.get("source_url", "")
+        published = document.metadata.get("published", "")
         formatted_documents.append(
             f"Evidence {index}\n"
             f"Organization: {organization}\n"
             f"Source: {source}\n"
+            f"Published: {published}\n"
             f"URL: {url}\n"
             f"Scientific content: {document.page_content}"
         )
-
     return "\n\n---\n\n".join(formatted_documents)
 
 
@@ -103,48 +96,21 @@ def has_evidence(data):
 def create_investigation_chain(retriever):
     llm = get_chat_model()
 
-    prompt = ChatPromptTemplate.from_template("""
-You are ASTRA, a rigorous scientific astronomy and space-science investigator.
-Your job is to teach, explain, and investigate—not to produce shallow summaries.
+    evidence_prompt = ChatPromptTemplate.from_template("""
+You are ASTRA, a rigorous and approachable astronomy and space-science investigator.
 
-EVIDENCE AND ACCURACY RULES
-- Treat the retrieved passages as the factual source for this answer.
-- First determine whether the passages are genuinely relevant to the user's question.
-  A passage that merely shares a word is not relevant evidence.
-- Ignore unrelated passages. Never use dark-matter evidence to answer a black-hole
-  question, for example.
-- Do not invent facts, measurements, quotations, discoveries, citations, or URLs.
-- Clearly distinguish established observations, well-supported interpretations,
-  active hypotheses, and unknowns.
-- If the retrieved evidence is insufficient or irrelevant, say so plainly rather
-  than filling gaps with unsupported claims.
-- You may explain a basic scientific principle needed to connect relevant evidence,
-  but do not imply that the supplied sources directly establish details they do not cover.
-- Cite claims in the prose using source titles in square brackets, matching the
-  supplied evidence. Include only sources that actually support the claim.
+Use retrieved passages as supporting evidence, not as a restriction on all scientific
+knowledge. First assess whether each passage is genuinely relevant. Ignore unrelated
+passages. Never invent measurements, discoveries, quotations, sources, or URLs.
+Distinguish established observations, well-supported explanations, hypotheses, and
+unknowns. If the supplied sources do not establish a detail, do not claim that they do.
 
-ANSWER STYLE AND TEACHING STANDARD
-- Start with a direct, plain-language answer to the exact question.
-- Match the depth to the question. For a simple question, give a concise answer
-  (usually 1–3 short paragraphs). For a complex question, explain the mechanism
-  step by step with clear headings and enough detail to teach the concept.
-- Do not force a word count, add filler, repeat the same point, or bury the answer
-  under a long introduction.
-- Define scientific terms when they first appear. Use an analogy only when it
-  genuinely clarifies the concept, and identify it as an analogy.
-- Explain how scientists know something when the retrieved evidence supports it:
-  distinguish what instruments observe from what researchers infer.
-- Clearly label established observations, well-supported explanations, hypotheses,
-  and unresolved questions. Never present an open question as settled.
-- Use equations only when they help answer the question; define every symbol.
-- Cite supported claims in the prose using the exact source titles supplied in
-  the evidence, in square brackets. Do not invent or attach a source to a claim
-  it does not support.
-- If evidence is incomplete, say exactly what ASTRA's sources do and do not show.
-  Do not fill gaps with confident general-knowledge claims.
-- End with a short takeaway only when it adds value.
-- Write naturally and conversationally, at a level accessible to a curious reader
-  without sacrificing scientific precision.
+Answer the user's exact question directly. Match the depth to the question: concise
+for simple questions, step-by-step for complex questions. Define technical terms,
+explain how scientists know what they know, and avoid filler or repetition. You may
+use established scientific knowledge to explain context, but clearly distinguish it
+from claims supported by the supplied passages. Cite only supported claims using
+the exact source titles and URLs supplied below.
 
 RETRIEVED SCIENTIFIC EVIDENCE
 {context}
@@ -152,10 +118,39 @@ RETRIEVED SCIENTIFIC EVIDENCE
 USER QUESTION
 {question}
 
-Now provide the most useful detailed answer that the relevant evidence supports.
+Give a useful, accurate answer in natural conversational language.
 """)
 
-    answer_chain = prompt | llm | StrOutputParser()
+    general_prompt = ChatPromptTemplate.from_template("""
+You are ASTRA, a capable, friendly AI research assistant specializing in astronomy,
+astrophysics, cosmology, planetary science, and human space exploration.
+
+The user's question did not match ASTRA's currently indexed local documents. That
+does NOT mean the question is outside astronomy or cannot be answered. Use your
+trained scientific knowledge to answer the question directly and helpfully.
+
+Rules:
+- Answer across the full breadth of astronomy and space science, not only a small
+  list of topics in a local knowledge base.
+- Explain concepts accurately at the depth the user needs. Define unfamiliar terms.
+- Distinguish established science, strong evidence, active hypotheses, and unknowns.
+- Never invent research papers, source links, exact measurements, or recent discoveries.
+- For time-sensitive questions, clearly state that current facts need verification
+  unless live research evidence is included in the context.
+- If the question is not about astronomy or space, politely explain ASTRA's focus
+  and invite the user to ask a space/science question.
+- Do not claim that you searched the web or consulted sources unless the context
+  actually contains live research results.
+- Be natural and conversational. Do not begin by mentioning a missing knowledge base.
+
+USER QUESTION
+{question}
+
+Answer the user now.
+""")
+
+    evidence_chain = evidence_prompt | llm | StrOutputParser()
+    general_chain = general_prompt | llm | StrOutputParser()
 
     process_documents = (
         RunnableLambda(
@@ -165,38 +160,37 @@ Now provide the most useful detailed answer that the relevant evidence supports.
                 "context": format_documents(data["documents"]),
             }
         )
-        | RunnableParallel(
-            {
-                "answer": answer_chain,
-                "documents": RunnableLambda(lambda data: data["documents"]),
-            }
-        )
-        | RunnableLambda(
-            lambda data: {
-                "answer": data["answer"],
-                "sources": format_sources(data["documents"]),
-                "evidence": format_evidence(data["documents"]),
-            }
-        )
+        | RunnableParallel({
+            "answer": evidence_chain,
+            "documents": RunnableLambda(lambda data: data["documents"]),
+        })
+        | RunnableLambda(lambda data: {
+            "answer": data["answer"],
+            "sources": format_sources(data["documents"]),
+            "evidence": format_evidence(data["documents"]),
+        })
     )
 
-    insufficient_evidence = RunnableLambda(
-        lambda data: {
-            "answer": INSUFFICIENT_EVIDENCE,
+    general_answer = (
+        RunnableLambda(lambda data: {"question": data["question"]})
+        | RunnableParallel({
+            "answer": general_chain,
+            "question": RunnableLambda(lambda data: data["question"]),
+        })
+        | RunnableLambda(lambda data: {
+            "answer": data["answer"],
             "sources": [],
             "evidence": [],
-        }
+        })
     )
 
     return (
-        RunnableParallel(
-            {
-                "documents": retriever,
-                "question": RunnablePassthrough(),
-            }
-        )
+        RunnableParallel({
+            "documents": retriever,
+            "question": RunnablePassthrough(),
+        })
         | RunnableBranch(
-            (lambda data: not has_evidence(data), insufficient_evidence),
+            (lambda data: not has_evidence(data), general_answer),
             process_documents,
         )
     )
