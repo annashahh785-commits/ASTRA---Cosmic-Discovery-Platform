@@ -4,7 +4,11 @@ from langchain_core.documents import Document
 from langchain_core.runnables import RunnableLambda
 
 from app.modules.knowledge.retriever import create_retriever, expand_query
-from app.modules.knowledge.chain import (\n    create_investigation_chain,\n    format_conversation_history,\n    build_retrieval_query,\n)
+from app.modules.knowledge.chain import (
+    create_investigation_chain,
+    format_conversation_history,
+    build_retrieval_query,
+)
 from app.modules.knowledge.intent import (
     classify_conversation_intent,
     conversational_response,
