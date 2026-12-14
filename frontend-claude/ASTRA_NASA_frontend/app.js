@@ -206,6 +206,7 @@ function discoveryCard(item) {
     const label = role === "user" ? "YOUR QUESTION" : "ASTRA / RESPONSE";
     if (role === "user") {
       $(".research-welcome")?.remove();
+      $(".minimal-chat-empty")?.remove();
       document.body.classList.add("investigation-has-conversation");
     }
     node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? renderAssistantMarkdown(content) : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
