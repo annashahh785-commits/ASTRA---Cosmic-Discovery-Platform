@@ -92,7 +92,7 @@ def format_conversation_history(messages):
         if role not in {"user", "assistant"} or not content:
             continue
         lines.append(f"{role.upper()}: {content[:1800]}")
-    return "\\n".join(lines) if lines else "No earlier conversation."
+    return "\n".join(lines) if lines else "No earlier conversation."
 
 
 def build_retrieval_query(question, messages):
