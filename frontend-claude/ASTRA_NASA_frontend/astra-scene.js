@@ -87,7 +87,7 @@
       void main(){
         vec4 mv=modelViewMatrix*vec4(position,1.0);
         gl_Position=projectionMatrix*mv;
-        gl_PointSize=(.7+aSize*1.8)*(260.0/-mv.z);
+        gl_PointSize=(.45+aSize*1.1)*(45.0/-mv.z);
         vBrightness=aBrightness*(.82+.18*sin(uTime*1.4+aSize*30.0));
       }`,
     fragmentShader:`
@@ -201,7 +201,7 @@
   const dustGeometry=new THREE.BufferGeometry();
   dustGeometry.setAttribute("position",new THREE.BufferAttribute(dustPositions,3));
   dustGeometry.setAttribute("color",new THREE.BufferAttribute(dustColors,3));
-  const dust=new THREE.Points(dustGeometry,new THREE.PointsMaterial({size:.025,vertexColors:true,transparent:true,opacity:.68,depthWrite:false}));
+  const dust=new THREE.Points(dustGeometry,new THREE.PointsMaterial({size:1.1,vertexColors:true,transparent:true,opacity:.48,depthWrite:false,sizeAttenuation:true}));
   planetGroup.add(dust);
 
   const resize=()=>{
