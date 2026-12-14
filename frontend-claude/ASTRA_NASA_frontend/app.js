@@ -115,6 +115,20 @@ function discoveryCard(item, feedMode = false) {
     `;
 }
 
+  async function loadFeaturedHomeDiscoveries(source) {
+    const home = $("#home-discoveries");
+    if (!home) return;
+    home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
+    try {
+      const raw = await window.ASTRA_API.discoveries(source, 3, 1, false);
+      const items = normalize(raw).filter(item => item.media_type !== "article" && item.image_url);
+      home.innerHTML = items.slice(0, 3).map(item => discoveryCard(item)).join("")
+        || '<div class="loading-state">No featured discoveries are available.</div>';
+    } catch (_) {
+      home.innerHTML = '<div class="loading-state">Featured observations are temporarily unavailable.</div>';
+    }
+  }
+
   const DISCOVERY_SEEN_KEY = "astra.discovery.seen.v1";
   const DISCOVERY_BATCH_SIZE = 12;
   let discoverySeen = new Set();
@@ -195,7 +209,7 @@ function discoveryCard(item, feedMode = false) {
     const requestToken = discoveryRequestToken;
     if (discoverySentinel) discoverySentinel.textContent = "FINDING MORE DISCOVERIES…";
     try {
-      const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage);
+      const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage, true);
       if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
       const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryShown.has(item.id));
@@ -235,10 +249,11 @@ function discoveryCard(item, feedMode = false) {
   }
 
   async function loadDiscoveries(source = "all") {
-    const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
+    const main = $("#discoveries"), status = $("#discover-status");
     if (!main) return;
     const requestToken = ++discoveryRequestToken;
     discoverySource = source;
+    loadFeaturedHomeDiscoveries(source);
     discoveryPage = 1;
     discoveryLoading = false;
     discoveryExhausted = false;
@@ -247,9 +262,8 @@ function discoveryCard(item, feedMode = false) {
     if (discoverySentinel?._astraObserver) discoverySentinel._astraObserver.disconnect();
     discoverySentinel = null;
     main.innerHTML = '<div class="loading-state">Refreshing your discovery stream…</div>';
-    if (home) home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
     try {
-      const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1);
+      const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1, true);
       if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
       const fresh = items.filter(item => !discoverySeen.has(item.id));
@@ -257,7 +271,6 @@ function discoveryCard(item, feedMode = false) {
       main.innerHTML = "";
       const html = fresh.map(item => discoveryCard(item, true)).join("");
       if (html) main.insertAdjacentHTML("beforeend", html);
-      if (home) home.innerHTML = items.slice(0, 3).map(item => discoveryCard(item)).join("") || '<div class="loading-state">No featured discoveries are available.</div>';
       discoveryPage = 2;
       if (items.length < DISCOVERY_BATCH_SIZE && source === "ESA") discoveryExhausted = true;
       ensureDiscoverySentinel(main);
@@ -273,7 +286,6 @@ function discoveryCard(item, feedMode = false) {
       if (requestToken !== discoveryRequestToken) return;
       const message = `<div class="loading-state">${safe(error.message)}<br><br>The discovery sources may be temporarily unavailable. Please try refreshing.</div>`;
       main.innerHTML = message;
-      if (home) home.innerHTML = message;
       if (status) status.textContent = "Discovery service unavailable.";
     }
   }
