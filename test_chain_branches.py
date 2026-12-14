@@ -82,6 +82,11 @@ def test_thanks_and_goodbye_are_natural_conversation_intents():
     assert classify_conversation_intent("Goodbye") == "farewell"
 
 
+def test_astrology_is_outside_astra_scope():
+    assert classify_conversation_intent("Can you read my zodiac sign?") == "out_of_scope"
+    assert "outside" in conversational_response("out_of_scope")
+
+
 def test_short_greeting_is_valid_chat_input():
     from app.schemas.chat import ChatRequest
 
