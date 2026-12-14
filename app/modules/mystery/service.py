@@ -69,6 +69,12 @@ KNOWLEDGE_SOURCES = [
         "source_title": "Gravitational Waves",
         "source_url": "https://www.ligo.caltech.edu/page/what-are-gw",
     },
+    {
+        "file_path": ASTRONOMY_DIR / "space_mathematics.txt",
+        "organization": "ASTRA Educational Reference",
+        "source_title": "Space Mathematics: Equations, Models, and Derivations",
+        "source_url": "",
+    },
 ]
 
 _investigation_chain = None
