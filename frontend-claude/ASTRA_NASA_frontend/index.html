@@ -86,46 +86,59 @@
       <canvas id="astra-cosmos-canvas" aria-hidden="true"></canvas>
       <div class="astra-space-vignette" aria-hidden="true"></div>
       <header class="intelligence-topbar">
-        <a class="intelligence-brand" href="#home" aria-label="Return to ASTRA home"><span class="intelligence-mark">A</span><span><strong>ASTRA</strong><small>INTELLIGENCE</small></span></a>
-        <div class="intelligence-center-label"><span class="live-indicator"></span> SCIENTIFIC INTELLIGENCE SYSTEM <i>·</i> EVIDENCE MODE</div>
-        <a class="intelligence-exit" href="#home"><span>←</span> BACK TO ASTRA</a>
+        <a class="intelligence-brand" href="#home" aria-label="Return to ASTRA home">
+          <span class="intelligence-mark">A</span>
+          <span><strong>ASTRA</strong><small>INTELLIGENCE</small></span>
+        </a>
+        <div class="intelligence-system-state"><span class="live-indicator"></span><span>ASTRA RESEARCH ENGINE</span><i></i><span>SCIENTIFIC MODE</span></div>
+        <a class="intelligence-exit" href="#home">EXIT WORKSPACE <span>↗</span></a>
       </header>
       <main class="intelligence-shell">
-        <div class="intelligence-heading">
-          <span class="intelligence-kicker">AN OPEN WINDOW INTO THE UNIVERSE</span>
-          <h1>Ask the <em>universe.</em></h1>
-          <p>Explore the unknown through scientific evidence, clear reasoning, and deeper questions.</p>
-        </div>
-        <div class="intelligence-conversation" id="chat-messages" aria-live="polite" aria-relevant="additions">
-          <div class="intelligence-welcome">
-            <div class="welcome-symbol"><span></span><i></i><b></b></div>
-            <span class="welcome-overline">ASTRA IS READY</span>
-            <h2>Where curiosity<br><em>becomes discovery.</em></h2>
-            <p>Ask a question about space, time, or the physics of our universe. ASTRA will investigate the available scientific evidence and show you where its answers come from.</p>
-            <div class="welcome-prompts">
-              <button type="button" data-prompt="What is a black hole, and what evidence confirms that they exist?"><span>01</span><b>Explore black holes</b><i>↗</i></button>
-              <button type="button" data-prompt="How do scientists detect the atmospheres of distant exoplanets?"><span>02</span><b>Study distant worlds</b><i>↗</i></button>
-              <button type="button" data-prompt="What do gravitational waves reveal about the universe?"><span>03</span><b>Decode gravitational waves</b><i>↗</i></button>
-            </div>
-            <small class="welcome-note">SCIENTIFIC KNOWLEDGE · SOURCE-AWARE RESPONSES · OPEN QUESTIONS WELCOME</small>
+        <div class="intelligence-context">
+          <div class="context-copy">
+            <span class="intelligence-kicker">THE COSMOS, WITHIN REACH</span>
+            <h1>Wonder begins<br>with a <em>question.</em></h1>
+            <p>Explore the universe with an AI research companion built around astronomy, scientific evidence, and the courage to ask what we don't yet know.</p>
           </div>
+          <div class="context-orbit-label"><span>DEEP SPACE / 001</span><span>OBSERVE · QUESTION · DISCOVER</span></div>
         </div>
-        <div class="intelligence-compose-area">
-          <form id="chat-form" class="intelligence-composer">
-            <label class="composer-label" for="chat-input"><span>YOUR INVESTIGATION</span><span>ASTRA / RESEARCH MODE</span></label>
-            <div class="composer-input-row">
-              <textarea id="chat-input" rows="1" minlength="3" maxlength="1000" placeholder="Ask anything about the cosmos…" required></textarea>
-              <button class="composer-send" type="submit" aria-label="Send question"><span>↑</span></button>
+        <section class="intelligence-workspace" aria-label="ASTRA AI conversation">
+          <div class="workspace-topline">
+            <div><span class="workspace-dot"></span> NEW INVESTIGATION <span class="workspace-divider">/</span> <span class="workspace-subtitle">YOUR PRIVATE RESEARCH SESSION</span></div>
+            <span class="workspace-model">ASTRA <b>●</b> ONLINE</span>
+          </div>
+          <div class="intelligence-conversation" id="chat-messages" aria-live="polite" aria-relevant="additions">
+            <div class="intelligence-welcome">
+              <div class="welcome-emblem"><span>✳</span><i></i></div>
+              <div class="welcome-copy">
+                <span class="welcome-overline">A NEW FRONTIER OF CURIOSITY</span>
+                <h2>What would you like<br>to understand <em>today?</em></h2>
+                <p>Start anywhere. From the invisible architecture of a black hole to the possibility of life beyond Earth.</p>
+              </div>
+              <div class="welcome-prompts">
+                <button type="button" data-prompt="What is a black hole, and what observational evidence supports its existence?"><span class="prompt-index">01</span><span><b>Inside a black hole</b><small>Gravity, horizons & spacetime</small></span><i>↗</i></button>
+                <button type="button" data-prompt="How do scientists detect and study the atmospheres of distant exoplanets?"><span class="prompt-index">02</span><span><b>Worlds beyond our Sun</b><small>Exoplanets & alien atmospheres</small></span><i>↗</i></button>
+                <button type="button" data-prompt="What do gravitational waves reveal about the universe?"><span class="prompt-index">03</span><span><b>Listen to the universe</b><small>Gravitational waves & collisions</small></span><i>↗</i></button>
+              </div>
             </div>
-            <div class="composer-footer"><span><i></i> GROUNDED IN ASTRA'S SCIENTIFIC KNOWLEDGE</span><span>ENTER TO SEND <b>·</b> SHIFT + ENTER FOR A NEW LINE</span></div>
-          </form>
-          <p id="chat-status" class="intelligence-status" aria-live="polite">ASTRA is ready to investigate.</p>
-          <p class="intelligence-disclaimer">AI-generated research assistance. Review cited sources and verify important scientific claims.</p>
-        </div>
+          </div>
+          <div class="intelligence-compose-area">
+            <form id="chat-form" class="intelligence-composer">
+              <div class="composer-topline"><label for="chat-input">YOUR QUESTION</label><span>ASK FREELY. THINK DEEPLY.</span></div>
+              <div class="composer-input-row">
+                <textarea id="chat-input" rows="1" minlength="3" maxlength="1000" placeholder="Explore an idea, challenge a theory, or follow your curiosity…" required></textarea>
+                <button class="composer-send" type="submit" aria-label="Send question"><span>↑</span></button>
+              </div>
+              <div class="composer-footer"><span><i></i> EVIDENCE-AWARE SCIENTIFIC RESPONSES</span><span>ENTER TO SEND <b>·</b> SHIFT + ENTER FOR NEW LINE</span></div>
+            </form>
+            <p id="chat-status" class="intelligence-status" aria-live="polite">ASTRA is ready when you are.</p>
+            <p class="intelligence-disclaimer">ASTRA is an AI research companion. Scientific claims should be checked against their original sources.</p>
+          </div>
+        </section>
       </main>
     </section>
-
-    <section id="events" class="page">
+    
+<section id="events" class="page">
       <div class="page-hero page-hero-events"><div class="page-hero-inner"><span class="eyebrow">OBSERVING CALENDAR / 04</span><h1>Look up.<br><em>Stay curious.</em></h1><p>Selected recurring meteor showers and observing windows. Check local visibility and current astronomical calendars before planning an observation.</p></div></div>
       <section class="section-wrap"><div class="section-heading"><div><span class="eyebrow">LIVE ASTRONOMY CALENDAR</span><h2>Sky events</h2></div><button class="filter" type="button" data-refresh-events>↻ Refresh events</button></div><div id="events-list" class="event-list"></div><p id="events-status" class="status-line" aria-live="polite">Connecting to the live astronomy calendar…</p><p class="disclaimer">Event dates are retrieved from an external astronomy calendar and automatically filtered to upcoming events. Visibility depends on your location, local horizon, and weather. Solar events must only be observed with certified eye protection.</p></section>
     </section>
