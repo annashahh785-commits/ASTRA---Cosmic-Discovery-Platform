@@ -1,8 +1,17 @@
+import logging
 from pathlib import Path
 
 from app.modules.knowledge.pipeline import index_knowledge_base
 from app.modules.knowledge.retriever import create_retriever
 from app.modules.knowledge.chain import create_investigation_chain
+from app.modules.knowledge.intent import (
+    classify_conversation_intent,
+    conversational_response,
+)
+from app.modules.knowledge import research
+
+logger = logging.getLogger(__name__)
+
 
 class InvestigationServiceError(Exception):
     """Raised when the investigation service cannot complete a request."""
@@ -11,8 +20,6 @@ class InvestigationServiceError(Exception):
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 ASTRONOMY_DIR = PROJECT_ROOT / "data" / "knowledge_base" / "astronomy"
 
-# Each document is a curated local reference with its own source metadata.
-# Keep source URLs attached to the document so retrieved evidence remains traceable.
 KNOWLEDGE_SOURCES = [
     {
         "file_path": ASTRONOMY_DIR / "dark_matter.txt",
@@ -62,6 +69,12 @@ KNOWLEDGE_SOURCES = [
         "source_title": "Gravitational Waves",
         "source_url": "https://www.ligo.caltech.edu/page/what-are-gw",
     },
+    {
+        "file_path": ASTRONOMY_DIR / "space_mathematics.txt",
+        "organization": "ASTRA Educational Reference",
+        "source_title": "Space Mathematics: Equations, Models, and Derivations",
+        "source_url": "",
+    },
 ]
 
 _investigation_chain = None
@@ -72,18 +85,30 @@ def get_investigation_chain():
 
     if _investigation_chain is None:
         documents = index_knowledge_base(KNOWLEDGE_SOURCES)
-        retriever = create_retriever(documents)
+        retriever = create_retriever(documents, live_research=research)
         _investigation_chain = create_investigation_chain(retriever)
 
     return _investigation_chain
 
 
-def investigate(question: str):
+def investigate(question: str, conversation_history=None):
     try:
+        intent = classify_conversation_intent(question)
+        if intent != "astronomy":
+            return {
+                "answer": conversational_response(intent),
+                "sources": [],
+                "evidence": [],
+            }
+
         chain = get_investigation_chain()
-        return chain.invoke(question)
+        return chain.invoke({
+            "question": question,
+            "conversation_history": conversation_history or [],
+        })
 
     except Exception as exc:
+        logger.exception("ASTRA investigation failed")
         raise InvestigationServiceError(
             "The investigation could not be completed."
         ) from exc

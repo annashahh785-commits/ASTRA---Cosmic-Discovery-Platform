@@ -55,140 +55,666 @@
 };
   function normalize(items) {
     const list = Array.isArray(items) ? items : (items.results || items.discoveries || items.data || []);
-    return list.map((item, index) => ({
-      title: item.title || item.name || "Astronomical observation",
-      description: item.description || item.summary || "Explore this observation and its scientific context.",
-      source: item.source || item.organization || "ASTRA",
-      date: item.date || item.published || "",
-      image_url: imageFor(item, index),
-      source_url: item.source_url || item.url || item.link || ""
-    }));
+    return list.map((item, index) => {
+      const mediaType = String(item.media_type || "image").toLowerCase();
+      return {
+        id: String(item.id || item.source_url || item.url || item.title || `discovery-${index}`),
+        title: item.title || item.name || "Astronomical observation",
+        description: item.description || item.summary || "Explore this observation and its scientific context.",
+        source: item.source || item.organization || "ASTRA",
+        date: item.date || item.published || "",
+        media_type: ["image", "video", "article"].includes(mediaType) ? mediaType : "image",
+        image_url: mediaType === "article" ? "" : imageFor(item, index),
+        source_url: item.source_url || item.url || item.link || ""
+      };
+    });
   }
   
-function discoveryCard(item) {
+function discoveryCard(item, feedMode = false) {
     const description = String(item.description || "");
     const preview = description.slice(0, 190);
-
+    const mediaType = item.media_type || "image";
+    if (!feedMode) {
+      return `
+        <article class="discovery-card">
+          <div class="discovery-image" style="background-image:url('${safe(item.image_url).replace(/['()]/g, "")}')"></div>
+          <div class="discovery-copy">
+            <div class="discovery-meta"><span>${safe(item.source).toUpperCase()}</span><span>${safe(item.date)}</span></div>
+            <h3>${safe(item.title)}</h3>
+            <p>${safe(preview)}${description.length > 190 ? "…" : ""}</p>
+            ${description.length > 190 ? `<details class="discovery-details"><summary>READ FULL DESCRIPTION</summary><p>${safe(description)}</p></details>` : ""}
+            ${item.source_url ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">READ ORIGINAL SOURCE ↗</a>` : '<span class="tag">SOURCE LINK NOT PROVIDED</span>'}
+          </div>
+        </article>
+      `;
+    }
+    const imageStyle = item.image_url
+      ? ` style="background-image:url('${safe(item.image_url).replace(/['()]/g, "")}')"`
+      : "";
+    const mediaLabel = mediaType === "video" ? "VIDEO" : mediaType === "article" ? "ARTICLE" : "IMAGE";
     const fullDescription = description.length > 190
-        ? `
-            <details class="discovery-details">
-                <summary>READ FULL DESCRIPTION</summary>
-                <p>${safe(description)}</p>
-            </details>
-        `
-        : "";
+      ? `<details class="discovery-details"><summary>READ FULL DESCRIPTION</summary><p>${safe(description)}</p></details>`
+      : "";
 
     return `
-        <article class="discovery-card">
-            <div class="discovery-image"
-                 style="background-image:url('${safe(item.image_url).replace(/['()]/g, "")}')">
-            </div>
-
-            <div class="discovery-copy">
-                <div class="discovery-meta">
-                    <span>${safe(item.source).toUpperCase()}</span>
-                    <span>${safe(item.date)}</span>
-                </div>
-
-                <h3>${safe(item.title)}</h3>
-
-                <p>
-                    ${safe(preview)}${description.length > 190 ? "…" : ""}
-                </p>
-
-                ${fullDescription}
-
-                ${item.source_url
-                    ? `<a href="${safe(item.source_url)}"
-                         target="_blank"
-                         rel="noopener noreferrer">
-                         READ ORIGINAL SOURCE ↗
-                       </a>`
-                    : `<span class="tag">SOURCE LINK NOT PROVIDED</span>`
-                }
-            </div>
-        </article>
+      <article class="discovery-card" data-discovery-id="${safe(item.id)}">
+        <div class="discovery-image discovery-image-${safe(mediaType)}"${imageStyle}>
+          <span class="discovery-media-label">${mediaLabel}</span>
+          ${mediaType === "video" ? '<span class="discovery-video-mark" aria-hidden="true">▶</span>' : ""}
+        </div>
+        <div class="discovery-copy">
+          <div class="discovery-meta"><span>${safe(item.source).toUpperCase()}</span><span>${safe(item.date)}</span></div>
+          <h3>${safe(item.title)}</h3>
+          <p>${safe(preview)}${description.length > 190 ? "…" : ""}</p>
+          ${fullDescription}
+          ${item.source_url
+            ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">${mediaType === "article" ? "READ ARTICLE" : "VIEW ORIGINAL SOURCE"} ↗</a>`
+            : '<span class="tag">SOURCE LINK NOT PROVIDED</span>'}
+        </div>
+      </article>
     `;
 }
 
-  async function loadDiscoveries(source = "all") {
-    const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
-    if (main) main.innerHTML = '<div class="loading-state">Retrieving observations from the ASTRA backend…</div>';
-    if (home) home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
+  async function loadFeaturedHomeDiscoveries(source) {
+    const home = $("#home-discoveries");
+    if (!home) return;
+    home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
     try {
-      const raw = await window.ASTRA_API.discoveries(source, 12);
+      const raw = await window.ASTRA_API.discoveries(source, 3, 1, false);
+      const items = normalize(raw).filter(item => item.media_type !== "article" && item.image_url);
+      home.innerHTML = items.slice(0, 3).map(item => discoveryCard(item)).join("")
+        || '<div class="loading-state">No featured discoveries are available.</div>';
+    } catch (_) {
+      home.innerHTML = '<div class="loading-state">Featured observations are temporarily unavailable.</div>';
+    }
+  }
+
+  const DISCOVERY_SEEN_KEY = "astra.discovery.seen.v1";
+  const DISCOVERY_BATCH_SIZE = 12;
+  let discoverySeen = new Set();
+  let discoveryShown = new Set();
+  let discoveryPage = 1;
+  let discoveryLoading = false;
+  let discoveryExhausted = false;
+  let discoveryObserver = null;
+  let discoverySentinel = null;
+  let discoverySource = "all";
+  let discoveryRequestToken = 0;
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(DISCOVERY_SEEN_KEY) || "[]");
+    if (Array.isArray(saved)) discoverySeen = new Set(saved.filter(value => typeof value === "string").slice(-3000));
+  } catch (_) {
+    discoverySeen = new Set();
+  }
+
+  function saveSeenDiscoveries() {
+    try {
+      localStorage.setItem(DISCOVERY_SEEN_KEY, JSON.stringify([...discoverySeen].slice(-3000)));
+    } catch (_) {
+      // The feed remains usable when browser storage is unavailable.
+    }
+  }
+
+  function observeDiscoveryCards(root) {
+    if (!root || !("IntersectionObserver" in window)) return;
+    if (!discoveryObserver) {
+      discoveryObserver = new IntersectionObserver(entries => {
+        let changed = false;
+        entries.forEach(entry => {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            const id = entry.target.dataset.discoveryId;
+            if (id && !discoverySeen.has(id)) {
+              discoverySeen.add(id);
+              changed = true;
+            }
+            discoveryObserver.unobserve(entry.target);
+          }
+        });
+        if (changed) saveSeenDiscoveries();
+      }, { threshold: [0.55] });
+    }
+    root.querySelectorAll(".discovery-card[data-discovery-id]").forEach(card => {
+      if (!discoverySeen.has(card.dataset.discoveryId)) discoveryObserver.observe(card);
+    });
+  }
+
+  function ensureDiscoverySentinel(main) {
+    if (!main) return;
+    discoverySentinel = main.querySelector(".discovery-feed-sentinel");
+    if (!discoverySentinel) {
+      discoverySentinel = document.createElement("div");
+      discoverySentinel.className = "discovery-feed-sentinel";
+      discoverySentinel.setAttribute("aria-live", "polite");
+      discoverySentinel.setAttribute("role", "button");
+      discoverySentinel.setAttribute("tabindex", "0");
+      discoverySentinel.addEventListener("click", loadMoreDiscoveries);
+      discoverySentinel.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); loadMoreDiscoveries(); } });
+      main.appendChild(discoverySentinel);
+    }
+    if ("IntersectionObserver" in window) {
+      const loader = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) loadMoreDiscoveries();
+      }, { rootMargin: "700px 0px" });
+      loader.observe(discoverySentinel);
+      discoverySentinel._astraObserver = loader;
+    }
+  }
+
+  async function loadMoreDiscoveries() {
+    const main = $("#discoveries");
+    const status = $("#discover-status");
+    if (!main || discoveryLoading || discoveryExhausted) return;
+    discoveryLoading = true;
+    const requestToken = discoveryRequestToken;
+    if (discoverySentinel) discoverySentinel.textContent = "FINDING MORE DISCOVERIES…";
+    try {
+      const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage, true);
+      if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
-      const html = items.length ? items.map(discoveryCard).join("") : '<div class="loading-state">No discoveries were returned by the backend.</div>';
-      if (main) main.innerHTML = html;
-      if (home) home.innerHTML = items.slice(0,3).map(discoveryCard).join("") || html;
-      if (status) status.textContent = `${items.length} observations returned by the connected discovery service.`;
+      const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryShown.has(item.id));
+      fresh.forEach(item => discoveryShown.add(item.id));
+      const sentinel = discoverySentinel;
+      if (fresh.length) {
+        const fragment = document.createElement("div");
+        fragment.innerHTML = fresh.map(item => discoveryCard(item, true)).join("");
+        const cards = [...fragment.children];
+        cards.forEach(card => main.insertBefore(card, sentinel || null));
+        observeDiscoveryCards(main);
+      }
+      discoveryPage += 1;
+      if (items.length < DISCOVERY_BATCH_SIZE) discoveryExhausted = true;
+      if (discoverySentinel) {
+        discoverySentinel.textContent = discoveryExhausted
+          ? (discoveryShown.size ? "YOU'RE CAUGHT UP. CHECK BACK AS NEW OBSERVATIONS ARRIVE." : "NO DISCOVERIES ARE AVAILABLE RIGHT NOW.")
+          : "SCROLL TO CONTINUE EXPLORING";
+      }
+      if (status) {
+        status.textContent = discoveryShown.size
+          ? `${discoveryShown.size} new discoveries in this session · viewed items are remembered in this browser.`
+          : "Checking for discoveries you have not viewed yet…";
+      }
+      if (!fresh.length && !discoveryExhausted && discoveryPage <= 4) {
+        discoveryLoading = false;
+        return loadMoreDiscoveries();
+      }
     } catch (error) {
-      const message = `<div class="loading-state">${safe(error.message)}<br><br>Start the FastAPI backend, then refresh this page.</div>`;
-      if (main) main.innerHTML = message;
-      if (home) home.innerHTML = message;
+      if (requestToken === discoveryRequestToken) {
+        if (discoverySentinel) discoverySentinel.textContent = "COULD NOT LOAD MORE. USE REFRESH TO TRY AGAIN.";
+        if (status) status.textContent = safe(error.message);
+      }
+    } finally {
+      if (requestToken === discoveryRequestToken) discoveryLoading = false;
+    }
+  }
+
+  async function loadDiscoveries(source = "all") {
+    const main = $("#discoveries"), status = $("#discover-status");
+    if (!main) return;
+    const requestToken = ++discoveryRequestToken;
+    discoverySource = source;
+    loadFeaturedHomeDiscoveries(source);
+    discoveryPage = 1;
+    discoveryLoading = false;
+    discoveryExhausted = false;
+    discoveryShown = new Set();
+    if (discoveryObserver) discoveryObserver.disconnect();
+    if (discoverySentinel?._astraObserver) discoverySentinel._astraObserver.disconnect();
+    discoverySentinel = null;
+    main.innerHTML = '<div class="loading-state">Refreshing your discovery stream…</div>';
+    try {
+      const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1, true);
+      if (requestToken !== discoveryRequestToken) return;
+      const items = normalize(raw);
+      const fresh = items.filter(item => !discoverySeen.has(item.id));
+      fresh.forEach(item => discoveryShown.add(item.id));
+      main.innerHTML = "";
+      const html = fresh.map(item => discoveryCard(item, true)).join("");
+      if (html) main.insertAdjacentHTML("beforeend", html);
+      discoveryPage = 2;
+      if (items.length < DISCOVERY_BATCH_SIZE && source === "ESA") discoveryExhausted = true;
+      ensureDiscoverySentinel(main);
+      observeDiscoveryCards(main);
+      if (status) status.textContent = fresh.length
+        ? `${fresh.length} new discoveries · viewed items are remembered in this browser.`
+        : "You've seen these observations. Finding more discoveries…";
+      if (discoverySentinel) discoverySentinel.textContent = discoveryExhausted
+        ? "YOU'RE CAUGHT UP. CHECK BACK AS NEW OBSERVATIONS ARRIVE."
+        : "SCROLL TO CONTINUE EXPLORING";
+      if (!fresh.length && !discoveryExhausted) loadMoreDiscoveries();
+    } catch (error) {
+      if (requestToken !== discoveryRequestToken) return;
+      const message = `<div class="loading-state">${safe(error.message)}<br><br>The discovery sources may be temporarily unavailable. Please try refreshing.</div>`;
+      main.innerHTML = message;
       if (status) status.textContent = "Discovery service unavailable.";
     }
   }
-  function showPage(id) {
+  function showPage(id, options = {}) {
     const target = document.getElementById(id) ? id : "home";
     document.body.classList.toggle("investigation-mode", target === "investigate");
-    $$(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
-    $$(".main-nav a").forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${target}`));
-    $(".main-nav").classList.remove("open");
-    $(".menu-toggle").setAttribute("aria-expanded","false");
-    window.scrollTo({top:0,behavior:"instant"});
+    document.body.classList.toggle("investigation-has-conversation", target === "investigate" && !!document.querySelector("#chat-messages .user-message"));
+    Array.from(document.querySelectorAll(".page")).forEach(page => page.classList.toggle("active-page", page.id === target));
+    Array.from(document.querySelectorAll(".main-nav a")).forEach(link => {
+      const active = link.getAttribute("href") === `#${target}`;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    $(".main-nav")?.classList.remove("open");
+    $(".menu-toggle")?.setAttribute("aria-expanded", "false");
+    if (options.updateHistory && location.hash !== `#${target}`) {
+      history.pushState({ astraPage: target }, "", `#${target}`);
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
     if (target === "discover") loadDiscoveries(currentSource);
+    setHeroAutoplay(target === "home");
   }
+  const heroSlides = [
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper2/weic2205a.jpg",
+      title: "Explore the Universe.",
+      emphasis: "Investigate the Unknown.",
+      description: "Discover the science behind the cosmos through astronomical observations, trusted research, and evidence-grounded AI investigation.",
+      caption: "DEEP FIELD — INFRARED OBSERVATION"
+    },
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper4/pillarsofcreation_composite.jpg",
+      title: "Discover Where",
+      emphasis: "Stars Are Born.",
+      description: "Look into stellar nurseries and explore how clouds of gas and dust become the stars that illuminate galaxies.",
+      caption: "PILLARS OF CREATION — EAGLE NEBULA"
+    },
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper4/potm2402a.jpg",
+      title: "See the Universe",
+      emphasis: "in a New Light.",
+      description: "Explore distant galaxies through infrared observations that reveal stars, dust, and the structures hidden within cosmic light.",
+      caption: "NGC 1559 — BARRED SPIRAL GALAXY"
+    },
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper4/webb-first-deep-field.jpg",
+      title: "Look Beyond",
+      emphasis: "What We Know.",
+      description: "Journey through a field of distant galaxies and investigate the remarkable scale, history, and evolution of the universe.",
+      caption: "WEBB'S FIRST DEEP FIELD — SMACS 0723"
+    }
+  ];
+  const hero = $(".hero");
+  const heroImages = hero ? Array.from(hero.querySelectorAll(".hero-image, .hero-image-next")) : [];
+  const heroTitle = hero?.querySelector(".hero-content h1");
+  const heroDescription = hero?.querySelector(".hero-content > p");
+  const heroCaption = $("#hero-slide-caption");
+  const heroCount = $("#hero-slide-count");
+  const heroDots = Array.from(document.querySelectorAll(".hero-slide-dot"));
+  let activeHeroSlide = 0;
+  let heroTimer = null;
+
+  const heroImageCache = new Map();
+  let heroTransitionToken = 0;
+  let heroCopyTimer = null;
+  function preloadHeroImage(index) {
+    if (heroImageCache.has(index)) return heroImageCache.get(index);
+    const image = new Image();
+    image.src = heroSlides[index].image;
+    const ready = typeof image.decode === "function"
+      ? image.decode().catch(() => undefined)
+      : new Promise(resolve => {
+          image.onload = resolve;
+          image.onerror = resolve;
+        });
+    heroImageCache.set(index, ready);
+    return ready;
+  }
+  function animateHeroCopy(element) {
+    if (!element) return;
+    element.classList.remove("hero-copy-exit", "hero-copy-enter");
+    void element.offsetWidth;
+    element.classList.add("hero-copy-enter");
+  }
+  function showHeroSlide(index) {
+    if (!hero || heroImages.length < 2 || !heroTitle || !heroDescription) return;
+    const nextIndex = (index + heroSlides.length) % heroSlides.length;
+    const token = ++heroTransitionToken;
+    const incoming = heroImages.find(image => !image.classList.contains("is-active"));
+    const outgoing = heroImages.find(image => image.classList.contains("is-active"));
+    if (!incoming || !outgoing || nextIndex === activeHeroSlide) return;
+    preloadHeroImage(nextIndex).then(() => {
+      if (token !== heroTransitionToken) return;
+      incoming.style.backgroundImage = 'url("' + heroSlides[nextIndex].image + '")';
+      [heroTitle, heroDescription, heroCaption, heroCount].forEach(element => {
+        if (!element) return;
+        element.classList.remove("hero-copy-enter");
+        element.classList.add("hero-copy-exit");
+      });
+      window.clearTimeout(heroCopyTimer);
+      requestAnimationFrame(() => {
+        if (token !== heroTransitionToken) return;
+        incoming.classList.add("is-active");
+        outgoing.classList.remove("is-active");
+      });
+      heroCopyTimer = window.setTimeout(() => {
+        if (token !== heroTransitionToken) return;
+        const slide = heroSlides[nextIndex];
+        heroTitle.innerHTML = safe(slide.title) + "<br><em>" + safe(slide.emphasis) + "</em>";
+        heroDescription.textContent = slide.description;
+        if (heroCaption) heroCaption.textContent = slide.caption;
+        if (heroCount) heroCount.textContent = String(nextIndex + 1).padStart(2, "0") + " / " + String(heroSlides.length).padStart(2, "0");
+        [heroTitle, heroDescription, heroCaption, heroCount].forEach(animateHeroCopy);
+        activeHeroSlide = nextIndex;
+        heroDots.forEach((dot, dotIndex) => {
+          const selected = dotIndex === nextIndex;
+          dot.classList.toggle("is-active", selected);
+          if (selected) dot.setAttribute("aria-current", "true");
+          else dot.removeAttribute("aria-current");
+        });
+        preloadHeroImage((nextIndex + 1) % heroSlides.length);
+      }, 520);
+    });
+  }
+  function stopHeroAutoplay() {
+    if (heroTimer) window.clearInterval(heroTimer);
+    heroTimer = null;
+  }
+  function startHeroAutoplay() {
+    stopHeroAutoplay();
+    if (!hero || document.hidden) return;
+    heroTimer = window.setInterval(() => showHeroSlide(activeHeroSlide + 1), 8000);
+  }
+  function setHeroAutoplay(enabled) {
+    if (enabled && !document.hidden) startHeroAutoplay();
+    else stopHeroAutoplay();
+  }
+  heroSlides.forEach((slide, index) => { if (index !== 0) preloadHeroImage(index); });
+  if (heroImages[0]) heroImages[0].style.backgroundImage = 'url("' + heroSlides[0].image + '")';
+  if (heroImages[1]) heroImages[1].style.backgroundImage = 'url("' + heroSlides[1].image + '")';
+  heroDots.forEach(dot => dot.addEventListener("click", () => {
+    showHeroSlide(Number(dot.dataset.heroSlide));
+    if (document.querySelector("#home.active-page")) startHeroAutoplay();
+  }));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopHeroAutoplay();
+    else if (document.querySelector("#home.active-page")) startHeroAutoplay();
+  });
+  if (document.querySelector("#home.active-page")) startHeroAutoplay();
+
   let currentSource = "all";
   document.addEventListener("click", event => {
-    const nav = event.target.closest('a[href^="#"]');
-    if (nav) { const id = nav.getAttribute("href").slice(1); if (document.getElementById(id)) { event.preventDefault(); history.replaceState(null,"",`#${id}`); showPage(id); } }
-    const refresh = event.target.closest("[data-refresh-feed]");
+    const origin = event.target instanceof Element ? event.target : null;
+    const nav = origin?.closest('a[href^="#"]');
+    if (nav) {
+      const id = nav.getAttribute("href").slice(1);
+      if (document.getElementById(id)) {
+        event.preventDefault();
+        showPage(id, { updateHistory: true });
+      }
+    }
+    const refresh = origin?.closest("[data-refresh-feed]");
     if (refresh) { loadDiscoveries(currentSource); return; }
-    const refreshEvents = event.target.closest("[data-refresh-events]");
+    const refreshEvents = origin?.closest("[data-refresh-events]");
     if (refreshEvents) { loadEvents(true); return; }
-    const filter = event.target.closest("[data-source]");
-    if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
-    const prompt = event.target.closest("[data-prompt], [data-question]");
-    if (prompt) { const q = prompt.dataset.prompt || prompt.dataset.question; $("#chat-input").value=q; history.replaceState(null,"","#investigate"); showPage("investigate"); $("#chat-input").focus(); }
+    const filter = origin?.closest("[data-source]");
+    if (filter) { currentSource = filter.dataset.source; Array.from(document.querySelectorAll(".filter[data-source]")).forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
+    const prompt = origin?.closest("[data-prompt], [data-question]");
+    if (prompt) {
+      const q = prompt.dataset.prompt || prompt.dataset.question;
+      $("#chat-input").value = q;
+      showPage("investigate", { updateHistory: true });
+      updateComposer();
+      $("#chat-input").focus();
+    }
   });
-  $(".menu-toggle").addEventListener("click", () => { const open=$(".main-nav").classList.toggle("open"); $(".menu-toggle").setAttribute("aria-expanded",String(open)); });
+  $(".menu-toggle")?.addEventListener("click", () => {
+    const nav = $(".main-nav");
+    if (!nav) return;
+    const open = nav.classList.toggle("open");
+    $(".menu-toggle")?.setAttribute("aria-expanded", String(open));
+  });
+  window.addEventListener("hashchange", () => {
+    showPage(location.hash.slice(1) || "home");
+  });
 
   const chatForm = $("#chat-form"), chatInput = $("#chat-input"), chatMessages = $("#chat-messages"), chatStatus = $("#chat-status");
-  function appendMessage(role, content, sources = []) {
-    const node = document.createElement("div"); node.className = role === "user" ? "user-message" : "assistant-message";
-    const label = role === "user" ? "YOUR QUESTION" : "ASTRA / RESPONSE";
-    if (role === "user") $(".intelligence-welcome")?.remove();
-    node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? renderAssistantMarkdown(content) : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
-    if (sources.length && role !== "user") {
-      const sourceBox = document.createElement("div"); sourceBox.className="source-list"; sourceBox.innerHTML="<strong>RETRIEVED SOURCES</strong>";
-      sources.forEach(source => {
-        const title = typeof source === "string" ? source : (source.title || source.name || source.source || "Scientific source");
-        const url = typeof source === "object" ? (source.url || source.source_url) : "";
-        const a = document.createElement(url ? "a" : "span"); a.textContent = title;
-        if (url) { a.href=url; a.target="_blank"; a.rel="noopener"; }
-        sourceBox.appendChild(a);
-      });
-      node.appendChild(sourceBox);
+  const CHAT_STORAGE_KEY = "astra.investigation.conversation.v1";
+  const chatHistory = [];
+  const welcomeMarkup = $(".minimal-chat-empty")?.outerHTML || "";
+  const memoryStatus = $("#memory-status");
+  function saveChatHistory() {
+    try {
+      const compact = chatHistory.slice(-40).map(message => ({
+        role: message.role,
+        content: String(message.content || "").slice(0, 12000),
+        sources: (message.sources || []).slice(0, 8),
+        evidence: (message.evidence || []).slice(0, 8).map(item => ({
+          content: String(item.content || "").slice(0, 1200),
+          source: item.source || null,
+          organization: item.organization || null,
+          published: item.published || null,
+          url: item.url || null
+        }))
+      }));
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(compact));
+      if (memoryStatus) memoryStatus.textContent = "CONVERSATION SAVED ON THIS BROWSER";
+    } catch (_) {
+      if (memoryStatus) memoryStatus.textContent = "BROWSER STORAGE UNAVAILABLE · THIS CHAT MAY NOT PERSIST";
     }
-    chatMessages.appendChild(node); chatMessages.scrollTop=chatMessages.scrollHeight;
   }
+  function restoreChatHistory() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || "[]");
+      if (!Array.isArray(saved)) return;
+      saved.slice(-40).forEach(message => {
+        if (!message || !["user", "assistant"].includes(message.role) || typeof message.content !== "string") return;
+        const item = {
+          role: message.role,
+          content: message.content.slice(0, 12000),
+          sources: Array.isArray(message.sources) ? message.sources.slice(0, 8) : [],
+          evidence: Array.isArray(message.evidence) ? message.evidence.slice(0, 8) : []
+        };
+        chatHistory.push(item);
+        appendMessage(item.role, item.content, item.sources, item.evidence, false);
+      });
+      if (chatHistory.length && memoryStatus) memoryStatus.textContent = "PREVIOUS CONVERSATION RESTORED FROM THIS BROWSER";
+    } catch (_) {
+      if (memoryStatus) memoryStatus.textContent = "SAVED CONVERSATION COULD NOT BE READ";
+    }
+  }
+  const evidenceToggle = $("#evidence-toggle");
+  const evidenceDrawer = $("#evidence-drawer");
+  const evidenceContent = $("#evidence-content");
+  const evidenceClose = $("#evidence-close");
+  const evidenceBackdrop = $("#evidence-backdrop");
+  function setEvidenceOpen(open) {
+    evidenceDrawer?.classList.toggle("is-open", open);
+    evidenceBackdrop?.classList.toggle("is-open", open);
+    evidenceDrawer?.setAttribute("aria-hidden", String(!open));
+    evidenceToggle?.setAttribute("aria-expanded", String(open));
+  }
+  function renderEvidencePanel(sources) {
+    if (!evidenceContent) return;
+    evidenceContent.replaceChildren();
+    if (!Array.isArray(sources) || !sources.length) {
+      const empty = document.createElement("p");
+      empty.className = "evidence-empty";
+      empty.textContent = "No sources were attached to the latest response. ASTRA should not imply that an unlisted source supports a claim.";
+      evidenceContent.appendChild(empty);
+      return;
+    }
+    sources.forEach((source, index) => {
+      const title = typeof source === "string" ? source : (source.title || source.name || source.source || "Scientific source");
+      const url = typeof source === "object" ? (source.url || source.source_url || "") : "";
+      const item = document.createElement("article");
+      item.className = "evidence-item";
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      const meta = document.createElement("small");
+      meta.textContent = "RETRIEVED SOURCE / " + String(index + 1).padStart(2, "0");
+      item.append(heading, meta);
+      if (url && /^https?:\/\//i.test(url)) {
+        const link = document.createElement("a");
+        link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+        link.textContent = "OPEN ORIGINAL SOURCE ↗";
+        item.appendChild(link);
+      }
+      evidenceContent.appendChild(item);
+    });
+  }
+  evidenceToggle?.addEventListener("click", () => setEvidenceOpen(!evidenceDrawer?.classList.contains("is-open")));
+  evidenceClose?.addEventListener("click", () => setEvidenceOpen(false));
+  evidenceBackdrop?.addEventListener("click", () => setEvidenceOpen(false));
+  window.addEventListener("keydown", event => { if (event.key === "Escape") setEvidenceOpen(false); });
+  $("#scene-toggle")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("astra:scene-toggle")));
+  function appendMessage(role, content, sources = [], evidence = [], persist = true) {
+    const node = document.createElement("article");
+    node.className = role === "user" ? "user-message" : "assistant-message";
+    const label = role === "user" ? "YOUR QUESTION" : "ASTRA / SCIENTIFIC RESPONSE";
+    if (role === "user") {
+      $(".research-welcome")?.remove();
+      $(".minimal-chat-empty")?.remove();
+      document.body.classList.add("investigation-has-conversation");
+    }
+    node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? `<div class="assistant-response-content">${renderAssistantMarkdown(content)}</div>` : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
+    if (role === "assistant") {
+      const actions = document.createElement("div");
+      actions.className = "assistant-message-actions";
+      actions.innerHTML = '<button type="button" data-copy-response> COPY RESPONSE </button>';
+      node.appendChild(actions);
+    }
+
+    if (role !== "user") {
+      renderEvidencePanel(sources);
+      const items = Array.isArray(evidence) ? evidence : [];
+      if (items.length) {
+        const section = document.createElement("section");
+        section.className = "research-evidence";
+        const heading = document.createElement("h4");
+        heading.textContent = "EVIDENCE / RETRIEVED RESEARCH";
+        section.appendChild(heading);
+        items.slice(0, 8).forEach((item, index) => {
+          const card = document.createElement("article");
+          card.className = "research-evidence-card";
+          const meta = document.createElement("span");
+          meta.className = "research-evidence-meta";
+          meta.textContent = [item.organization || "Research source", item.published || ""].filter(Boolean).join(" · ");
+          const title = document.createElement("h5");
+          title.textContent = item.source || "Scientific source";
+          const summary = document.createElement("p");
+          const raw = String(item.content || "");
+          summary.textContent = raw.length > 560 ? raw.slice(0, 560).trimEnd() + "…" : raw;
+          card.append(meta, title, summary);
+          if (item.url && /^https?:\/\//i.test(item.url)) {
+            const link = document.createElement("a");
+            link.href = item.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "OPEN ORIGINAL SOURCE ↗";
+            card.appendChild(link);
+          }
+          section.appendChild(card);
+        });
+        node.appendChild(section);
+      } else if (sources.length) {
+        const sourceBox = document.createElement("div");
+        sourceBox.className = "source-list";
+        const title = document.createElement("strong");
+        title.textContent = "SOURCE LINKS";
+        sourceBox.appendChild(title);
+        sources.forEach(source => {
+          const name = typeof source === "string" ? source : (source.title || "Scientific source");
+          const url = typeof source === "object" ? source.url : "";
+          const link = document.createElement(url ? "a" : "span");
+          link.textContent = name;
+          if (url && /^https?:\/\//i.test(url)) {
+            link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+          }
+          sourceBox.appendChild(link);
+        });
+        node.appendChild(sourceBox);
+      }
+    }
+    chatMessages.appendChild(node);
+    if (persist) {
+      chatHistory.push({ role, content, sources, evidence });
+      if (chatHistory.length > 40) chatHistory.splice(0, chatHistory.length - 40);
+      saveChatHistory();
+    }
+    if (role !== "user" && window.MathJax?.typesetPromise) {
+      window.MathJax.typesetPromise([node]).catch(() => {});
+    }
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+  const charCount = $("#chat-char-count");
+  const sendButton = chatForm.querySelector('button[type="submit"]');
+  function updateComposer() {
+    if (charCount) charCount.textContent = `${chatInput.value.length} / 1000`;
+    chatInput.style.height = "auto";
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 168) + "px";
+    if (sendButton) sendButton.disabled = !chatInput.value.trim() || sendButton.dataset.busy === "true";
+  }
+  chatInput.addEventListener("input", updateComposer);
   chatInput.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); chatForm.requestSubmit(); }
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!sendButton.disabled) chatForm.requestSubmit(); }
+  });
+  chatMessages.addEventListener("click", async event => {
+    const copyButton = event.target.closest("[data-copy-response]");
+    if (!copyButton) return;
+    const response = copyButton.closest(".assistant-message");
+    const textToCopy = response?.querySelector(".assistant-response-content")?.innerText || "";
+    if (!textToCopy) return;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      copyButton.textContent = "COPIED";
+      window.setTimeout(() => { copyButton.textContent = "COPY RESPONSE"; }, 1600);
+    } catch (_) {
+      copyButton.textContent = "COPY UNAVAILABLE";
+      window.setTimeout(() => { copyButton.textContent = "COPY RESPONSE"; }, 1800);
+    }
   });
   chatForm.addEventListener("submit", async event => {
-    event.preventDefault(); const question=chatInput.value.trim(); if(question.length<3)return;
-    appendMessage("user",question); chatInput.value=""; chatStatus.textContent="Retrieving evidence and generating a response…";
-    const submit=chatForm.querySelector("button"); submit.disabled=true; submit.setAttribute("aria-label","Investigating…");
+    event.preventDefault();
+    const question = chatInput.value.trim();
+    if (!question || sendButton?.dataset.busy === "true") return;
+    appendMessage("user", question);
+    chatInput.value = "";
+    updateComposer();
+    chatStatus.textContent = "ASTRA is examining your question…";
+    if (sendButton) { sendButton.disabled = true; sendButton.dataset.busy = "true"; sendButton.setAttribute("aria-label", "Investigating…"); }
+    const pending = document.createElement("div");
+    pending.className = "investigation-pending";
+    pending.setAttribute("role", "status");
+    pending.innerHTML = '<span class="pending-orbit"></span><span><strong>Investigating your question</strong><small>Retrieving relevant context and preparing a scientific explanation…</small></span>';
+    chatMessages.appendChild(pending);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
     try {
-      const result=await window.ASTRA_API.investigate(question);
-      const answer=result.answer || result.response || "The service returned no answer.";
-      const sources=result.sources || result.evidence || [];
-      appendMessage("assistant",answer,Array.isArray(sources)?sources:[]);
-      chatStatus.textContent="Response received. Review the source references and verify important claims at origin.";
-    } catch(error) { appendMessage("assistant",`Investigation could not be completed: ${error.message}`); chatStatus.textContent="Backend request failed."; }
-    finally { submit.disabled=false; submit.setAttribute("aria-label","Send question"); }
+      const result = await window.ASTRA_API.investigate(question, chatHistory.slice(0, -1));
+      const answer = result.answer || result.response || "The service returned no answer.";
+      const sources = result.sources || result.evidence || [];
+      pending.remove();
+      appendMessage("assistant", answer, Array.isArray(sources) ? sources : [], Array.isArray(result.evidence) ? result.evidence : []);
+      chatStatus.textContent = "Response ready · Review the evidence and original sources below.";
+    } catch (error) {
+      pending.remove();
+      appendMessage("assistant", `I couldn't complete this investigation. ${error.message || "The service may be temporarily unavailable."}\\n\\nPlease try again in a moment.`);
+      chatStatus.textContent = "The request could not be completed. Your question is still available above.";
+    } finally {
+      if (sendButton) { sendButton.dataset.busy = "false"; sendButton.disabled = !chatInput.value.trim(); sendButton.setAttribute("aria-label", "Send message"); }
+      chatInput.focus();
+    }
   });
+  restoreChatHistory();
+  $("#new-chat-button")?.addEventListener("click", () => {
+    if (!chatHistory.length) return;
+    if (!window.confirm("Start a new ASTRA conversation? This clears the saved conversation from this browser.")) return;
+    chatHistory.length = 0;
+    try { localStorage.removeItem(CHAT_STORAGE_KEY); } catch (_) {}
+    chatMessages.innerHTML = welcomeMarkup;
+    document.body.classList.remove("investigation-has-conversation");
+    renderEvidencePanel([]);
+    if (memoryStatus) memoryStatus.textContent = "NEW CONVERSATION · MEMORY CLEARED";
+    chatStatus.textContent = "A new investigation is ready. ASTRA will no longer use the previous conversation.";
+    updateComposer();
+    chatInput.focus();
+  });
+  updateComposer();
 
  
 async function loadEvents(forceRefresh = false) {
@@ -236,7 +762,7 @@ loadEvents();
   function beginLab(topic=activeTopic){
     activeTopic=topic;quizSet=topic==="all"?questions:[...questions.filter(q=>q.topic===topic)];
     quizIndex=0;score=0;attempted=0;answered=false;
-    $$("#lab-topics .lab-topic").forEach(b=>b.classList.toggle("active",b.dataset.topic===topic));
+    Array.from(document.querySelectorAll("#lab-topics .lab-topic")).forEach(b=>b.classList.toggle("active",b.dataset.topic===topic));
     $("#lab-quiz-title").textContent=topicNames[topic];
     $("#lab-quiz-description").textContent=topic==="all"?"Five questions across astronomy. Immediate feedback. Evidence-led explanations.":quizSet.length+" focused questions · Instant feedback · Scientific context";
     renderQuiz();
@@ -267,11 +793,12 @@ loadEvents();
   $("#quiz-area")?.addEventListener("click",e=>{if(e.target.closest("#quiz-restart"))beginLab(activeTopic)});
   beginLab();
   loadDiscoveries("all");
-  const initial=location.hash.slice(1); if(initial)showPage(initial);
+  const initial = location.hash.slice(1);
+  showPage(initial || "home");
 
   // Subtle entrance reveals for editorial sections and content cards.
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const revealTargets = $(".section-heading, .intro-strip, .feature-story, .domain-card, .science-card, .mystery-banner, .lab-preview, .event-row");
+    const revealTargets = Array.from(document.querySelectorAll(".section-heading, .intro-strip, .feature-story, .domain-card, .science-card, .mystery-banner, .lab-preview, .event-row"));
     revealTargets.forEach(element => element.classList.add("astra-reveal"));
     const revealObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {

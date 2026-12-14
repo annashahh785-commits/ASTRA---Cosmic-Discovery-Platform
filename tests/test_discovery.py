@@ -1,6 +1,19 @@
+import pytest
 
 from fastapi.testclient import TestClient
 from app.main import app
+
+@pytest.fixture(autouse=True)
+def isolate_new_discovery_sources(monkeypatch):
+    monkeypatch.setattr(
+        "app.modules.discovery.service.get_nasa_library_data",
+        lambda page=1, page_size=12: [],
+    )
+    monkeypatch.setattr(
+        "app.modules.discovery.service.get_nasa_articles_data",
+        lambda: [],
+    )
+
 
 client = TestClient(app)
 
@@ -227,3 +240,45 @@ def test_discoveries_sorted_newest_first(monkeypatch):
     assert discoveries[0]["title"] == "Newer Discovery"
     assert discoveries[1]["title"] == "Older Discovery"
 
+
+
+def test_discovery_page_parameter_is_forwarded(monkeypatch):
+    calls = []
+
+    def mock_library(page=1, page_size=12):
+        calls.append((page, page_size))
+        return [{
+            "data": [{
+                "nasa_id": f"NASA-{page}",
+                "title": f"NASA library page {page}",
+                "description": "A space observation.",
+                "date_created": "2026-12-01T00:00:00Z",
+                "media_type": "image",
+            }],
+            "links": [{"rel": "preview", "href": "https://example.com/preview.jpg"}],
+        }]
+
+    monkeypatch.setattr(
+        "app.modules.discovery.service.get_nasa_library_data",
+        mock_library,
+    )
+    response = client.get("/discover?limit=1&page=3&feed=true")
+
+    assert response.status_code == 200
+    assert calls == [(3, 1)]
+    assert response.json()[0]["id"] == "nasa-library-NASA-3"
+
+
+def test_nasa_article_is_normalized_as_article():
+    from app.modules.discovery.service import normalize_nasa_article
+
+    article = normalize_nasa_article({
+        "title": "New NASA research",
+        "description": "<p>New <strong>research</strong> update.</p>",
+        "link": "https://www.nasa.gov/example",
+        "pubDate": "Mon, 07 Dec 2026 10:00:00 GMT",
+    })
+
+    assert article.media_type == "article"
+    assert article.source_url == "https://www.nasa.gov/example"
+    assert "research update" in article.description

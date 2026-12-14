@@ -11,6 +11,7 @@ class DiscoverySource(str, Enum):
 
 
 class DiscoverySchema(BaseModel):
+    id: str
     title: str
     description: str
     image_url: Optional[str] = None
@@ -18,3 +19,4 @@ class DiscoverySchema(BaseModel):
     date: Optional[DateType] = None
     source_url: Optional[str] = None
     image_credit: Optional[str] = None
+    media_type: str = "image"

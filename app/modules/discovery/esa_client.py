@@ -12,7 +12,7 @@ def get_esa_data():
         try:
             response = session.get(
                 "https://esahubble.org/images/feed/category/galaxies/",
-                timeout=(5, 60)
+                timeout=(3, 6)
             )
             response.raise_for_status()
             root = ET.fromstring(response.content)

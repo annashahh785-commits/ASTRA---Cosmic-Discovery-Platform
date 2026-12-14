@@ -7,10 +7,43 @@
   <title>ASTRA — Cosmic Discovery & Scientific Investigation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="welcome.css">
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+      startup: { typeset: false },
+      options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
+  <section id="astra-welcome" class="astra-welcome" role="dialog" aria-modal="true" aria-labelledby="astra-welcome-title" aria-describedby="astra-welcome-description">
+    <div class="welcome-cosmos" aria-hidden="true"></div>
+    <div class="welcome-grain" aria-hidden="true"></div>
+    <div class="welcome-topline"><a class="welcome-wordmark" href="#home" aria-label="ASTRA home"><span class="welcome-mark">A</span><span>ASTRA</span></a><span class="welcome-edition-label">COSMIC DISCOVERY PLATFORM</span></div>
+    <button class="welcome-skip" id="astra-welcome-skip" type="button">SKIP INTRO <span>↗</span></button>
+    <div class="welcome-visual" aria-hidden="true">
+      <div class="welcome-orbit welcome-orbit-one"></div>
+      <div class="welcome-orbit welcome-orbit-two"></div>
+      <div class="welcome-orbit welcome-orbit-three"></div>
+      <div class="welcome-planet"><span></span></div>
+      <i class="welcome-moon"></i>
+    </div>
+    <div class="welcome-loader" id="astra-welcome-loader" aria-live="polite"><span class="loader-orbit"><i></i></span><span class="loader-label">PREPARING YOUR JOURNEY</span><span class="loader-track"><i></i></span><span class="loader-caption">MAPPING THE COSMOS</span></div>
+    <div class="welcome-layout">
+      <div class="welcome-content" id="astra-welcome-content" hidden>
+        <span class="welcome-eyebrow"><i></i> A NEW PERSPECTIVE ON OUR UNIVERSE</span>
+        <h1 id="astra-welcome-title">The universe<br><em>is yours to explore.</em></h1>
+        <p id="astra-welcome-description">Discover extraordinary worlds. Investigate the questions that shape our understanding of the cosmos.</p>
+        <button class="welcome-enter" id="astra-welcome-enter" type="button"><span>ENTER ASTRA</span><b>→</b></button>
+        <span class="welcome-foot">EXPLORE <i>·</i> INVESTIGATE <i>·</i> LEARN</span>
+      </div>
+    </div>
+    <div class="welcome-bottomline"><span>ASTRA / 001</span><span>SCIENCE · SPACE · DISCOVERY</span></div>
+  </section>
   <a class="skip-link" href="#home">Skip to main content</a>
   <div class="topline"><span>ASTRA / COSMIC KNOWLEDGE SYSTEM</span><span>SCIENTIFIC EXPLORATION PLATFORM <i>●</i></span></div>
   <header class="site-header">
@@ -25,7 +58,7 @@
   <main>
     <section id="home" class="page active-page">
       <section class="hero">
-        <div class="hero-image"></div><div class="hero-shade"></div>
+        <div class="hero-image is-active" aria-hidden="true"></div><div class="hero-image hero-image-next" aria-hidden="true"></div><div class="hero-shade"></div>
         <div class="hero-content">
           <div class="eyebrow"><span class="eyebrow-line"></span> A PLATFORM FOR COSMIC INQUIRY</div>
           <h1>Explore the Universe.<br><em>Investigate the Unknown.</em></h1>
@@ -33,7 +66,7 @@
           <div class="hero-actions"><a class="button button-light" href="#discover">Explore discoveries <span>→</span></a><a class="text-link" href="#investigate">Investigate a mystery <span>↗</span></a></div>
           <div class="hero-foot"><span>OBSERVE / QUESTION / UNDERSTAND</span><span>01 — COSMIC OVERVIEW</span></div>
         </div>
-        <div class="hero-caption"><span>01 / 04</span><span>DEEP FIELD — INFRARED OBSERVATION</span></div>
+        <div class="hero-caption"><span class="hero-caption-copy" aria-live="polite" aria-atomic="true"><span id="hero-slide-count">01 / 04</span><span id="hero-slide-caption">DEEP FIELD — INFRARED OBSERVATION</span></span><span class="hero-slide-controls" role="group" aria-label="Choose overview hero image"><button class="hero-slide-dot is-active" type="button" data-hero-slide="0" aria-label="Show slide 1" aria-current="true"></button><button class="hero-slide-dot" type="button" data-hero-slide="1" aria-label="Show slide 2"></button><button class="hero-slide-dot" type="button" data-hero-slide="2" aria-label="Show slide 3"></button><button class="hero-slide-dot" type="button" data-hero-slide="3" aria-label="Show slide 4"></button></span></div>
       </section>
       <section class="intro-strip">
         <div><span class="eyebrow">THE ASTRA APPROACH</span><h2>Curiosity, guided by evidence.</h2></div>
@@ -65,7 +98,7 @@
 
     <section id="discover" class="page">
       <div class="page-hero page-hero-discover"><div class="page-hero-inner"><span class="eyebrow">ASTRONOMICAL OBSERVATIONS / 01</span><h1>Cosmic<br><em>discoveries.</em></h1><p>Explore imagery and discoveries from scientific institutions and space observatories.</p></div></div>
-      <section class="section-wrap"><div class="filter-row"><div><span class="eyebrow">OBSERVATION ARCHIVE</span><h2>Latest discoveries</h2></div><div class="filters"><button class="filter active" data-source="all">All sources</button><button class="filter" data-source="NASA">NASA</button><button class="filter" data-source="ESA">ESA</button><button class="filter" data-refresh-feed type="button" aria-label="Refresh discoveries">↻ Refresh</button></div></div><div id="discoveries" class="discovery-grid discovery-grid-large"><div class="loading-state">Loading discovery archive…</div></div><p id="discover-status" class="status-line" aria-live="polite"></p></section>
+      <section class="section-wrap"><div class="filter-row"><div><span class="eyebrow">OBSERVATION ARCHIVE</span><h2>Latest discoveries</h2></div><div class="filters"><button class="filter active" data-source="all">All sources</button><button class="filter" data-source="NASA">NASA</button><button class="filter" data-source="ESA">ESA</button><button class="filter" data-refresh-feed type="button" aria-label="Refresh discoveries">↻ Refresh</button></div></div><div id="discoveries" class="discovery-grid discovery-grid-large"><div class="loading-state">Loading discovery archive…</div></div><p id="discover-status" class="status-line" aria-live="polite"></p><p class="discovery-feed-note">Your stream grows as new observations arrive. Items you have viewed are remembered in this browser and filtered from future visits.</p></section>
     </section>
 
     <section id="science" class="page">
@@ -82,63 +115,54 @@
       </div></section>
     </section>
 
-    <section id="investigate" class="page astra-intelligence-page">
-      <canvas id="astra-cosmos-canvas" aria-hidden="true"></canvas>
-      <div class="astra-space-vignette" aria-hidden="true"></div>
-      <header class="intelligence-topbar">
-        <a class="intelligence-brand" href="#home" aria-label="Return to ASTRA home">
-          <span class="intelligence-mark">A</span>
-          <span><strong>ASTRA</strong><small>INTELLIGENCE</small></span>
-        </a>
-        <div class="intelligence-system-state"><span class="live-indicator"></span><span>ASTRA RESEARCH ENGINE</span><i></i><span>SCIENTIFIC MODE</span></div>
-        <a class="intelligence-exit" href="#home">EXIT WORKSPACE <span>↗</span></a>
-      </header>
-      <div class="intelligence-shell">
-        <div class="intelligence-context">
-          <div class="context-copy">
-            <span class="intelligence-kicker">THE COSMOS, WITHIN REACH</span>
-            <h1>Wonder begins<br>with a <em>question.</em></h1>
-            <p>Explore the universe with an AI research companion built around astronomy, scientific evidence, and the courage to ask what we don't yet know.</p>
+    <section id="investigate" class="page astra-intelligence-page" aria-label="ASTRA scientific investigation">
+      <div class="minimal-chat-shell">
+        <div class="minimal-chat-brand">
+          <a class="minimal-brand-home" href="#home" aria-label="Return to ASTRA overview"><span class="minimal-brand-mark">A</span><span>ASTRA</span></a><a class="investigation-back-link" href="#home" aria-label="Back to Overview"><span aria-hidden="true">←</span><span>BACK TO OVERVIEW</span></a>
+          <span class="minimal-brand-divider">/</span>
+          <span class="minimal-brand-section">INVESTIGATION</span>
+          <div class="investigation-header-actions">
+            <span class="investigation-live-label"><i></i> RESEARCH WORKSPACE</span>
+            <button id="new-chat-button" class="new-chat-button" type="button" aria-label="Start a new conversation and clear saved chat">＋ NEW CHAT</button>
           </div>
-          <div class="context-orbit-label"><span>DEEP SPACE / 001</span><span>OBSERVE · QUESTION · DISCOVER</span></div>
         </div>
-        <section class="intelligence-workspace" aria-label="ASTRA AI conversation">
-          <div class="workspace-topline">
-            <div><span class="workspace-dot"></span> NEW INVESTIGATION <span class="workspace-divider">/</span> <span class="workspace-subtitle">YOUR PRIVATE RESEARCH SESSION</span></div>
-            <span class="workspace-model">ASTRA <b>●</b> ONLINE</span>
-          </div>
-          <div class="intelligence-conversation" id="chat-messages" aria-live="polite" aria-relevant="additions">
-            <div class="intelligence-welcome">
-              <div class="welcome-emblem"><span>✳</span><i></i></div>
-              <div class="welcome-copy">
-                <span class="welcome-overline">A NEW FRONTIER OF CURIOSITY</span>
-                <h2>What would you like<br>to understand <em>today?</em></h2>
-                <p>Start anywhere. From the invisible architecture of a black hole to the possibility of life beyond Earth.</p>
+        <div class="minimal-chat" aria-label="ASTRA conversation">
+          <div class="minimal-chat-messages" id="chat-messages" aria-live="polite" aria-relevant="additions">
+            <div class="minimal-chat-empty">
+              <span class="minimal-chat-orbit" aria-hidden="true">✳</span>
+              <span class="investigation-kicker">A SPACE FOR SCIENTIFIC QUESTIONS</span>
+              <p>What would you like to investigate?</p>
+              <span class="investigation-welcome-copy">Explore the universe through astronomy, physics, mathematics and evidence.</span>
+              <div class="welcome-capabilities" aria-label="Investigation capabilities">
+                <span>DEEP EXPLANATIONS</span><span>SCIENTIFIC EVIDENCE</span><span>SPACE MATHEMATICS</span>
               </div>
-              <div class="welcome-prompts">
-                <button type="button" data-prompt="What is a black hole, and what observational evidence supports its existence?"><span class="prompt-index">01</span><span><b>Inside a black hole</b><small>Gravity, horizons & spacetime</small></span><i>↗</i></button>
-                <button type="button" data-prompt="How do scientists detect and study the atmospheres of distant exoplanets?"><span class="prompt-index">02</span><span><b>Worlds beyond our Sun</b><small>Exoplanets & alien atmospheres</small></span><i>↗</i></button>
-                <button type="button" data-prompt="What do gravitational waves reveal about the universe?"><span class="prompt-index">03</span><span><b>Listen to the universe</b><small>Gravitational waves & collisions</small></span><i>↗</i></button>
+              <div class="investigation-starters">
+                <span class="starter-heading">START WITH A QUESTION</span>
+                <div class="starter-grid">
+                  <button type="button" data-prompt="How do we calculate the speed of a satellite in a circular orbit?"><span>01 / ORBITAL MECHANICS</span><strong>How fast does a satellite orbit?</strong><small>Explore the equation and work through the physics.</small><b>↗</b></button>
+                  <button type="button" data-prompt="What evidence tells us that supermassive black holes exist?"><span>02 / ASTROPHYSICS</span><strong>How do we know black holes exist?</strong><small>Examine observations and scientific evidence.</small><b>↗</b></button>
+                  <button type="button" data-prompt="How does the Hubble-Lemaître law describe the expansion of the universe?"><span>03 / COSMOLOGY</span><strong>Is the universe expanding?</strong><small>Understand redshift, distance and the equation.</small><b>↗</b></button>
+                </div>
               </div>
             </div>
           </div>
-          <div class="intelligence-compose-area">
-            <form id="chat-form" class="intelligence-composer">
-              <div class="composer-topline"><label for="chat-input">YOUR QUESTION</label><span>ASK FREELY. THINK DEEPLY.</span></div>
-              <div class="composer-input-row">
-                <textarea id="chat-input" rows="1" minlength="3" maxlength="1000" placeholder="Explore an idea, challenge a theory, or follow your curiosity…" required></textarea>
-                <button class="composer-send" type="submit" aria-label="Send question"><span>↑</span></button>
-              </div>
-              <div class="composer-footer"><span><i></i> EVIDENCE-AWARE SCIENTIFIC RESPONSES</span><span>ENTER TO SEND <b>·</b> SHIFT + ENTER FOR NEW LINE</span></div>
-            </form>
-            <p id="chat-status" class="intelligence-status" aria-live="polite">ASTRA is ready when you are.</p>
-            <p class="intelligence-disclaimer">ASTRA is an AI research companion. Scientific claims should be checked against their original sources.</p>
-          </div>
-        </section>
+          <form id="chat-form" class="minimal-chat-composer">
+            <label class="composer-accessible-label" for="chat-input">Your scientific question</label>
+            <textarea id="chat-input" rows="1" minlength="1" maxlength="1000" placeholder="Ask ASTRA anything about space science…" aria-label="Message ASTRA" required></textarea>
+            <div class="composer-controls">
+              <span class="composer-hint">ENTER TO SEND <i>·</i> SHIFT + ENTER FOR A NEW LINE</span>
+              <span id="chat-char-count" class="composer-char-count">0 / 1000</span>
+              <button type="submit" aria-label="Send message" title="Send message"><span>↑</span></button>
+            </div>
+          </form>
+          <p id="chat-status" class="minimal-chat-status" aria-live="polite">ASTRA focuses on evidence-based astronomy and space science.</p>
+          <p id="memory-status" class="memory-status" aria-live="polite">CONVERSATION MEMORY IS STORED ONLY IN THIS BROWSER</p>
+        </div>
+        <p class="minimal-chat-footnote">Your conversation stays in this browser and can be cleared with NEW CHAT. AI-generated explanations may contain errors; verify important claims against original research.</p>
       </div>
     </section>
     
-<section id="events" class="page">
+    <section id="events" class="page">
       <div class="page-hero page-hero-events"><div class="page-hero-inner"><span class="eyebrow">OBSERVING CALENDAR / 04</span><h1>Look up.<br><em>Stay curious.</em></h1><p>Selected recurring meteor showers and observing windows. Check local visibility and current astronomical calendars before planning an observation.</p></div></div>
       <section class="section-wrap"><div class="section-heading"><div><span class="eyebrow">LIVE ASTRONOMY CALENDAR</span><h2>Sky events</h2></div><button class="filter" type="button" data-refresh-events>↻ Refresh events</button></div><div id="events-list" class="event-list"></div><p id="events-status" class="status-line" aria-live="polite">Connecting to the live astronomy calendar…</p><p class="disclaimer">Event dates are retrieved from an external astronomy calendar and automatically filtered to upcoming events. Visibility depends on your location, local horizon, and weather. Solar events must only be observed with certified eye protection.</p></section>
     </section>
@@ -160,6 +184,7 @@
   </main>
 
   <footer class="site-footer"><div class="footer-main"><a class="brand" href="#home"><span class="brand-mark">A</span><span>ASTRA<small> COSMIC DISCOVERY</small></span></a><p>A scientific exploration environment for discovery, learning, and evidence-grounded investigation.</p><div class="footer-nav"><a href="#discover">Discoveries</a><a href="#science">Science</a><a href="#investigate">AI Investigation</a><a href="#events">Sky Events</a><a href="game.html">3D Space Game</a></div></div><div class="footer-bottom"><span>© 2026 ASTRA. ALL RIGHTS RESERVED.</span><span>AN INDEPENDENT PLATFORM FOR COSMIC DISCOVERY AND SCIENTIFIC EXPLORATION.</span></div></footer>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="api.js"></script><script src="app.js"></script><script src="astra-scene.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="api.js"></script><script src="app.js"></script><script src="welcome.js"></script><script src="astra-scene.js"></script>
 </body>
 </html>

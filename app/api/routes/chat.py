@@ -28,7 +28,10 @@ def _safe_error_detail(exc: Exception) -> str:
 @router.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
     try:
-        result = investigate(request.question)
+        result = investigate(
+            request.question,
+            conversation_history=[message.model_dump() for message in request.conversation_history],
+        )
         return ChatResponse(**result)
 
     except InvestigationServiceError as exc:

@@ -1,0 +1,149 @@
+ASTRA SPACE MATHEMATICS REFERENCE
+Scope: educational reference for mathematics and physics used in astronomy, astrophysics,
+cosmology, planetary science, orbital mechanics, and spaceflight.
+
+IMPORTANT MODELLING RULE
+Every equation is valid only under stated assumptions. Identify whether a formula is
+Newtonian, relativistic, approximate, empirical, or an idealized model. Define all
+symbols, use SI units unless another unit system is explicitly stated, and check
+dimensional consistency. Do not use a simplified formula outside its assumptions.
+
+1. MATHEMATICAL TOOLS USED IN SPACE SCIENCE
+- Algebra and functions: rearranging physical laws and modelling relationships.
+- Geometry and trigonometry: angular size, parallax, coordinate systems, and sky positions.
+- Vectors: position, velocity, acceleration, force, angular momentum, and coordinate frames.
+- Conic sections: circles, ellipses, parabolas, and hyperbolas as ideal two-body trajectories.
+- Calculus: derivatives for velocity and acceleration; integrals for accumulated quantities,
+  work, energy, and continuous distributions.
+- Differential equations: equations of motion, oscillations, orbital evolution, and fluid models.
+- Linear algebra: coordinate transformations, matrices, eigenvectors, and data analysis.
+- Probability and statistics: measurement uncertainty, noise, parameter estimation, and inference.
+- Numerical methods: simulations and approximate solutions when equations cannot be solved
+  analytically.
+- Tensor mathematics: the language used in general relativity and spacetime geometry.
+
+2. NEWTONIAN GRAVITATION
+Newton's universal law of gravitation:
+F = G m1 m2 / r^2
+F is gravitational force in newtons (N); G is the gravitational constant
+(approximately 6.67430 x 10^-11 m^3 kg^-1 s^-2); m1 and m2 are masses in kilograms;
+r is the distance between their centres in metres. The force acts along the line joining
+the centres. This is a Newtonian point-mass or spherically symmetric approximation.
+
+Gravitational acceleration near a spherical body:
+g = GM / r^2
+M is the body's mass and r is distance from its centre. Near the surface, r is approximately
+the body's radius. This ignores rotation and local variations in the gravitational field.
+
+3. CIRCULAR ORBITS AND KEPLER'S LAWS
+For a small body in a circular Newtonian orbit around a much larger mass M:
+v = sqrt(GM/r)
+v is orbital speed in metres per second and r is orbital radius in metres.
+
+Orbital period:
+T = 2 pi sqrt(r^3/(GM))
+T is the orbital period in seconds. This assumes a circular two-body orbit and negligible
+mass of the orbiting body compared with M.
+
+Kepler's third law for an ideal two-body orbit:
+T^2 = (4 pi^2/(G(M+m))) a^3
+a is the semi-major axis in metres; M and m are the two masses in kilograms. If m is much
+smaller than M, use T^2 approximately equal to 4 pi^2 a^3/(GM).
+
+For an ellipse, the vis-viva equation is:
+v^2 = G(M+m)(2/r - 1/a)
+r is the instantaneous separation and a is the semi-major axis. It describes the speed
+at a point on an ideal two-body Keplerian orbit.
+
+4. ESCAPE SPEED AND ORBITAL ENERGY
+Escape speed from distance r from a spherical mass M:
+v_escape = sqrt(2GM/r)
+This is the ideal Newtonian speed for zero remaining speed at infinity, neglecting atmosphere,
+rotation, other bodies, and propulsion losses.
+
+Specific orbital energy for a bound Keplerian two-body orbit:
+epsilon = v^2/2 - GM/r = -GM/(2a)
+epsilon is energy per unit mass in joules per kilogram. The expression uses the central-mass
+approximation and a Newtonian gravitational field.
+
+5. ROCKET EQUATION
+Ideal Tsiolkovsky rocket equation:
+delta_v = v_e ln(m0/mf)
+delta_v is ideal change in velocity in metres per second; v_e is effective exhaust velocity
+in metres per second; m0 is initial total mass and mf is final mass, both in the same mass unit.
+This ideal equation assumes constant effective exhaust velocity and excludes gravity,
+atmospheric drag, and other losses. Real mission delta-v budgets account for these effects.
+
+6. DISTANCE, PARALLAX, AND LIGHT
+Small-angle relation:
+theta approximately equals D/L
+when theta is in radians, D is transverse size, and L is distance, with D much smaller than L.
+
+Stellar parallax:
+d (parsecs) = 1 / p (arcseconds)
+for trigonometric parallax p measured in arcseconds and distance d in parsecs.
+
+Inverse-square flux relation:
+F = L/(4 pi d^2)
+F is received energy flux in watts per square metre; L is isotropic luminosity in watts;
+d is distance in metres. Extinction and non-isotropic emission can modify observations.
+
+7. REDSHIFT AND COSMIC EXPANSION
+Wavelength redshift:
+z = (lambda_observed - lambda_emitted)/lambda_emitted
+lambda_observed and lambda_emitted are measured in the same length unit.
+
+For small redshift caused mainly by non-relativistic radial motion:
+v approximately equals cz
+where c is the speed of light and v is radial recessional speed. This approximation is not
+valid for arbitrary high redshift or all cosmological interpretations.
+
+Hubble-Lemaître law at sufficiently small cosmological distances:
+v approximately equals H0 d
+where H0 is the Hubble constant, v is recession speed, and d is distance. The value inferred
+for H0 depends on measurement methods and cosmological context.
+
+8. BLACK HOLES AND RELATIVITY
+Schwarzschild radius of a non-rotating, uncharged spherical mass:
+r_s = 2GM/c^2
+G is the gravitational constant, M is mass, and c is the speed of light. This is the radius
+of the event horizon in the Schwarzschild solution, not a general formula for rotating black holes.
+
+Mass-energy equivalence:
+E = mc^2
+E is rest energy in joules, m is rest mass in kilograms, and c is the speed of light.
+
+Special-relativistic Lorentz factor:
+gamma = 1/sqrt(1 - v^2/c^2)
+v is relative speed and c is the speed of light. The formula applies to inertial frames in
+special relativity.
+
+General relativity describes gravity through spacetime geometry. Einstein's field equations
+relate spacetime curvature to energy and momentum. Their full tensor form is advanced; do not
+replace it with a scalar Newtonian equation or claim a simple derivation without defining the
+metric, curvature tensors, stress-energy tensor, and assumptions.
+
+9. RADIATION AND STELLAR PHYSICS
+Stefan-Boltzmann law for an ideal blackbody:
+F = sigma T^4
+F is emitted power per unit surface area in watts per square metre; sigma is the Stefan-Boltzmann
+constant; T is absolute temperature in kelvin.
+
+Wien displacement law:
+lambda_max T = b
+lambda_max is the wavelength of peak blackbody emission, T is temperature in kelvin, and b
+is Wien's displacement constant.
+
+10. HOW ASTRA SHOULD TEACH A SPACE-MATH QUESTION
+- First explain the physical situation and identify what quantity is being asked.
+- List known values, unknowns, assumptions, and coordinate/sign conventions.
+- Select the governing equation and explain why it applies.
+- Define each variable and unit.
+- Rearrange symbolically before substituting numbers.
+- Substitute values with units and show intermediate steps.
+- Check dimensions, significant figures, and whether the answer is physically plausible.
+- State limitations and distinguish an ideal model from a real mission or observation.
+- For derivations, show each logical step and any approximation.
+- Adapt depth to the user's requested level: intuitive algebra, high-school/pre-university,
+  undergraduate calculus and mechanics, or advanced mathematical physics.
+- Never invent numerical inputs; ask for missing values when a numerical result requires them.
