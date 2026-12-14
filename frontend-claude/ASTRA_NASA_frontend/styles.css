@@ -1560,3 +1560,62 @@ body.investigation-mode > main { margin: 0; }
   font-size: 14px;
   line-height: 1.7;
 }
+
+
+/* ASTRA INVESTIGATION — interaction and accessibility polish */
+#investigate .minimal-chat-shell { width: min(100%, 1540px); }
+#investigate .minimal-chat-brand { min-height: 30px; }
+#investigate .minimal-brand-home { display: inline-flex; align-items: center; gap: 10px; color: inherit; }
+#investigate .minimal-brand-home:hover { color: #fff; }
+#investigate .investigation-live-label { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; color: #8198b2; font: 9px "IBM Plex Mono", monospace; letter-spacing: .1em; }
+#investigate .investigation-live-label i { width: 6px; height: 6px; border-radius: 50%; background: #83bca5; box-shadow: 0 0 12px rgba(131,188,165,.55); }
+#investigate .investigation-kicker, #investigate .starter-heading { color: #8da9c7; font: 9px "IBM Plex Mono", monospace; letter-spacing: .16em; }
+#investigate .minimal-chat-empty { padding: 26px 0 34px; }
+#investigate .minimal-chat-empty .minimal-chat-orbit { width: 54px; height: 54px; font-size: 22px; margin-bottom: 4px; }
+#investigate .minimal-chat-empty p { margin-top: 2px; font-size: clamp(27px, 3.3vw, 40px); }
+#investigate .investigation-welcome-copy { max-width: 620px; color: #a7b7ca; font-size: 14px; }
+#investigate .investigation-starters { width: min(100%, 900px); margin-top: 30px; text-align: left; }
+#investigate .starter-heading { display: block; margin-bottom: 12px; }
+#investigate .starter-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+#investigate .starter-grid button { position: relative; min-height: 142px; padding: 17px 34px 17px 17px; text-align: left; border: 1px solid rgba(151,177,207,.15); border-radius: 12px; background: rgba(13,27,44,.5); color: #e6eef7; cursor: pointer; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+#investigate .starter-grid button:hover { border-color: rgba(147,190,231,.48); background: rgba(22,41,64,.72); transform: translateY(-2px); }
+#investigate .starter-grid button span { display: block; margin-bottom: 13px; color: #88a9ca; font: 8px "IBM Plex Mono", monospace; letter-spacing: .08em; }
+#investigate .starter-grid button strong { display: block; color: #edf4fb; font-size: 14px; font-weight: 600; line-height: 1.45; }
+#investigate .starter-grid button small { display: block; margin-top: 7px; color: #9aabc0; font-size: 11px; line-height: 1.55; }
+#investigate .starter-grid button b { position: absolute; top: 15px; right: 15px; color: #9bbbdc; font-weight: 400; }
+#investigate .minimal-chat-composer { display: block; padding: 11px 13px 10px 18px; }
+#investigate .composer-accessible-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
+#investigate .minimal-chat-composer textarea { display: block; width: 100%; min-height: 38px; max-height: 168px; padding: 9px 0 7px; resize: none; overflow-y: auto; }
+#investigate .composer-controls { display: flex; align-items: center; gap: 14px; }
+#investigate .composer-hint, #investigate .composer-char-count { color: #74869d; font: 8px "IBM Plex Mono", monospace; letter-spacing: .06em; }
+#investigate .composer-char-count { margin-left: auto; }
+#investigate .minimal-chat-composer button:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+#investigate .minimal-chat-status { min-height: 18px; }
+#investigate .investigation-pending { width: min(100%, 1240px); margin: 0 auto 24px; display: flex; align-items: center; gap: 14px; padding: 18px 20px; border: 1px solid rgba(151,177,207,.13); border-radius: 12px; background: rgba(12,23,38,.4); color: #dce8f5; }
+#investigate .pending-orbit { width: 22px; height: 22px; flex: 0 0 22px; border: 2px solid rgba(150,188,226,.2); border-top-color: #a8c9e9; border-radius: 50%; animation: astra-pending-spin .9s linear infinite; }
+#investigate .investigation-pending strong, #investigate .investigation-pending small { display: block; }
+#investigate .investigation-pending strong { font-size: 13px; font-weight: 600; }
+#investigate .investigation-pending small { margin-top: 3px; color: #8fa2b9; font-size: 11px; }
+@keyframes astra-pending-spin { to { transform: rotate(360deg); } }
+#investigate .assistant-message-actions { display: flex; justify-content: flex-end; margin-top: 18px; padding-top: 12px; border-top: 1px solid rgba(151,177,207,.1); }
+#investigate .assistant-message-actions button { padding: 7px 10px; border: 1px solid rgba(151,177,207,.16); border-radius: 7px; background: transparent; color: #9fb9d4; cursor: pointer; font: 8px "IBM Plex Mono", monospace; letter-spacing: .08em; }
+#investigate .assistant-message-actions button:hover { border-color: rgba(151,190,230,.45); color: #edf5fd; }
+#investigate .assistant-message:focus-within, #investigate .user-message:focus-within { outline: 1px solid rgba(145,185,225,.24); }
+#investigate button:focus-visible, #investigate a:focus-visible, #investigate textarea:focus-visible { outline: 2px solid #a9cbed; outline-offset: 3px; }
+@media (max-width: 760px) {
+  #investigate .minimal-chat-shell { padding: 14px 10px 12px; }
+  #investigate .minimal-chat { margin-top: 14px; max-height: calc(100svh - 78px); }
+  #investigate .minimal-chat-empty { padding: 18px 0 24px; }
+  #investigate .minimal-chat-empty p { font-size: 27px; }
+  #investigate .investigation-welcome-copy { font-size: 12px; }
+  #investigate .starter-grid { grid-template-columns: 1fr; gap: 8px; }
+  #investigate .starter-grid button { min-height: 0; padding: 13px 34px 13px 14px; }
+  #investigate .starter-grid button span { margin-bottom: 6px; }
+  #investigate .starter-grid button small { margin-top: 4px; }
+  #investigate .composer-hint { font-size: 7px; }
+  #investigate .composer-char-count { font-size: 7px; }
+  #investigate .investigation-live-label { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #investigate .starter-grid button, #investigate .pending-orbit { transition: none; animation: none; }
+}
