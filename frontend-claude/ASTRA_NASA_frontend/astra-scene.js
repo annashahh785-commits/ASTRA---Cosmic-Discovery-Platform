@@ -204,7 +204,6 @@
     earth.rotation.y += .00055;
     clouds.rotation.y += .00068;
     moon.rotation.y += .00025;
-    earthGroup.rotation.y += pointerX * .00008;
     camera.position.x += (pointerX * .32 - camera.position.x) * .018;
     camera.position.y += (-pointerY * .18 - camera.position.y) * .018;
     earthGroup.position.y = .05 + Math.sin(elapsed * .22) * .045;
@@ -220,10 +219,9 @@
   document.addEventListener("visibilitychange", syncAnimation);
   window.addEventListener("resize", resize);
 
-  canvas.addEventListener("pointermove", event => {
-    const rect = canvas.getBoundingClientRect();
-    pointerX = ((event.clientX - rect.left) / rect.width - .5) * 2;
-    pointerY = ((event.clientY - rect.top) / rect.height - .5) * 2;
+  window.addEventListener("pointermove", event => {
+    pointerX = (event.clientX / Math.max(1, window.innerWidth) - .5) * 2;
+    pointerY = (event.clientY / Math.max(1, window.innerHeight) - .5) * 2;
     if (dragStart) {
       earthGroup.rotation.y = dragStart.rotationY + (event.clientX - dragStart.x) * .003;
       earthGroup.rotation.x = dragStart.rotationX + (event.clientY - dragStart.y) * .002;
@@ -234,8 +232,8 @@
     canvas.setPointerCapture?.(event.pointerId);
   });
   const endDrag = () => { dragStart = null; };
-  canvas.addEventListener("pointerup", endDrag);
-  canvas.addEventListener("pointercancel", endDrag);
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
   window.addEventListener("astra:scene-toggle", () => {
     if (reducedMotion) return;
     paused = !paused;
