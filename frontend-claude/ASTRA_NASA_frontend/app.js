@@ -150,7 +150,7 @@ function discoveryCard(item) {
       caption: "DEEP FIELD — INFRARED OBSERVATION"
     },
     {
-      image: "https://cdn.esawebb.org/archives/images/wallpaper_fhd/weic2605a.jpg",
+      image: "https://cdn.esawebb.org/archives/images/wallpaper4/pillarsofcreation_composite.jpg",
       title: "Discover Where",
       emphasis: "Stars Are Born.",
       description: "Look into stellar nurseries and explore how clouds of gas and dust become the stars that illuminate galaxies.",
@@ -215,7 +215,7 @@ function discoveryCard(item) {
   }
   function startHeroAutoplay() {
     stopHeroAutoplay();
-    if (!hero || reduceHeroMotion || document.hidden) return;
+    if (!hero || document.hidden) return;
     heroTimer = window.setInterval(() => showHeroSlide(activeHeroSlide + 1), 30000);
   }
   function setHeroAutoplay(enabled) {
