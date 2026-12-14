@@ -14,7 +14,7 @@
 
   async function request(path, options = {}) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 18000);
+    const timeout = setTimeout(() => controller.abort(), path === "/chat" ? 45000 : 18000);
     try {
       const response = await fetch(`${API_BASE}${path}`, {
         ...options, signal: controller.signal,

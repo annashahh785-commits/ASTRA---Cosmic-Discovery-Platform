@@ -3,10 +3,11 @@ from unittest.mock import patch
 from langchain_core.documents import Document
 from langchain_core.runnables import RunnableLambda
 
-from app.modules.knowledge.retriever import create_retriever
-from app.modules.knowledge.chain import (
-    INSUFFICIENT_EVIDENCE,
-    create_investigation_chain,
+from app.modules.knowledge.retriever import create_retriever, expand_query
+from app.modules.knowledge.chain import create_investigation_chain
+from app.modules.knowledge.intent import (
+    classify_conversation_intent,
+    conversational_response,
 )
 
 
@@ -48,13 +49,13 @@ def sample_documents():
     ]
 
 
-def test_chain_returns_insufficient_evidence_for_unrelated_question():
-    mock_llm = RunnableLambda(lambda prompt: "This should not be called.")
+def test_unmatched_astronomy_question_uses_general_model_knowledge():
+    mock_llm = RunnableLambda(lambda prompt: "Quasars are powered by accretion onto supermassive black holes.")
     with patch("app.modules.knowledge.chain.get_chat_model", return_value=mock_llm):
         chain = create_investigation_chain(create_retriever(sample_documents()))
         result = chain.invoke("What powers distant quasars and their jets?")
 
-    assert result["answer"] == INSUFFICIENT_EVIDENCE
+    assert "Quasars" in result["answer"]
     assert result["sources"] == []
     assert result["evidence"] == []
 
@@ -69,3 +70,33 @@ def test_chain_uses_relevant_evidence_and_returns_source_metadata():
     assert len(result["sources"]) == 1
     assert result["sources"][0]["organization"] == "NASA"
     assert result["evidence"]
+
+
+def test_greeting_is_handled_without_scientific_retrieval():
+    assert classify_conversation_intent("Hi") == "greeting"
+    assert "Hello" in conversational_response("greeting")
+
+
+def test_thanks_and_goodbye_are_natural_conversation_intents():
+    assert classify_conversation_intent("Thank you!") == "thanks"
+    assert classify_conversation_intent("Goodbye") == "farewell"
+
+
+def test_astrology_is_outside_astra_scope():
+    assert classify_conversation_intent("Can you read my zodiac sign?") == "out_of_scope"
+    assert "outside" in conversational_response("out_of_scope")
+
+
+
+def test_space_math_queries_expand_for_retrieval():
+    orbital_query = expand_query("Derive Kepler's third law for an orbit")
+    escape_query = expand_query("Calculate escape velocity")
+    assert "orbital mechanics" in orbital_query
+    assert "gravitational parameter" in orbital_query
+    assert "gravitational potential energy" in escape_query
+
+
+def test_short_greeting_is_valid_chat_input():
+    from app.schemas.chat import ChatRequest
+
+    assert ChatRequest(question="hi").question == "hi"

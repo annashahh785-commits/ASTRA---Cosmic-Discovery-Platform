@@ -9,6 +9,13 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
+      options: { skipHtmlTags: ["script", "noscript", "style", "textarea", "pre", "code"] }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
   <a class="skip-link" href="#home">Skip to main content</a>
@@ -94,12 +101,15 @@
           <div class="minimal-chat-messages" id="chat-messages" aria-live="polite" aria-relevant="additions">
             <div class="minimal-chat-empty">
               <span class="minimal-chat-orbit" aria-hidden="true">✳</span>
-              <p>What would you like to explore?</p>
-              <span>Ask a question about space, astronomy or the universe.</span>
+              <p>What would you like to investigate?</p>
+              <span>Ask a question. Explore the science. Examine the evidence.</span>
+              <div class="welcome-capabilities" aria-label="Investigation capabilities">
+                <span>DEEP EXPLANATIONS</span><span>LIVE WEB RESEARCH</span><span>SCIENTIFIC EVIDENCE</span>
+              </div>
             </div>
           </div>
           <form id="chat-form" class="minimal-chat-composer">
-            <textarea id="chat-input" rows="1" minlength="3" maxlength="1000" placeholder="Message ASTRA..." aria-label="Message ASTRA" required></textarea>
+            <textarea id="chat-input" rows="1" minlength="1" maxlength="1000" placeholder="Message ASTRA..." aria-label="Message ASTRA" required></textarea>
             <button type="submit" aria-label="Send message"><span>↑</span></button>
           </form>
           <p id="chat-status" class="minimal-chat-status" aria-live="polite"></p>

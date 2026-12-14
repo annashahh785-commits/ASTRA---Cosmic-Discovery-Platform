@@ -201,41 +201,86 @@ function discoveryCard(item) {
   evidenceBackdrop?.addEventListener("click", () => setEvidenceOpen(false));
   window.addEventListener("keydown", event => { if (event.key === "Escape") setEvidenceOpen(false); });
   $("#scene-toggle")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("astra:scene-toggle")));
-  function appendMessage(role, content, sources = []) {
-    const node = document.createElement("div"); node.className = role === "user" ? "user-message" : "assistant-message";
-    const label = role === "user" ? "YOUR QUESTION" : "ASTRA / RESPONSE";
+  function appendMessage(role, content, sources = [], evidence = []) {
+    const node = document.createElement("article");
+    node.className = role === "user" ? "user-message" : "assistant-message";
+    const label = role === "user" ? "YOUR QUESTION" : "ASTRA / SCIENTIFIC RESPONSE";
     if (role === "user") {
       $(".research-welcome")?.remove();
       $(".minimal-chat-empty")?.remove();
       document.body.classList.add("investigation-has-conversation");
     }
     node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? renderAssistantMarkdown(content) : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
-    if (role !== "user") renderEvidencePanel(sources);
-    if (sources.length && role !== "user") {
-      const sourceBox = document.createElement("div"); sourceBox.className="source-list"; sourceBox.innerHTML="<strong>RETRIEVED SOURCES</strong>";
-      sources.forEach(source => {
-        const title = typeof source === "string" ? source : (source.title || source.name || source.source || "Scientific source");
-        const url = typeof source === "object" ? (source.url || source.source_url) : "";
-        const a = document.createElement(url ? "a" : "span"); a.textContent = title;
-        if (url) { a.href=url; a.target="_blank"; a.rel="noopener"; }
-        sourceBox.appendChild(a);
-      });
-      node.appendChild(sourceBox);
+
+    if (role !== "user") {
+      renderEvidencePanel(sources);
+      const items = Array.isArray(evidence) ? evidence : [];
+      if (items.length) {
+        const section = document.createElement("section");
+        section.className = "research-evidence";
+        const heading = document.createElement("h4");
+        heading.textContent = "EVIDENCE / RETRIEVED RESEARCH";
+        section.appendChild(heading);
+        items.slice(0, 8).forEach((item, index) => {
+          const card = document.createElement("article");
+          card.className = "research-evidence-card";
+          const meta = document.createElement("span");
+          meta.className = "research-evidence-meta";
+          meta.textContent = [item.organization || "Research source", item.published || ""].filter(Boolean).join(" · ");
+          const title = document.createElement("h5");
+          title.textContent = item.source || "Scientific source";
+          const summary = document.createElement("p");
+          const raw = String(item.content || "");
+          summary.textContent = raw.length > 560 ? raw.slice(0, 560).trimEnd() + "…" : raw;
+          card.append(meta, title, summary);
+          if (item.url && /^https?:\/\//i.test(item.url)) {
+            const link = document.createElement("a");
+            link.href = item.url;
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            link.textContent = "OPEN ORIGINAL SOURCE ↗";
+            card.appendChild(link);
+          }
+          section.appendChild(card);
+        });
+        node.appendChild(section);
+      } else if (sources.length) {
+        const sourceBox = document.createElement("div");
+        sourceBox.className = "source-list";
+        const title = document.createElement("strong");
+        title.textContent = "SOURCE LINKS";
+        sourceBox.appendChild(title);
+        sources.forEach(source => {
+          const name = typeof source === "string" ? source : (source.title || "Scientific source");
+          const url = typeof source === "object" ? source.url : "";
+          const link = document.createElement(url ? "a" : "span");
+          link.textContent = name;
+          if (url && /^https?:\/\//i.test(url)) {
+            link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+          }
+          sourceBox.appendChild(link);
+        });
+        node.appendChild(sourceBox);
+      }
     }
-    chatMessages.appendChild(node); chatMessages.scrollTop=chatMessages.scrollHeight;
+    chatMessages.appendChild(node);
+    if (role !== "user" && window.MathJax?.typesetPromise) {
+      window.MathJax.typesetPromise([node]).catch(() => {});
+    }
+    chatMessages.scrollTop = chatMessages.scrollHeight;
   }
   chatInput.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); chatForm.requestSubmit(); }
   });
   chatForm.addEventListener("submit", async event => {
-    event.preventDefault(); const question=chatInput.value.trim(); if(question.length<3)return;
+    event.preventDefault(); const question=chatInput.value.trim(); if(question.length<1)return;
     appendMessage("user",question); chatInput.value=""; chatStatus.textContent="Retrieving evidence and generating a response…";
     const submit=chatForm.querySelector("button"); submit.disabled=true; submit.setAttribute("aria-label","Investigating…");
     try {
       const result=await window.ASTRA_API.investigate(question);
       const answer=result.answer || result.response || "The service returned no answer.";
       const sources=result.sources || result.evidence || [];
-      appendMessage("assistant",answer,Array.isArray(sources)?sources:[]);
+      appendMessage("assistant",answer,Array.isArray(sources)?sources:[],Array.isArray(result.evidence)?result.evidence:[]);
       chatStatus.textContent="Response received. Review the source references and verify important claims at origin.";
     } catch(error) { appendMessage("assistant",`Investigation could not be completed: ${error.message}`); chatStatus.textContent="Backend request failed."; }
     finally { submit.disabled=false; submit.setAttribute("aria-label","Send question"); }
