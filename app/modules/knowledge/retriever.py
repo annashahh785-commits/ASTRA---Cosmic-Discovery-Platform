@@ -2,8 +2,6 @@ from langchain_community.retrievers import BM25Retriever
 from langchain_core.runnables import RunnableLambda
 
 
-# Expand common astronomy terms so keyword retrieval can connect natural
-# language questions with terminology used in the curated reference documents.
 QUERY_TERMS = {
     "black hole": "event horizon singularity accretion disk Schwarzschild Kerr",
     "black holes": "event horizon singularity accretion disk Schwarzschild Kerr",
@@ -24,17 +22,15 @@ QUERY_TERMS = {
 
 def expand_query(question):
     normalized = question.lower()
-    additions = []
-
-    for phrase, terms in QUERY_TERMS.items():
-        if phrase in normalized:
-            additions.append(terms)
-
+    additions = [
+        terms for phrase, terms in QUERY_TERMS.items()
+        if phrase in normalized
+    ]
     return f"{question} {' '.join(additions)}".strip()
 
 
-def create_retriever(documents):
-    """Create a local BM25 retriever and discard zero/near-zero matches."""
+def create_retriever(documents, live_research=None):
+    """Hybrid local/live retriever with model-knowledge fallback handled by the chain."""
     if not documents:
         raise ValueError("Cannot create a retriever without knowledge documents.")
 
@@ -47,14 +43,19 @@ def create_retriever(documents):
         ranked_indices = sorted(
             range(len(scores)), key=lambda index: scores[index], reverse=True
         )
-
-        # BM25 returns a ranking even when every document is unrelated.
-        # Reject near-zero matches so unrelated topics do not become evidence.
         relevant_indices = [
-            index for index in ranked_indices
-            if scores[index] > 0.15
+            index for index in ranked_indices if scores[index] > 0.15
         ][:5]
+        local_documents = [retriever.docs[index] for index in relevant_indices]
 
-        return [retriever.docs[index] for index in relevant_indices]
+        # Search live scholarly material when the local collection has no useful
+        # match, or when the user explicitly asks about recent/current research.
+        live_documents = []
+        if live_research is not None and (
+            not local_documents or live_research.needs_live_research(question)
+        ):
+            live_documents = live_research.search_arxiv_astronomy(question)
+
+        return local_documents + live_documents
 
     return RunnableLambda(retrieve)
