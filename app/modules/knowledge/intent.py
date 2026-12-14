@@ -19,10 +19,14 @@ _CAPABILITIES = re.compile(
     r"who are you|what is astra)[?.!\s]*$",
     re.IGNORECASE,
 )
+_ASTROLOGY = re.compile(
+    r"\b(astrology|horoscope|zodiac|birth chart|natal chart)\b",
+    re.IGNORECASE,
+)
 
 
 def classify_conversation_intent(message: str) -> str:
-    """Recognize common conversational intents before scientific retrieval."""
+    """Recognize conversation and excluded astrology topics before retrieval."""
     text = re.sub(r"\s+", " ", (message or "").strip())
     if _GREETING.fullmatch(text):
         return "greeting"
@@ -32,6 +36,8 @@ def classify_conversation_intent(message: str) -> str:
         return "farewell"
     if _CAPABILITIES.fullmatch(text):
         return "capabilities"
+    if _ASTROLOGY.search(text):
+        return "out_of_scope"
     return "astronomy"
 
 
@@ -44,12 +50,18 @@ def conversational_response(intent: str) -> str:
         ),
         "thanks": "You're welcome! I'm here whenever you want to explore another space or astronomy question.",
         "farewell": "Goodbye! Keep exploring the universe — I'll be here when you're ready for your next question.",
+        "out_of_scope": (
+            "ASTRA focuses on evidence-based astronomy, astrophysics, cosmology, "
+            "planetary science, and space exploration. Astrology is outside this "
+            "project's scope, so I cannot provide horoscope or zodiac readings. "
+            "You can ask me about the scientific study of stars, planets, or the cosmos."
+        ),
         "capabilities": (
             "I'm ASTRA, a space and astronomy research assistant. I can explain "
             "astronomy and astrophysics, explore scientific concepts, help compare "
-            "theories, and bring in relevant research papers for questions that need "
-            "newer evidence. I'll distinguish established science from hypotheses "
-            "and tell you when evidence is limited."
+            "theories, and bring in relevant research papers and public-web results. "
+            "I'll distinguish established science from hypotheses and tell you when "
+            "evidence is limited."
         ),
     }
     return responses[intent]
