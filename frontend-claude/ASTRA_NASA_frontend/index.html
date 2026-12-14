@@ -93,31 +93,46 @@
     <section id="investigate" class="page astra-intelligence-page" aria-label="ASTRA scientific investigation">
       <div class="minimal-chat-shell">
         <div class="minimal-chat-brand">
-          <span class="minimal-brand-mark">A</span>
-          <span>ASTRA</span>
+          <a class="minimal-brand-home" href="#home" aria-label="Return to ASTRA overview"><span class="minimal-brand-mark">A</span><span>ASTRA</span></a>
           <span class="minimal-brand-divider">/</span>
           <span class="minimal-brand-section">INVESTIGATION</span>
+          <span class="investigation-live-label"><i></i> RESEARCH WORKSPACE</span>
         </div>
         <div class="minimal-chat" aria-label="ASTRA conversation">
           <div class="minimal-chat-messages" id="chat-messages" aria-live="polite" aria-relevant="additions">
             <div class="minimal-chat-empty">
               <span class="minimal-chat-orbit" aria-hidden="true">✳</span>
+              <span class="investigation-kicker">A SPACE FOR SCIENTIFIC QUESTIONS</span>
               <p>What would you like to investigate?</p>
-              <span>Ask a question. Explore the science. Examine the evidence.</span>
+              <span class="investigation-welcome-copy">Explore the universe through astronomy, physics, mathematics and evidence.</span>
               <div class="welcome-capabilities" aria-label="Investigation capabilities">
-                <span>DEEP EXPLANATIONS</span><span>LIVE WEB RESEARCH</span><span>SCIENTIFIC EVIDENCE</span>
+                <span>DEEP EXPLANATIONS</span><span>SCIENTIFIC EVIDENCE</span><span>SPACE MATHEMATICS</span>
+              </div>
+              <div class="investigation-starters">
+                <span class="starter-heading">START WITH A QUESTION</span>
+                <div class="starter-grid">
+                  <button type="button" data-prompt="How do we calculate the speed of a satellite in a circular orbit?"><span>01 / ORBITAL MECHANICS</span><strong>How fast does a satellite orbit?</strong><small>Explore the equation and work through the physics.</small><b>↗</b></button>
+                  <button type="button" data-prompt="What evidence tells us that supermassive black holes exist?"><span>02 / ASTROPHYSICS</span><strong>How do we know black holes exist?</strong><small>Examine observations and scientific evidence.</small><b>↗</b></button>
+                  <button type="button" data-prompt="How does the Hubble-Lemaître law describe the expansion of the universe?"><span>03 / COSMOLOGY</span><strong>Is the universe expanding?</strong><small>Understand redshift, distance and the equation.</small><b>↗</b></button>
+                </div>
               </div>
             </div>
           </div>
           <form id="chat-form" class="minimal-chat-composer">
-            <textarea id="chat-input" rows="1" minlength="1" maxlength="1000" placeholder="Message ASTRA..." aria-label="Message ASTRA" required></textarea>
-            <button type="submit" aria-label="Send message"><span>↑</span></button>
+            <label class="composer-accessible-label" for="chat-input">Your scientific question</label>
+            <textarea id="chat-input" rows="1" minlength="1" maxlength="1000" placeholder="Ask ASTRA anything about space science…" aria-label="Message ASTRA" required></textarea>
+            <div class="composer-controls">
+              <span class="composer-hint">ENTER TO SEND <i>·</i> SHIFT + ENTER FOR A NEW LINE</span>
+              <span id="chat-char-count" class="composer-char-count">0 / 1000</span>
+              <button type="submit" aria-label="Send message" title="Send message"><span>↑</span></button>
+            </div>
           </form>
-          <p id="chat-status" class="minimal-chat-status" aria-live="polite"></p>
+          <p id="chat-status" class="minimal-chat-status" aria-live="polite">ASTRA focuses on evidence-based astronomy and space science.</p>
         </div>
-        <p class="minimal-chat-footnote">ASTRA can make mistakes. Verify important scientific information.</p>
+        <p class="minimal-chat-footnote">AI-generated explanations may contain errors. Check important claims against the original research.</p>
       </div>
     </section>
+    
     <section id="events" class="page">
       <div class="page-hero page-hero-events"><div class="page-hero-inner"><span class="eyebrow">OBSERVING CALENDAR / 04</span><h1>Look up.<br><em>Stay curious.</em></h1><p>Selected recurring meteor showers and observing windows. Check local visibility and current astronomical calendars before planning an observation.</p></div></div>
       <section class="section-wrap"><div class="section-heading"><div><span class="eyebrow">LIVE ASTRONOMY CALENDAR</span><h2>Sky events</h2></div><button class="filter" type="button" data-refresh-events>↻ Refresh events</button></div><div id="events-list" class="event-list"></div><p id="events-status" class="status-line" aria-live="polite">Connecting to the live astronomy calendar…</p><p class="disclaimer">Event dates are retrieved from an external astronomy calendar and automatically filtered to upcoming events. Visibility depends on your location, local horizon, and weather. Solar events must only be observed with certified eye protection.</p></section>
