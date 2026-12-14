@@ -11,7 +11,7 @@ router = APIRouter()
 
 @router.get("/discover")
 def discover(
-    limit: int = Query(default=12, ge=1, le=25),
+    limit: int = Query(default=5, ge=1, le=25),
     page: int = Query(default=1, ge=1, le=10000),
     source: str = Query(default="all", pattern="^(all|NASA|ESA)$"),
     feed: bool = Query(default=False),
