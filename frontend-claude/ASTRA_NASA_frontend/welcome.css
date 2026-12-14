@@ -41,3 +41,121 @@
 @keyframes welcome-drift{from{transform:scale(1.045) translate3d(0,0,0)}to{transform:scale(1.1) translate3d(-.7%,.4%,0)}}
 @media(max-width:640px){.welcome-edition-label{font-size:6px;max-width:125px;text-align:right;line-height:1.7}.welcome-content{width:86vw;margin-top:12px}.welcome-content h1{font-size:clamp(46px,12vw,68px)}.welcome-content>p{font-size:13px;max-width:340px}.welcome-skip{top:82px}.welcome-bottomline{font-size:6px}.welcome-enter{margin-top:29px}.welcome-foot{margin-top:29px;font-size:7px}}
 @media(prefers-reduced-motion:reduce){.welcome-cosmos,.loader-orbit,.loader-track i{animation:none}.loader-track i{transform:scaleX(1)}.welcome-content{animation:none}.astra-welcome,.welcome-loader{transition:none}}
+
+
+/* ASTRA welcome — minimal dimensional orbital sculpture */
+.welcome-layout {
+  position: relative;
+  z-index: 2;
+  width: min(1240px, 88vw);
+  min-height: min(680px, 78vh);
+  display: grid;
+  grid-template-columns: minmax(0, 1.08fr) minmax(300px, .92fr);
+  align-items: center;
+  margin: 2vh auto 0;
+}
+.welcome-content {
+  width: auto;
+  max-width: 690px;
+  margin: 0;
+  position: relative;
+  z-index: 2;
+}
+.welcome-visual {
+  position: absolute;
+  z-index: 1;
+  width: clamp(300px, 43vw, 590px);
+  aspect-ratio: 1;
+  right: clamp(1vw, 7vw, 110px);
+  top: 50%;
+  transform: translateY(-48%);
+  perspective: 1100px;
+  transform-style: preserve-3d;
+  pointer-events: none;
+  opacity: .92;
+  animation: welcome-visual-arrive 1.7s .12s cubic-bezier(.18,.72,.2,1) both;
+}
+.welcome-planet {
+  position: absolute;
+  width: 48%;
+  aspect-ratio: 1;
+  left: 26%;
+  top: 26%;
+  border-radius: 50%;
+  overflow: hidden;
+  transform: translateZ(35px);
+  background:
+    radial-gradient(circle at 34% 27%, rgba(238,249,255,.95) 0, rgba(157,202,238,.76) 3%, transparent 17%),
+    radial-gradient(ellipse at 34% 36%, #91b9dc 0, #456b94 19%, #1b3454 43%, #091426 68%, #030914 82%);
+  box-shadow: inset -25px -15px 48px rgba(0,0,0,.76), inset 10px 8px 22px rgba(218,239,255,.22), 0 0 65px rgba(93,155,211,.19), 0 0 150px rgba(63,116,171,.12);
+}
+.welcome-planet::before {
+  content: "";
+  position: absolute;
+  inset: -8%;
+  border-radius: 50%;
+  background: repeating-linear-gradient(168deg, transparent 0 13px, rgba(190,220,244,.11) 14px, transparent 16px 29px);
+  mix-blend-mode: screen;
+  opacity: .65;
+}
+.welcome-planet::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(112deg, transparent 32%, rgba(208,232,250,.18) 49%, transparent 64%);
+}
+.welcome-planet span {
+  position: absolute;
+  width: 22%;
+  height: 22%;
+  top: 14%;
+  left: 19%;
+  border-radius: 50%;
+  background: rgba(231,246,255,.13);
+  filter: blur(12px);
+}
+.welcome-orbit {
+  position: absolute;
+  left: 8%;
+  top: 31%;
+  width: 84%;
+  height: 38%;
+  border: 1px solid rgba(190,220,246,.34);
+  border-radius: 50%;
+  transform-style: preserve-3d;
+  box-shadow: 0 0 18px rgba(126,178,222,.06);
+}
+.welcome-orbit-one { transform: rotateX(68deg) rotateZ(-24deg) translateZ(35px); animation: welcome-orbit-turn 22s linear infinite; }
+.welcome-orbit-two { left: 15%; top: 23%; width: 70%; height: 54%; border-color: rgba(174,205,233,.2); transform: rotateY(62deg) rotateZ(32deg); animation: welcome-orbit-breathe 9s ease-in-out infinite alternate; }
+.welcome-orbit-three { left: 2%; top: 37%; width: 96%; height: 27%; border-color: rgba(185,216,244,.15); transform: rotateX(74deg) rotateZ(14deg); }
+.welcome-moon {
+  position: absolute;
+  width: 10px;
+  height: 10px;
+  top: 24%;
+  right: 18%;
+  border-radius: 50%;
+  background: #d9edff;
+  box-shadow: 0 0 20px 5px rgba(177,218,250,.45);
+  animation: welcome-moon-path 12s ease-in-out infinite alternate;
+}
+@keyframes welcome-orbit-turn { to { transform: rotateX(68deg) rotateZ(336deg) translateZ(35px); } }
+@keyframes welcome-orbit-breathe { from { opacity: .48; } to { opacity: .95; } }
+@keyframes welcome-moon-path { from { transform: translate3d(-8px,14px,25px); } to { transform: translate3d(10px,-12px,25px); } }
+@keyframes welcome-visual-arrive { from { opacity: 0; filter: blur(12px); } to { opacity: .92; filter: blur(0); } }
+@media (max-width: 760px) {
+  .welcome-layout { width: 86vw; min-height: 0; display: block; margin: 0 auto; }
+  .welcome-content { padding-top: min(42vh, 330px); }
+  .welcome-visual { width: min(76vw, 390px); right: 50%; top: 21%; transform: translate(50%,-50%) scale(.82); opacity: .62; }
+  .welcome-content h1 { font-size: clamp(43px, 10vw, 65px); }
+  .welcome-content>p { max-width: 440px; }
+}
+@media (max-width: 420px) {
+  .welcome-content { padding-top: 36vh; }
+  .welcome-visual { top: 19%; transform: translate(50%,-50%) scale(.68); }
+  .welcome-eyebrow { font-size: 7px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .welcome-visual, .welcome-orbit-one, .welcome-orbit-two, .welcome-moon { animation: none !important; }
+}
