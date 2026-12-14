@@ -14,6 +14,12 @@ RECENCY_TERMS = (
     "latest", "recent", "new discovery", "newly discovered", "this year",
     "current", "2025", "2026", "2027", "latest research", "recent paper",
 )
+_STOP_WORDS = {
+    "about", "after", "also", "and", "are", "can", "does", "explain", "find",
+    "for", "from", "give", "have", "how", "into", "latest", "more", "most",
+    "new", "recent", "show", "tell", "that", "the", "their", "there", "these",
+    "this", "those", "what", "when", "where", "which", "who", "why", "with",
+}
 
 
 def needs_live_research(question: str) -> bool:
@@ -22,13 +28,15 @@ def needs_live_research(question: str) -> bool:
 
 
 def search_arxiv_astronomy(question: str, limit: int = 4) -> list[Document]:
-    """Return recent/relevant astronomy paper abstracts; fail gracefully offline."""
-    cleaned = re.sub(r"[^\w\s+.-]", " ", question, flags=re.UNICODE)
-    terms = " ".join(cleaned.split())[:180]
+    """Return relevant scholarly abstracts; fail gracefully when the API is offline."""
+    words = re.findall(r"[A-Za-z0-9]+", question or "")
+    terms = [word.lower() for word in words if len(word) > 2 and word.lower() not in _STOP_WORDS]
+    terms = list(dict.fromkeys(terms))[:7]
     if not terms:
         return []
 
-    query = f"all:{terms}"
+    # arXiv's API expects a field-qualified term for each boolean clause.
+    query = " AND ".join(f"all:{term}" for term in terms)
     params = urllib.parse.urlencode({
         "search_query": query,
         "start": 0,
@@ -46,14 +54,14 @@ def search_arxiv_astronomy(question: str, limit: int = 4) -> list[Document]:
         with urllib.request.urlopen(request, timeout=8) as response:
             payload = response.read(1_500_000)
         root = ET.fromstring(payload)
-    except Exception as exc:  # live research is optional; local/model path remains available
+    except Exception as exc:
         logger.warning("Live arXiv lookup unavailable: %s", type(exc).__name__)
         return []
 
     documents = []
     for entry in root.findall("atom:entry", ATOM):
-        title = " ".join((entry.findtext("atom:title", default="", namespaces=ATOM)).split())
-        summary = " ".join((entry.findtext("atom:summary", default="", namespaces=ATOM)).split())
+        title = " ".join(entry.findtext("atom:title", default="", namespaces=ATOM).split())
+        summary = " ".join(entry.findtext("atom:summary", default="", namespaces=ATOM).split())
         paper_id = entry.findtext("atom:id", default="", namespaces=ATOM)
         published = entry.findtext("atom:published", default="", namespaces=ATOM)
         if not title or not summary or not paper_id:
