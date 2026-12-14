@@ -1812,3 +1812,25 @@ body.investigation-mode > main { margin: 0; }
     transition: none !important;
   }
 }
+
+
+/* ASTRA Overview — deliberate, decoded crossfades */
+.hero-image,
+.hero-image-next {
+  transition: opacity 2.35s cubic-bezier(.22,.72,.18,1) !important;
+  backface-visibility: hidden;
+}
+.hero-copy-exit {
+  animation: astra-hero-copy-leave .48s cubic-bezier(.4,0,.7,.2) both !important;
+  pointer-events: none;
+}
+.hero-copy-enter {
+  animation: astra-hero-copy-arrive 1.05s cubic-bezier(.16,.72,.2,1) both !important;
+}
+@keyframes astra-hero-copy-leave {
+  from { opacity: 1; transform: translate3d(0,0,0); filter: blur(0); }
+  to { opacity: 0; transform: translate3d(0,-8px,0); filter: blur(4px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-copy-exit, .hero-copy-enter { animation: none !important; }
+}
