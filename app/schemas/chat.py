@@ -15,6 +15,8 @@ class SourceSchema(BaseModel):
 class EvidenceSchema(BaseModel):
     content: str
     source: str | None = None
+    organization: str | None = None
+    published: str | None = None
     url: str | None = None
 
 
