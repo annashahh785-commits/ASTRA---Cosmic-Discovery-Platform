@@ -133,7 +133,7 @@ function discoveryCard(item) {
     const target = document.getElementById(id) ? id : "home";
     document.body.classList.toggle("investigation-mode", target === "investigate");
     document.body.classList.toggle("investigation-has-conversation", target === "investigate" && !!document.querySelector("#chat-messages .user-message"));
-    $(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
+    $$(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
     $$(".main-nav a").forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${target}`));
     $(".main-nav").classList.remove("open");
     $(".menu-toggle").setAttribute("aria-expanded","false");
