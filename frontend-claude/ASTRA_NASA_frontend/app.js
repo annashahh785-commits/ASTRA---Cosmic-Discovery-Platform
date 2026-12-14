@@ -157,6 +157,10 @@ function discoveryCard(item) {
       discoverySentinel = document.createElement("div");
       discoverySentinel.className = "discovery-feed-sentinel";
       discoverySentinel.setAttribute("aria-live", "polite");
+      discoverySentinel.setAttribute("role", "button");
+      discoverySentinel.setAttribute("tabindex", "0");
+      discoverySentinel.addEventListener("click", loadMoreDiscoveries);
+      discoverySentinel.addEventListener("keydown", event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); loadMoreDiscoveries(); } });
       main.appendChild(discoverySentinel);
     }
     if ("IntersectionObserver" in window) {
@@ -234,7 +238,7 @@ function discoveryCard(item) {
       if (html) main.insertAdjacentHTML("beforeend", html);
       if (home) home.innerHTML = items.slice(0, 3).map(discoveryCard).join("") || '<div class="loading-state">No featured discoveries are available.</div>';
       discoveryPage = 2;
-      if (items.length < DISCOVERY_BATCH_SIZE) discoveryExhausted = true;
+      if (items.length < DISCOVERY_BATCH_SIZE && source === "ESA") discoveryExhausted = true;
       ensureDiscoverySentinel(main);
       observeDiscoveryCards(main);
       if (status) status.textContent = fresh.length
@@ -247,24 +251,6 @@ function discoveryCard(item) {
     } catch (error) {
       const message = `<div class="loading-state">${safe(error.message)}<br><br>The discovery sources may be temporarily unavailable. Please try refreshing.</div>`;
       main.innerHTML = message;
-      if (home) home.innerHTML = message;
-      if (status) status.textContent = "Discovery service unavailable.";
-    }
-  }
-  async function loadDiscoveries(source = "all") {
-    const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
-    if (main) main.innerHTML = '<div class="loading-state">Retrieving observations from the ASTRA backend…</div>';
-    if (home) home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
-    try {
-      const raw = await window.ASTRA_API.discoveries(source, 12);
-      const items = normalize(raw);
-      const html = items.length ? items.map(discoveryCard).join("") : '<div class="loading-state">No discoveries were returned by the backend.</div>';
-      if (main) main.innerHTML = html;
-      if (home) home.innerHTML = items.slice(0,3).map(discoveryCard).join("") || html;
-      if (status) status.textContent = `${items.length} observations returned by the connected discovery service.`;
-    } catch (error) {
-      const message = `<div class="loading-state">${safe(error.message)}<br><br>Start the FastAPI backend, then refresh this page.</div>`;
-      if (main) main.innerHTML = message;
       if (home) home.innerHTML = message;
       if (status) status.textContent = "Discovery service unavailable.";
     }
