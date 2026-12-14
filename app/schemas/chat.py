@@ -2,7 +2,8 @@ from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
-    question: str = Field(min_length=3, max_length=1000)
+    # Greetings such as "hi" are valid conversational messages.
+    question: str = Field(min_length=1, max_length=1000)
 
 
 class SourceSchema(BaseModel):
