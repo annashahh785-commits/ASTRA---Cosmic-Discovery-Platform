@@ -55,62 +55,202 @@
 };
   function normalize(items) {
     const list = Array.isArray(items) ? items : (items.results || items.discoveries || items.data || []);
-    return list.map((item, index) => ({
-      title: item.title || item.name || "Astronomical observation",
-      description: item.description || item.summary || "Explore this observation and its scientific context.",
-      source: item.source || item.organization || "ASTRA",
-      date: item.date || item.published || "",
-      image_url: imageFor(item, index),
-      source_url: item.source_url || item.url || item.link || ""
-    }));
+    return list.map((item, index) => {
+      const mediaType = String(item.media_type || "image").toLowerCase();
+      return {
+        id: String(item.id || item.source_url || item.url || item.title || `discovery-${index}`),
+        title: item.title || item.name || "Astronomical observation",
+        description: item.description || item.summary || "Explore this observation and its scientific context.",
+        source: item.source || item.organization || "ASTRA",
+        date: item.date || item.published || "",
+        media_type: ["image", "video", "article"].includes(mediaType) ? mediaType : "image",
+        image_url: mediaType === "article" ? "" : imageFor(item, index),
+        source_url: item.source_url || item.url || item.link || ""
+      };
+    });
   }
   
 function discoveryCard(item) {
     const description = String(item.description || "");
     const preview = description.slice(0, 190);
-
+    const mediaType = item.media_type || "image";
+    const imageStyle = item.image_url
+      ? ` style="background-image:url('${safe(item.image_url).replace(/['()]/g, "")}')"`
+      : "";
+    const mediaLabel = mediaType === "video" ? "VIDEO" : mediaType === "article" ? "ARTICLE" : "IMAGE";
     const fullDescription = description.length > 190
-        ? `
-            <details class="discovery-details">
-                <summary>READ FULL DESCRIPTION</summary>
-                <p>${safe(description)}</p>
-            </details>
-        `
-        : "";
+      ? `<details class="discovery-details"><summary>READ FULL DESCRIPTION</summary><p>${safe(description)}</p></details>`
+      : "";
 
     return `
-        <article class="discovery-card">
-            <div class="discovery-image"
-                 style="background-image:url('${safe(item.image_url).replace(/['()]/g, "")}')">
-            </div>
-
-            <div class="discovery-copy">
-                <div class="discovery-meta">
-                    <span>${safe(item.source).toUpperCase()}</span>
-                    <span>${safe(item.date)}</span>
-                </div>
-
-                <h3>${safe(item.title)}</h3>
-
-                <p>
-                    ${safe(preview)}${description.length > 190 ? "…" : ""}
-                </p>
-
-                ${fullDescription}
-
-                ${item.source_url
-                    ? `<a href="${safe(item.source_url)}"
-                         target="_blank"
-                         rel="noopener noreferrer">
-                         READ ORIGINAL SOURCE ↗
-                       </a>`
-                    : `<span class="tag">SOURCE LINK NOT PROVIDED</span>`
-                }
-            </div>
-        </article>
+      <article class="discovery-card" data-discovery-id="${safe(item.id)}">
+        <div class="discovery-image discovery-image-${safe(mediaType)}"${imageStyle}>
+          <span class="discovery-media-label">${mediaLabel}</span>
+          ${mediaType === "video" ? '<span class="discovery-video-mark" aria-hidden="true">▶</span>' : ""}
+        </div>
+        <div class="discovery-copy">
+          <div class="discovery-meta"><span>${safe(item.source).toUpperCase()}</span><span>${safe(item.date)}</span></div>
+          <h3>${safe(item.title)}</h3>
+          <p>${safe(preview)}${description.length > 190 ? "…" : ""}</p>
+          ${fullDescription}
+          ${item.source_url
+            ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">${mediaType === "article" ? "READ ARTICLE" : "VIEW ORIGINAL SOURCE"} ↗</a>`
+            : '<span class="tag">SOURCE LINK NOT PROVIDED</span>'}
+        </div>
+      </article>
     `;
 }
 
+  const DISCOVERY_SEEN_KEY = "astra.discovery.seen.v1";
+  const DISCOVERY_BATCH_SIZE = 12;
+  let discoverySeen = new Set();
+  let discoveryShown = new Set();
+  let discoveryPage = 1;
+  let discoveryLoading = false;
+  let discoveryExhausted = false;
+  let discoveryObserver = null;
+  let discoverySentinel = null;
+  let discoverySource = "all";
+
+  try {
+    const saved = JSON.parse(localStorage.getItem(DISCOVERY_SEEN_KEY) || "[]");
+    if (Array.isArray(saved)) discoverySeen = new Set(saved.filter(value => typeof value === "string").slice(-3000));
+  } catch (_) {
+    discoverySeen = new Set();
+  }
+
+  function saveSeenDiscoveries() {
+    try {
+      localStorage.setItem(DISCOVERY_SEEN_KEY, JSON.stringify([...discoverySeen].slice(-3000)));
+    } catch (_) {
+      // The feed remains usable when browser storage is unavailable.
+    }
+  }
+
+  function observeDiscoveryCards(root) {
+    if (!root || !("IntersectionObserver" in window)) return;
+    if (!discoveryObserver) {
+      discoveryObserver = new IntersectionObserver(entries => {
+        let changed = false;
+        entries.forEach(entry => {
+          if (entry.isIntersecting && entry.intersectionRatio >= 0.55) {
+            const id = entry.target.dataset.discoveryId;
+            if (id && !discoverySeen.has(id)) {
+              discoverySeen.add(id);
+              changed = true;
+            }
+            discoveryObserver.unobserve(entry.target);
+          }
+        });
+        if (changed) saveSeenDiscoveries();
+      }, { threshold: [0.55] });
+    }
+    root.querySelectorAll(".discovery-card[data-discovery-id]").forEach(card => {
+      if (!discoverySeen.has(card.dataset.discoveryId)) discoveryObserver.observe(card);
+    });
+  }
+
+  function ensureDiscoverySentinel(main) {
+    if (!main) return;
+    discoverySentinel = main.querySelector(".discovery-feed-sentinel");
+    if (!discoverySentinel) {
+      discoverySentinel = document.createElement("div");
+      discoverySentinel.className = "discovery-feed-sentinel";
+      discoverySentinel.setAttribute("aria-live", "polite");
+      main.appendChild(discoverySentinel);
+    }
+    if ("IntersectionObserver" in window) {
+      const loader = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) loadMoreDiscoveries();
+      }, { rootMargin: "700px 0px" });
+      loader.observe(discoverySentinel);
+      discoverySentinel._astraObserver = loader;
+    }
+  }
+
+  async function loadMoreDiscoveries() {
+    const main = $("#discoveries");
+    const status = $("#discover-status");
+    if (!main || discoveryLoading || discoveryExhausted) return;
+    discoveryLoading = true;
+    if (discoverySentinel) discoverySentinel.textContent = "FINDING MORE DISCOVERIES…";
+    try {
+      const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage);
+      const items = normalize(raw);
+      const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryShown.has(item.id));
+      fresh.forEach(item => discoveryShown.add(item.id));
+      const sentinel = discoverySentinel;
+      if (fresh.length) {
+        const fragment = document.createElement("div");
+        fragment.innerHTML = fresh.map(discoveryCard).join("");
+        const cards = [...fragment.children];
+        cards.forEach(card => main.insertBefore(card, sentinel || null));
+        observeDiscoveryCards(main);
+      }
+      discoveryPage += 1;
+      if (items.length < DISCOVERY_BATCH_SIZE) discoveryExhausted = true;
+      if (discoverySentinel) {
+        discoverySentinel.textContent = discoveryExhausted
+          ? (discoveryShown.size ? "YOU'RE CAUGHT UP. CHECK BACK AS NEW OBSERVATIONS ARRIVE." : "NO DISCOVERIES ARE AVAILABLE RIGHT NOW.")
+          : "SCROLL TO CONTINUE EXPLORING";
+      }
+      if (status) {
+        status.textContent = discoveryShown.size
+          ? `${discoveryShown.size} new discoveries in this session · viewed items are remembered in this browser.`
+          : "Checking for discoveries you have not viewed yet…";
+      }
+      if (!fresh.length && !discoveryExhausted && discoveryPage <= 4) {
+        discoveryLoading = false;
+        return loadMoreDiscoveries();
+      }
+    } catch (error) {
+      if (discoverySentinel) discoverySentinel.textContent = "COULD NOT LOAD MORE. USE REFRESH TO TRY AGAIN.";
+      if (status) status.textContent = safe(error.message);
+    } finally {
+      discoveryLoading = false;
+    }
+  }
+
+  async function loadDiscoveries(source = "all") {
+    const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
+    if (!main) return;
+    discoverySource = source;
+    discoveryPage = 1;
+    discoveryLoading = false;
+    discoveryExhausted = false;
+    discoveryShown = new Set();
+    if (discoveryObserver) discoveryObserver.disconnect();
+    if (discoverySentinel?._astraObserver) discoverySentinel._astraObserver.disconnect();
+    discoverySentinel = null;
+    main.innerHTML = '<div class="loading-state">Refreshing your discovery stream…</div>';
+    if (home) home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
+    try {
+      const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1);
+      const items = normalize(raw);
+      const fresh = items.filter(item => !discoverySeen.has(item.id));
+      fresh.forEach(item => discoveryShown.add(item.id));
+      main.innerHTML = "";
+      const html = fresh.map(discoveryCard).join("");
+      if (html) main.insertAdjacentHTML("beforeend", html);
+      if (home) home.innerHTML = items.slice(0, 3).map(discoveryCard).join("") || '<div class="loading-state">No featured discoveries are available.</div>';
+      discoveryPage = 2;
+      if (items.length < DISCOVERY_BATCH_SIZE) discoveryExhausted = true;
+      ensureDiscoverySentinel(main);
+      observeDiscoveryCards(main);
+      if (status) status.textContent = fresh.length
+        ? `${fresh.length} new discoveries · viewed items are remembered in this browser.`
+        : "You've seen these observations. Finding more discoveries…";
+      if (discoverySentinel) discoverySentinel.textContent = discoveryExhausted
+        ? "YOU'RE CAUGHT UP. CHECK BACK AS NEW OBSERVATIONS ARRIVE."
+        : "SCROLL TO CONTINUE EXPLORING";
+      if (!fresh.length && !discoveryExhausted) loadMoreDiscoveries();
+    } catch (error) {
+      const message = `<div class="loading-state">${safe(error.message)}<br><br>The discovery sources may be temporarily unavailable. Please try refreshing.</div>`;
+      main.innerHTML = message;
+      if (home) home.innerHTML = message;
+      if (status) status.textContent = "Discovery service unavailable.";
+    }
+  }
   async function loadDiscoveries(source = "all") {
     const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
     if (main) main.innerHTML = '<div class="loading-state">Retrieving observations from the ASTRA backend…</div>';
