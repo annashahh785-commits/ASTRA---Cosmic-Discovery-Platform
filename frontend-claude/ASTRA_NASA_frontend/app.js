@@ -264,6 +264,9 @@ function discoveryCard(item) {
       }
     }
     chatMessages.appendChild(node);
+    if (role !== "user" && window.MathJax?.typesetPromise) {
+      window.MathJax.typesetPromise([node]).catch(() => {});
+    }
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }
   chatInput.addEventListener("keydown", event => {
