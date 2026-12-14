@@ -258,7 +258,7 @@ function discoveryCard(item) {
     const refreshEvents = origin?.closest("[data-refresh-events]");
     if (refreshEvents) { loadEvents(true); return; }
     const filter = origin?.closest("[data-source]");
-    if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
+    if (filter) { currentSource = filter.dataset.source; Array.from(document.querySelectorAll(".filter[data-source]")).forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
     const prompt = origin?.closest("[data-prompt], [data-question]");
     if (prompt) {
       const q = prompt.dataset.prompt || prompt.dataset.question;
@@ -567,7 +567,7 @@ loadEvents();
   function beginLab(topic=activeTopic){
     activeTopic=topic;quizSet=topic==="all"?questions:[...questions.filter(q=>q.topic===topic)];
     quizIndex=0;score=0;attempted=0;answered=false;
-    $$("#lab-topics .lab-topic").forEach(b=>b.classList.toggle("active",b.dataset.topic===topic));
+    $Array.from(document.querySelectorAll("#lab-topics .lab-topic")).forEach(b=>b.classList.toggle("active",b.dataset.topic===topic));
     $("#lab-quiz-title").textContent=topicNames[topic];
     $("#lab-quiz-description").textContent=topic==="all"?"Five questions across astronomy. Immediate feedback. Evidence-led explanations.":quizSet.length+" focused questions · Instant feedback · Scientific context";
     renderQuiz();
@@ -598,7 +598,8 @@ loadEvents();
   $("#quiz-area")?.addEventListener("click",e=>{if(e.target.closest("#quiz-restart"))beginLab(activeTopic)});
   beginLab();
   loadDiscoveries("all");
-  const initial = location.hash.slice(1);\n  showPage(initial || "home");
+  const initial = location.hash.slice(1);
+  showPage(initial || "home");
 
   // Subtle entrance reveals for editorial sections and content cards.
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
