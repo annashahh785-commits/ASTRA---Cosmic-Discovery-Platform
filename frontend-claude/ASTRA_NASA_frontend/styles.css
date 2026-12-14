@@ -1859,3 +1859,68 @@ body.investigation-mode > main { margin: 0; }
   #investigate .investigation-back-link { margin-left: auto; padding: 7px 8px; font-size: 7px; }
   #investigate .investigation-header-actions { flex-basis: 100%; justify-content: flex-end; }
 }
+
+
+/* Discovery stream — scoped exclusively to the Discover page */
+#discover .discovery-feed-note {
+  margin: 8px 0 0;
+  color: #8294a7;
+  font: 8px/1.7 var(--mono);
+  letter-spacing: .04em;
+}
+#discover .discovery-feed-sentinel {
+  grid-column: 1 / -1;
+  min-height: 54px;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  border: 1px solid rgba(185,205,225,.12);
+  color: #91a5b8;
+  background: rgba(8,15,26,.62);
+  font: 8px/1.6 var(--mono);
+  letter-spacing: .12em;
+  text-align: center;
+  cursor: pointer;
+}
+#discover .discovery-feed-sentinel:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+#discover .discovery-image {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 12px;
+}
+#discover .discovery-image-article {
+  background:
+    radial-gradient(circle at 72% 28%, rgba(113,160,190,.24), transparent 35%),
+    linear-gradient(135deg, #172a3e, #09111d 72%);
+}
+#discover .discovery-media-label {
+  padding: 5px 8px;
+  border: 1px solid rgba(220,235,245,.3);
+  background: rgba(3,8,15,.72);
+  color: #d9e7f0;
+  font: 7px var(--mono);
+  letter-spacing: .12em;
+}
+#discover .discovery-video-mark {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+  font-size: 27px;
+  text-shadow: 0 2px 14px rgba(0,0,0,.8);
+}
+#discover .discovery-image-video {
+  background-color: #101d2c;
+}
+@media (max-width: 760px) {
+  #discover .discovery-feed-sentinel { min-height: 62px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #discover .discovery-card { transition: none; }
+}
