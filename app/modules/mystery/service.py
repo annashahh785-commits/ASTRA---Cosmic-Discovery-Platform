@@ -102,7 +102,10 @@ def investigate(question: str, conversation_history=None):
             }
 
         chain = get_investigation_chain()
-        return chain.invoke({\n            \"question\": question,\n            \"conversation_history\": conversation_history or [],\n        })
+        return chain.invoke({
+            "question": question,
+            "conversation_history": conversation_history or [],
+        })
 
     except Exception as exc:
         logger.exception("ASTRA investigation failed")
