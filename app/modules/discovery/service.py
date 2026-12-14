@@ -110,6 +110,7 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
     """Return a page of fresh source items; NASA Library supplies ongoing pagination."""
     discoveries = []
     jobs = {}
+    library_failed = False
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         if source != "ESA":
@@ -132,6 +133,8 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
                 elif provider == "esa":
                     discoveries.extend(normalize_esa_discovery(item) for item in payload)
             except Exception as exc:
+                if provider == "library":
+                    library_failed = True
                 logger.warning("%s discovery retrieval failed: %s", provider, exc)
 
     if source in ("NASA", "ESA"):
@@ -143,7 +146,7 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
     discoveries = list(unique.values())
 
     if not discoveries:
-        if page == 1:
+        if page == 1 or (page > 1 and source != "ESA" and library_failed):
             raise DiscoveryUnavailableError("Astronomical discoveries are temporarily unavailable.")
         return []
 
