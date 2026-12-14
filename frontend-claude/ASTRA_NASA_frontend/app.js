@@ -133,8 +133,8 @@ function discoveryCard(item) {
     const target = document.getElementById(id) ? id : "home";
     document.body.classList.toggle("investigation-mode", target === "investigate");
     document.body.classList.toggle("investigation-has-conversation", target === "investigate" && !!document.querySelector("#chat-messages .user-message"));
-    $(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
-    $(".main-nav a").forEach(link => {
+    Array.from(document.querySelectorAll(".page")).forEach(page => page.classList.toggle("active-page", page.id === target));
+    Array.from(document.querySelectorAll(".main-nav a")).forEach(link => {
       const active = link.getAttribute("href") === `#${target}`;
       link.classList.toggle("active", active);
       if (active) link.setAttribute("aria-current", "page");
@@ -602,7 +602,7 @@ loadEvents();
 
   // Subtle entrance reveals for editorial sections and content cards.
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const revealTargets = $(".section-heading, .intro-strip, .feature-story, .domain-card, .science-card, .mystery-banner, .lab-preview, .event-row");
+    const revealTargets = Array.from(document.querySelectorAll(".section-heading, .intro-strip, .feature-story, .domain-card, .science-card, .mystery-banner, .lab-preview, .event-row"));
     revealTargets.forEach(element => element.classList.add("astra-reveal"));
     const revealObserver = new IntersectionObserver(entries => {
       entries.forEach(entry => {
