@@ -156,6 +156,50 @@ function discoveryCard(item) {
   $(".menu-toggle").addEventListener("click", () => { const open=$(".main-nav").classList.toggle("open"); $(".menu-toggle").setAttribute("aria-expanded",String(open)); });
 
   const chatForm = $("#chat-form"), chatInput = $("#chat-input"), chatMessages = $("#chat-messages"), chatStatus = $("#chat-status");
+  const CHAT_STORAGE_KEY = "astra.investigation.conversation.v1";
+  const chatHistory = [];
+  const welcomeMarkup = $(".minimal-chat-empty")?.outerHTML || "";
+  const memoryStatus = $("#memory-status");
+  function saveChatHistory() {
+    try {
+      const compact = chatHistory.slice(-40).map(message => ({
+        role: message.role,
+        content: String(message.content || "").slice(0, 12000),
+        sources: (message.sources || []).slice(0, 8),
+        evidence: (message.evidence || []).slice(0, 8).map(item => ({
+          content: String(item.content || "").slice(0, 1200),
+          source: item.source || null,
+          organization: item.organization || null,
+          published: item.published || null,
+          url: item.url || null
+        }))
+      }));
+      localStorage.setItem(CHAT_STORAGE_KEY, JSON.stringify(compact));
+      if (memoryStatus) memoryStatus.textContent = "CONVERSATION SAVED ON THIS BROWSER";
+    } catch (_) {
+      if (memoryStatus) memoryStatus.textContent = "BROWSER STORAGE UNAVAILABLE · THIS CHAT MAY NOT PERSIST";
+    }
+  }
+  function restoreChatHistory() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(CHAT_STORAGE_KEY) || "[]");
+      if (!Array.isArray(saved)) return;
+      saved.slice(-40).forEach(message => {
+        if (!message || !["user", "assistant"].includes(message.role) || typeof message.content !== "string") return;
+        const item = {
+          role: message.role,
+          content: message.content.slice(0, 12000),
+          sources: Array.isArray(message.sources) ? message.sources.slice(0, 8) : [],
+          evidence: Array.isArray(message.evidence) ? message.evidence.slice(0, 8) : []
+        };
+        chatHistory.push(item);
+        appendMessage(item.role, item.content, item.sources, item.evidence, false);
+      });
+      if (chatHistory.length && memoryStatus) memoryStatus.textContent = "PREVIOUS CONVERSATION RESTORED FROM THIS BROWSER";
+    } catch (_) {
+      if (memoryStatus) memoryStatus.textContent = "SAVED CONVERSATION COULD NOT BE READ";
+    }
+  }
   const evidenceToggle = $("#evidence-toggle");
   const evidenceDrawer = $("#evidence-drawer");
   const evidenceContent = $("#evidence-content");
@@ -201,7 +245,7 @@ function discoveryCard(item) {
   evidenceBackdrop?.addEventListener("click", () => setEvidenceOpen(false));
   window.addEventListener("keydown", event => { if (event.key === "Escape") setEvidenceOpen(false); });
   $("#scene-toggle")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("astra:scene-toggle")));
-  function appendMessage(role, content, sources = [], evidence = []) {
+  function appendMessage(role, content, sources = [], evidence = [], persist = true) {
     const node = document.createElement("article");
     node.className = role === "user" ? "user-message" : "assistant-message";
     const label = role === "user" ? "YOUR QUESTION" : "ASTRA / SCIENTIFIC RESPONSE";
@@ -270,6 +314,11 @@ function discoveryCard(item) {
       }
     }
     chatMessages.appendChild(node);
+    if (persist) {
+      chatHistory.push({ role, content, sources, evidence });
+      if (chatHistory.length > 40) chatHistory.splice(0, chatHistory.length - 40);
+      saveChatHistory();
+    }
     if (role !== "user" && window.MathJax?.typesetPromise) {
       window.MathJax.typesetPromise([node]).catch(() => {});
     }
@@ -318,7 +367,7 @@ function discoveryCard(item) {
     chatMessages.appendChild(pending);
     chatMessages.scrollTop = chatMessages.scrollHeight;
     try {
-      const result = await window.ASTRA_API.investigate(question);
+      const result = await window.ASTRA_API.investigate(question, chatHistory.slice(0, -1));
       const answer = result.answer || result.response || "The service returned no answer.";
       const sources = result.sources || result.evidence || [];
       pending.remove();
@@ -332,6 +381,20 @@ function discoveryCard(item) {
       if (sendButton) { sendButton.dataset.busy = "false"; sendButton.disabled = !chatInput.value.trim(); sendButton.setAttribute("aria-label", "Send message"); }
       chatInput.focus();
     }
+  });
+  restoreChatHistory();
+  $("#new-chat-button")?.addEventListener("click", () => {
+    if (!chatHistory.length) return;
+    if (!window.confirm("Start a new ASTRA conversation? This clears the saved conversation from this browser.")) return;
+    chatHistory.length = 0;
+    try { localStorage.removeItem(CHAT_STORAGE_KEY); } catch (_) {}
+    chatMessages.innerHTML = welcomeMarkup;
+    document.body.classList.remove("investigation-has-conversation");
+    renderEvidencePanel([]);
+    if (memoryStatus) memoryStatus.textContent = "NEW CONVERSATION · MEMORY CLEARED";
+    chatStatus.textContent = "A new investigation is ready. ASTRA will no longer use the previous conversation.";
+    updateComposer();
+    chatInput.focus();
   });
   updateComposer();
 

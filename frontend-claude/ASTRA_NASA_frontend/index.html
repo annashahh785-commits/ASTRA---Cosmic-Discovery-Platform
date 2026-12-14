@@ -96,7 +96,10 @@
           <a class="minimal-brand-home" href="#home" aria-label="Return to ASTRA overview"><span class="minimal-brand-mark">A</span><span>ASTRA</span></a>
           <span class="minimal-brand-divider">/</span>
           <span class="minimal-brand-section">INVESTIGATION</span>
-          <span class="investigation-live-label"><i></i> RESEARCH WORKSPACE</span>
+          <div class="investigation-header-actions">
+            <span class="investigation-live-label"><i></i> RESEARCH WORKSPACE</span>
+            <button id="new-chat-button" class="new-chat-button" type="button" aria-label="Start a new conversation and clear saved chat">＋ NEW CHAT</button>
+          </div>
         </div>
         <div class="minimal-chat" aria-label="ASTRA conversation">
           <div class="minimal-chat-messages" id="chat-messages" aria-live="polite" aria-relevant="additions">
@@ -128,8 +131,9 @@
             </div>
           </form>
           <p id="chat-status" class="minimal-chat-status" aria-live="polite">ASTRA focuses on evidence-based astronomy and space science.</p>
+          <p id="memory-status" class="memory-status" aria-live="polite">CONVERSATION MEMORY IS STORED ONLY IN THIS BROWSER</p>
         </div>
-        <p class="minimal-chat-footnote">AI-generated explanations may contain errors. Check important claims against the original research.</p>
+        <p class="minimal-chat-footnote">Your conversation stays in this browser and can be cleared with NEW CHAT. AI-generated explanations may contain errors; verify important claims against original research.</p>
       </div>
     </section>
     

@@ -1619,3 +1619,18 @@ body.investigation-mode > main { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   #investigate .starter-grid button, #investigate .pending-orbit { transition: none; animation: none; }
 }
+
+
+/* ASTRA INVESTIGATION — transparent conversation memory controls */
+#investigate .investigation-header-actions { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+#investigate .investigation-live-label { margin-left: 0; }
+#investigate .new-chat-button { padding: 8px 11px; border: 1px solid rgba(151,177,207,.2); border-radius: 7px; background: rgba(13,27,44,.5); color: #a9c2dc; cursor: pointer; font: 8px "IBM Plex Mono", monospace; letter-spacing: .09em; transition: background .2s ease, border-color .2s ease, color .2s ease; }
+#investigate .new-chat-button:hover { border-color: rgba(151,190,230,.48); background: rgba(22,41,64,.72); color: #f0f6fc; }
+#investigate .memory-status { margin: 7px 0 0; color: #758ba4; text-align: center; font: 8px "IBM Plex Mono", monospace; letter-spacing: .08em; }
+#investigate .minimal-chat-footnote { max-width: 760px; line-height: 1.7; }
+@media (max-width: 760px) {
+  #investigate .investigation-header-actions { gap: 8px; }
+  #investigate .investigation-live-label { display: none; }
+  #investigate .new-chat-button { padding: 7px 8px; font-size: 7px; }
+  #investigate .memory-status { font-size: 7px; }
+}
