@@ -30,8 +30,8 @@
     } finally { clearTimeout(timeout); }
   }
   window.ASTRA_API = {
-    async discoveries(source = "all", limit = 12, page = 1) {
-      return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}&page=${page}`);
+    async discoveries(source = "all", limit = 12, page = 1, feed = false) {
+      return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}&page=${page}&feed=${feed}`);
     },
     async investigate(question, conversationHistory = []) {
       return request("/chat", {
