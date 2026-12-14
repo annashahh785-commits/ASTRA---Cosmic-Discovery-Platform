@@ -1634,3 +1634,87 @@ body.investigation-mode > main { margin: 0; }
   #investigate .new-chat-button { padding: 7px 8px; font-size: 7px; }
   #investigate .memory-status { font-size: 7px; }
 }
+
+
+/* Overview hero — rotating discovery scenes */
+.hero-image,
+.hero-image-next {
+  opacity: 0;
+  transition: opacity 1.25s ease, transform 8s ease;
+  transform: scale(1.035);
+  will-change: opacity, transform;
+}
+.hero-image.is-active,
+.hero-image-next.is-active {
+  opacity: 1;
+  transform: scale(1.09);
+}
+.hero-image-next { z-index: 0; }
+.hero-image { z-index: 0; }
+.hero-shade { z-index: 1; }
+.hero-content { z-index: 2; }
+.hero-caption {
+  z-index: 3;
+  align-items: center;
+  gap: 24px;
+}
+.hero-caption-copy {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+.hero-slide-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-slide-dot {
+  width: 19px;
+  height: 19px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.hero-slide-dot::after {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgba(225, 237, 246, .48);
+  transition: width .25s ease, background .25s ease, border-radius .25s ease;
+}
+.hero-slide-dot:hover::after,
+.hero-slide-dot:focus-visible::after {
+  background: #dcebf4;
+}
+.hero-slide-dot.is-active::after {
+  width: 17px;
+  height: 3px;
+  border-radius: 3px;
+  background: #dcebf4;
+}
+.hero-slide-dot:focus-visible {
+  outline: 1px solid #dcebf4;
+  outline-offset: 2px;
+}
+@media (max-width: 760px) {
+  .hero-caption {
+    left: 7%;
+    right: 7%;
+    bottom: 24px;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .hero-caption-copy { gap: 12px; }
+  .hero-slide-controls { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-image, .hero-image-next, .hero-slide-dot::after {
+    transition: none !important;
+  }
+}
