@@ -1834,3 +1834,28 @@ body.investigation-mode > main { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   .hero-copy-exit, .hero-copy-enter { animation: none !important; }
 }
+
+/* Always-visible route back from the focused AI Investigation workspace */
+#investigate .investigation-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 12px;
+  padding: 7px 11px;
+  border: 1px solid rgba(151,177,207,.22);
+  border-radius: 7px;
+  color: #b8cce0;
+  background: rgba(10,22,37,.56);
+  font: 8px "IBM Plex Mono", monospace;
+  letter-spacing: .09em;
+  white-space: nowrap;
+  transition: color .2s ease, border-color .2s ease, background .2s ease;
+}
+#investigate .investigation-back-link > span:first-child { font: 17px "DM Sans", sans-serif; line-height: 1; }
+#investigate .investigation-back-link:hover { color: #f2f7fc; border-color: rgba(169,203,237,.5); background: rgba(28,47,70,.72); }
+#investigate .investigation-back-link:focus-visible { outline: 2px solid #a9cbed; outline-offset: 3px; }
+@media (max-width: 560px) {
+  #investigate .minimal-chat-brand { flex-wrap: wrap; row-gap: 9px; }
+  #investigate .investigation-back-link { margin-left: auto; padding: 7px 8px; font-size: 7px; }
+  #investigate .investigation-header-actions { flex-basis: 100%; justify-content: flex-end; }
+}
