@@ -82,12 +82,47 @@
       </div></section>
     </section>
 
-    <section id="investigate" class="page">
-      <div class="page-hero page-hero-investigate"><div class="page-hero-inner"><span class="eyebrow">ASTRA INTELLIGENCE / SCIENTIFIC RESEARCH / 03</span><h1>ASTRA<br><em>Intelligence.</em></h1><p>An immersive scientific research workspace. Ask ambitious questions, examine the evidence, and explore the universe with ASTRA.</p></div></div>
-      <section class="section-wrap investigation-layout">
-        <aside class="investigation-aside"><span class="eyebrow">INVESTIGATION GUIDE</span><h3>Start with a question.</h3><p>Strong investigations are specific, testable, and open to evidence that may challenge an initial assumption.</p><div class="prompt-list"><span>QUESTIONS TO EXPLORE</span><button data-prompt="What evidence suggests that dark matter exists?">What evidence suggests dark matter exists?</button><button data-prompt="How do scientists detect exoplanet atmospheres?">How are exoplanet atmospheres detected?</button><button data-prompt="What can gravitational waves tell us about the universe?">What can gravitational waves reveal?</button></div><div class="evidence-note"><b>Evidence-first responses</b><p>Answers may be limited when the indexed scientific sources do not contain enough relevant evidence.</p></div></aside>
-        <div class="chat-workspace"><div class="chat-top"><div><span class="status-dot"></span><strong>ASTRA INTELLIGENCE</strong></div><span>SCIENTIFIC MODE / RAG</span></div><div id="chat-messages" class="chat-messages" aria-live="polite" aria-relevant="additions"><div class="assistant-message"><span class="message-label">ASTRA / INITIALIZED</span><p>Welcome to the investigation workspace. What question about the universe would you like to examine?</p><small>Responses are generated from the scientific knowledge currently available to ASTRA.</small></div></div><form id="chat-form" class="chat-form"><textarea id="chat-input" rows="2" minlength="3" maxlength="1000" placeholder="Enter a scientific question…" required></textarea><div class="chat-form-bottom"><span>MAX 1,000 CHARACTERS</span><button class="button button-light" type="submit">Submit question <span>↑</span></button></div></form><p id="chat-status" class="status-line" aria-live="polite"></p></div>
-      </section>
+    <section id="investigate" class="page astra-intelligence-page">
+      <canvas id="astra-cosmos-canvas" aria-hidden="true"></canvas>
+      <div class="astra-space-vignette" aria-hidden="true"></div>
+      <header class="intelligence-topbar">
+        <a class="intelligence-brand" href="#home" aria-label="Return to ASTRA home"><span class="intelligence-mark">A</span><span><strong>ASTRA</strong><small>INTELLIGENCE</small></span></a>
+        <div class="intelligence-center-label"><span class="live-indicator"></span> SCIENTIFIC INTELLIGENCE SYSTEM <i>·</i> EVIDENCE MODE</div>
+        <a class="intelligence-exit" href="#home"><span>←</span> BACK TO ASTRA</a>
+      </header>
+      <main class="intelligence-shell">
+        <div class="intelligence-heading">
+          <span class="intelligence-kicker">AN OPEN WINDOW INTO THE UNIVERSE</span>
+          <h1>Ask the <em>universe.</em></h1>
+          <p>Explore the unknown through scientific evidence, clear reasoning, and deeper questions.</p>
+        </div>
+        <div class="intelligence-conversation" id="chat-messages" aria-live="polite" aria-relevant="additions">
+          <div class="intelligence-welcome">
+            <div class="welcome-symbol"><span></span><i></i><b></b></div>
+            <span class="welcome-overline">ASTRA IS READY</span>
+            <h2>Where curiosity<br><em>becomes discovery.</em></h2>
+            <p>Ask a question about space, time, or the physics of our universe. ASTRA will investigate the available scientific evidence and show you where its answers come from.</p>
+            <div class="welcome-prompts">
+              <button type="button" data-prompt="What is a black hole, and what evidence confirms that they exist?"><span>01</span><b>Explore black holes</b><i>↗</i></button>
+              <button type="button" data-prompt="How do scientists detect the atmospheres of distant exoplanets?"><span>02</span><b>Study distant worlds</b><i>↗</i></button>
+              <button type="button" data-prompt="What do gravitational waves reveal about the universe?"><span>03</span><b>Decode gravitational waves</b><i>↗</i></button>
+            </div>
+            <small class="welcome-note">SCIENTIFIC KNOWLEDGE · SOURCE-AWARE RESPONSES · OPEN QUESTIONS WELCOME</small>
+          </div>
+        </div>
+        <div class="intelligence-compose-area">
+          <form id="chat-form" class="intelligence-composer">
+            <label class="composer-label" for="chat-input"><span>YOUR INVESTIGATION</span><span>ASTRA / RESEARCH MODE</span></label>
+            <div class="composer-input-row">
+              <textarea id="chat-input" rows="1" minlength="3" maxlength="1000" placeholder="Ask anything about the cosmos…" required></textarea>
+              <button class="composer-send" type="submit" aria-label="Send question"><span>↑</span></button>
+            </div>
+            <div class="composer-footer"><span><i></i> GROUNDED IN ASTRA'S SCIENTIFIC KNOWLEDGE</span><span>ENTER TO SEND <b>·</b> SHIFT + ENTER FOR A NEW LINE</span></div>
+          </form>
+          <p id="chat-status" class="intelligence-status" aria-live="polite">ASTRA is ready to investigate.</p>
+          <p class="intelligence-disclaimer">AI-generated research assistance. Review cited sources and verify important scientific claims.</p>
+        </div>
+      </main>
     </section>
 
     <section id="events" class="page">
@@ -112,6 +147,6 @@
   </main>
 
   <footer class="site-footer"><div class="footer-main"><a class="brand" href="#home"><span class="brand-mark">A</span><span>ASTRA<small> COSMIC DISCOVERY</small></span></a><p>A scientific exploration environment for discovery, learning, and evidence-grounded investigation.</p><div class="footer-nav"><a href="#discover">Discoveries</a><a href="#science">Science</a><a href="#investigate">AI Investigation</a><a href="#events">Sky Events</a><a href="game.html">3D Space Game</a></div></div><div class="footer-bottom"><span>© 2026 ASTRA. ALL RIGHTS RESERVED.</span><span>AN INDEPENDENT PLATFORM FOR COSMIC DISCOVERY AND SCIENTIFIC EXPLORATION.</span></div></footer>
-  <script src="api.js"></script><script src="app.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="api.js"></script><script src="app.js"></script><script src="astra-scene.js"></script>
 </body>
 </html>
