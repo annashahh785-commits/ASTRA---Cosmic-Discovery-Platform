@@ -3,7 +3,7 @@ from unittest.mock import patch
 from langchain_core.documents import Document
 from langchain_core.runnables import RunnableLambda
 
-from app.modules.knowledge.retriever import create_retriever
+from app.modules.knowledge.retriever import create_retriever, expand_query
 from app.modules.knowledge.chain import create_investigation_chain
 from app.modules.knowledge.intent import (
     classify_conversation_intent,
@@ -85,6 +85,15 @@ def test_thanks_and_goodbye_are_natural_conversation_intents():
 def test_astrology_is_outside_astra_scope():
     assert classify_conversation_intent("Can you read my zodiac sign?") == "out_of_scope"
     assert "outside" in conversational_response("out_of_scope")
+
+
+
+def test_space_math_queries_expand_for_retrieval():
+    orbital_query = expand_query("Derive Kepler's third law for an orbit")
+    escape_query = expand_query("Calculate escape velocity")
+    assert "orbital mechanics" in orbital_query
+    assert "gravitational parameter" in orbital_query
+    assert "gravitational potential energy" in escape_query
 
 
 def test_short_greeting_is_valid_chat_input():
