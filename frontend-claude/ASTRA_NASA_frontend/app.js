@@ -210,7 +210,13 @@ function discoveryCard(item) {
       $(".minimal-chat-empty")?.remove();
       document.body.classList.add("investigation-has-conversation");
     }
-    node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? renderAssistantMarkdown(content) : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
+    node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? `<div class="assistant-response-content">${renderAssistantMarkdown(content)}</div>` : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
+    if (role === "assistant") {
+      const actions = document.createElement("div");
+      actions.className = "assistant-message-actions";
+      actions.innerHTML = '<button type="button" data-copy-response> COPY RESPONSE </button>';
+      node.appendChild(actions);
+    }
 
     if (role !== "user") {
       renderEvidencePanel(sources);
@@ -269,22 +275,65 @@ function discoveryCard(item) {
     }
     chatMessages.scrollTop = chatMessages.scrollHeight;
   }
+  const charCount = $("#chat-char-count");
+  const sendButton = chatForm.querySelector('button[type="submit"]');
+  function updateComposer() {
+    if (charCount) charCount.textContent = `${chatInput.value.length} / 1000`;
+    chatInput.style.height = "auto";
+    chatInput.style.height = Math.min(chatInput.scrollHeight, 168) + "px";
+    if (sendButton) sendButton.disabled = !chatInput.value.trim() || sendButton.dataset.busy === "true";
+  }
+  chatInput.addEventListener("input", updateComposer);
   chatInput.addEventListener("keydown", event => {
-    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); chatForm.requestSubmit(); }
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); if (!sendButton.disabled) chatForm.requestSubmit(); }
+  });
+  chatMessages.addEventListener("click", async event => {
+    const copyButton = event.target.closest("[data-copy-response]");
+    if (!copyButton) return;
+    const response = copyButton.closest(".assistant-message");
+    const textToCopy = response?.querySelector(".assistant-response-content")?.innerText || "";
+    if (!textToCopy) return;
+    try {
+      await navigator.clipboard.writeText(textToCopy);
+      copyButton.textContent = "COPIED";
+      window.setTimeout(() => { copyButton.textContent = "COPY RESPONSE"; }, 1600);
+    } catch (_) {
+      copyButton.textContent = "COPY UNAVAILABLE";
+      window.setTimeout(() => { copyButton.textContent = "COPY RESPONSE"; }, 1800);
+    }
   });
   chatForm.addEventListener("submit", async event => {
-    event.preventDefault(); const question=chatInput.value.trim(); if(question.length<1)return;
-    appendMessage("user",question); chatInput.value=""; chatStatus.textContent="Retrieving evidence and generating a response…";
-    const submit=chatForm.querySelector("button"); submit.disabled=true; submit.setAttribute("aria-label","Investigating…");
+    event.preventDefault();
+    const question = chatInput.value.trim();
+    if (!question || sendButton?.dataset.busy === "true") return;
+    appendMessage("user", question);
+    chatInput.value = "";
+    updateComposer();
+    chatStatus.textContent = "ASTRA is examining your question…";
+    if (sendButton) { sendButton.disabled = true; sendButton.dataset.busy = "true"; sendButton.setAttribute("aria-label", "Investigating…"); }
+    const pending = document.createElement("div");
+    pending.className = "investigation-pending";
+    pending.setAttribute("role", "status");
+    pending.innerHTML = '<span class="pending-orbit"></span><span><strong>Investigating your question</strong><small>Retrieving relevant context and preparing a scientific explanation…</small></span>';
+    chatMessages.appendChild(pending);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
     try {
-      const result=await window.ASTRA_API.investigate(question);
-      const answer=result.answer || result.response || "The service returned no answer.";
-      const sources=result.sources || result.evidence || [];
-      appendMessage("assistant",answer,Array.isArray(sources)?sources:[],Array.isArray(result.evidence)?result.evidence:[]);
-      chatStatus.textContent="Response received. Review the source references and verify important claims at origin.";
-    } catch(error) { appendMessage("assistant",`Investigation could not be completed: ${error.message}`); chatStatus.textContent="Backend request failed."; }
-    finally { submit.disabled=false; submit.setAttribute("aria-label","Send question"); }
+      const result = await window.ASTRA_API.investigate(question);
+      const answer = result.answer || result.response || "The service returned no answer.";
+      const sources = result.sources || result.evidence || [];
+      pending.remove();
+      appendMessage("assistant", answer, Array.isArray(sources) ? sources : [], Array.isArray(result.evidence) ? result.evidence : []);
+      chatStatus.textContent = "Response ready · Review the evidence and original sources below.";
+    } catch (error) {
+      pending.remove();
+      appendMessage("assistant", `I couldn't complete this investigation. ${error.message || "The service may be temporarily unavailable."}\\n\\nPlease try again in a moment.`);
+      chatStatus.textContent = "The request could not be completed. Your question is still available above.";
+    } finally {
+      if (sendButton) { sendButton.dataset.busy = "false"; sendButton.disabled = !chatInput.value.trim(); sendButton.setAttribute("aria-label", "Send message"); }
+      chatInput.focus();
+    }
   });
+  updateComposer();
 
  
 async function loadEvents(forceRefresh = false) {
