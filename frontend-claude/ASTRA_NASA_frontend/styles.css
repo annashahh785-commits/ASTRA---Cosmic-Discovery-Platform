@@ -1538,3 +1538,25 @@ body.investigation-mode > main { margin: 0; }
   #investigate .assistant-message h3 { font-size: 23px; }
   #investigate .research-evidence-card { padding: 14px; }
 }
+
+
+#investigate .assistant-message mjx-container[display="true"] {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 12px 4px;
+  color: #e8f2ff;
+}
+#investigate .assistant-message mjx-container { color: #e8f2ff; }
+#investigate .assistant-message pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 16px;
+  border: 1px solid rgba(151,177,207,.18);
+  border-radius: 10px;
+  background: rgba(5,13,24,.7);
+  color: #dcecff;
+  font-size: 14px;
+  line-height: 1.7;
+}
