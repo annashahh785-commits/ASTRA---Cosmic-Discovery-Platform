@@ -1,6 +1,17 @@
 /* ASTRA API adapter — the website and API share one origin in production. */
 (() => {
   const API_BASE = window.ASTRA_API_BASE || "";
+  function errorMessage(detail, fallback) {
+    if (typeof detail === "string" && detail.trim()) return detail;
+    if (detail && typeof detail === "object") {
+      if (typeof detail.message === "string" && detail.message.trim()) return detail.message;
+      if (typeof detail.detail === "string" && detail.detail.trim()) return detail.detail;
+      if (typeof detail.error === "string" && detail.error.trim()) return detail.error;
+      if (typeof detail.diagnostic === "string" && detail.diagnostic.trim()) return detail.diagnostic;
+    }
+    return fallback;
+  }
+
   async function request(path, options = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 18000);
@@ -10,7 +21,7 @@
         headers: { "Content-Type": "application/json", ...(options.headers || {}) }
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || `Backend returned ${response.status}`);
+      if (!response.ok) throw new Error(errorMessage(data.detail ?? data.error, `Backend returned ${response.status}`));
       return data;
     } catch (error) {
       if (error.name === "AbortError") throw new Error("The ASTRA service took too long to respond. Please try again.");
