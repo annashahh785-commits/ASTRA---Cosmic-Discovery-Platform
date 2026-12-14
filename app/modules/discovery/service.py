@@ -170,5 +170,7 @@ def get_featured_discoveries(limit: int = 5, source: str = "all"):
         discoveries = [item for item in discoveries if item.source == DiscoverySource(source)]
     unique = {item.id: item for item in discoveries}
     discoveries = list(unique.values())
+    if not discoveries:
+        raise DiscoveryUnavailableError("Astronomical discoveries are temporarily unavailable.")
     discoveries.sort(key=lambda item: item.date or date.min, reverse=True)
     return discoveries[:limit]
