@@ -3,6 +3,7 @@ from email.utils import parsedate_to_datetime
 from hashlib import sha1
 from bs4 import BeautifulSoup
 import logging
+from concurrent.futures import ThreadPoolExecutor
 
 logger = logging.getLogger(__name__)
 
@@ -108,33 +109,30 @@ class DiscoveryUnavailableError(Exception):
 def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
     """Return a page of fresh source items; NASA Library supplies ongoing pagination."""
     discoveries = []
+    jobs = {}
 
-    try:
-        library_items = get_nasa_library_data(page=page, page_size=limit)
-        discoveries.extend(normalize_nasa_library_item(item) for item in library_items)
-    except RuntimeError as exc:
-        logger.warning("NASA image library retrieval failed: %s", exc)
+    with ThreadPoolExecutor(max_workers=4) as executor:
+        if source != "ESA":
+            jobs["library"] = executor.submit(get_nasa_library_data, page, limit)
+        if page == 1 and source != "ESA":
+            jobs["apod"] = executor.submit(get_apod_data)
+            jobs["articles"] = executor.submit(get_nasa_articles_data)
+        if page == 1 and source != "NASA":
+            jobs["esa"] = executor.submit(get_esa_data)
 
-    # The editorial feeds are added on the first page; subsequent pages come
-    # from the paginated NASA library so the stream can continue past the RSS window.
-    if page == 1:
-        try:
-            apod_data = get_apod_data()
-            discoveries.extend(normalize_discovery(item) for item in apod_data)
-        except RuntimeError as exc:
-            logger.warning("NASA APOD retrieval failed: %s", exc)
-
-        try:
-            article_data = get_nasa_articles_data()
-            discoveries.extend(normalize_nasa_article(item) for item in article_data)
-        except RuntimeError as exc:
-            logger.warning("NASA article retrieval failed: %s", exc)
-
-        try:
-            esa_data = get_esa_data()
-            discoveries.extend(normalize_esa_discovery(item) for item in esa_data)
-        except RuntimeError as exc:
-            logger.warning("ESA discovery retrieval failed: %s", exc)
+        for provider, future in jobs.items():
+            try:
+                payload = future.result(timeout=12)
+                if provider == "library":
+                    discoveries.extend(normalize_nasa_library_item(item) for item in payload)
+                elif provider == "apod":
+                    discoveries.extend(normalize_discovery(item) for item in payload)
+                elif provider == "articles":
+                    discoveries.extend(normalize_nasa_article(item) for item in payload)
+                elif provider == "esa":
+                    discoveries.extend(normalize_esa_discovery(item) for item in payload)
+            except Exception as exc:
+                logger.warning("%s discovery retrieval failed: %s", provider, exc)
 
     if source in ("NASA", "ESA"):
         discoveries = [item for item in discoveries if item.source == DiscoverySource(source)]
