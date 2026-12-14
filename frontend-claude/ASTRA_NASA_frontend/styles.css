@@ -1468,3 +1468,73 @@ body.investigation-mode > main { margin: 0; }
   #investigate .minimal-chat-composer,
   #investigate .minimal-chat-composer button { transition: none; }
 }
+
+
+/* ASTRA INVESTIGATION — research-first readability and evidence */
+#investigate .minimal-chat-shell { width: min(100%, 1480px); }
+#investigate .minimal-chat { max-height: calc(100svh - 112px); }
+#investigate .minimal-chat-messages { padding: clamp(24px, 4vw, 58px); }
+#investigate .user-message,
+#investigate .assistant-message {
+  width: min(100%, 1240px);
+  max-width: 1240px;
+  padding: clamp(20px, 2.2vw, 34px);
+  margin-bottom: 26px;
+}
+#investigate .user-message { width: min(90%, 1080px); }
+#investigate .message-label { font-size: 10px; letter-spacing: .15em; margin-bottom: 14px; }
+#investigate .user-message p { color: #f1f6fc; font-size: clamp(16px, 1.35vw, 19px); line-height: 1.75; }
+#investigate .assistant-message p {
+  color: #e2ebf5; font-size: clamp(16px, 1.28vw, 18px);
+  line-height: 1.95; margin: 0 0 17px; max-width: 100ch;
+}
+#investigate .assistant-message h3 {
+  color: #f3f7fc; font: 600 clamp(25px, 2.2vw, 31px)/1.3 "DM Sans", sans-serif;
+  margin: 30px 0 15px; letter-spacing: -.025em;
+}
+#investigate .assistant-message h4 {
+  color: #dcecff; font: 600 clamp(20px, 1.7vw, 24px)/1.35 "DM Sans", sans-serif;
+  margin: 25px 0 12px;
+}
+#investigate .assistant-message ul,
+#investigate .assistant-message ol {
+  color: #dce7f2; font-size: clamp(15px, 1.15vw, 17px);
+  line-height: 1.9; padding-left: 26px;
+}
+#investigate .assistant-message li { padding: 4px 0; }
+#investigate .research-evidence {
+  margin-top: 30px; padding-top: 22px; border-top: 1px solid rgba(151,177,207,.18);
+}
+#investigate .research-evidence > h4 {
+  margin: 0 0 16px; color: #a9c9e8; font: 10px "IBM Plex Mono", monospace; letter-spacing: .15em;
+}
+#investigate .research-evidence-card {
+  margin: 0 0 12px; padding: 18px 20px; border: 1px solid rgba(151,177,207,.16);
+  border-radius: 12px; background: rgba(13,27,44,.58);
+}
+#investigate .research-evidence-meta {
+  display: block; margin-bottom: 8px; color: #91b3d4;
+  font: 10px "IBM Plex Mono", monospace; letter-spacing: .06em;
+}
+#investigate .research-evidence-card h5 { margin: 0 0 8px; color: #eff6fd; font-size: 16px; font-weight: 600; }
+#investigate .research-evidence-card p {
+  margin: 0 0 12px; color: #bdcddd; font-size: 13px; line-height: 1.75; overflow-wrap: anywhere;
+}
+#investigate .research-evidence-card a {
+  color: #b9d9f6; font: 10px "IBM Plex Mono", monospace; text-decoration: none; letter-spacing: .06em;
+}
+#investigate .research-evidence-card a:hover { color: #fff; text-decoration: underline; }
+#investigate .minimal-chat-empty .welcome-capabilities {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px;
+}
+#investigate .welcome-capabilities span {
+  padding: 7px 10px; border: 1px solid rgba(146,185,224,.16); border-radius: 999px;
+  color: #a9bfd6; font: 9px "IBM Plex Mono", monospace; letter-spacing: .05em;
+}
+#investigate .minimal-chat-composer textarea { font-size: 16px; }
+@media (max-width: 640px) {
+  #investigate .user-message, #investigate .assistant-message { width: 100%; padding: 17px; }
+  #investigate .assistant-message p { font-size: 15px; line-height: 1.8; }
+  #investigate .assistant-message h3 { font-size: 23px; }
+  #investigate .research-evidence-card { padding: 14px; }
+}
