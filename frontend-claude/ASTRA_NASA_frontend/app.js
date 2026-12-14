@@ -132,7 +132,8 @@ function discoveryCard(item) {
   function showPage(id) {
     const target = document.getElementById(id) ? id : "home";
     document.body.classList.toggle("investigation-mode", target === "investigate");
-    $$(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
+    document.body.classList.toggle("investigation-has-conversation", target === "investigate" && !!document.querySelector("#chat-messages .user-message"));
+    $(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
     $$(".main-nav a").forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${target}`));
     $(".main-nav").classList.remove("open");
     $(".menu-toggle").setAttribute("aria-expanded","false");
@@ -155,11 +156,60 @@ function discoveryCard(item) {
   $(".menu-toggle").addEventListener("click", () => { const open=$(".main-nav").classList.toggle("open"); $(".menu-toggle").setAttribute("aria-expanded",String(open)); });
 
   const chatForm = $("#chat-form"), chatInput = $("#chat-input"), chatMessages = $("#chat-messages"), chatStatus = $("#chat-status");
+  const evidenceToggle = $("#evidence-toggle");
+  const evidenceDrawer = $("#evidence-drawer");
+  const evidenceContent = $("#evidence-content");
+  const evidenceClose = $("#evidence-close");
+  const evidenceBackdrop = $("#evidence-backdrop");
+  function setEvidenceOpen(open) {
+    evidenceDrawer?.classList.toggle("is-open", open);
+    evidenceBackdrop?.classList.toggle("is-open", open);
+    evidenceDrawer?.setAttribute("aria-hidden", String(!open));
+    evidenceToggle?.setAttribute("aria-expanded", String(open));
+  }
+  function renderEvidencePanel(sources) {
+    if (!evidenceContent) return;
+    evidenceContent.replaceChildren();
+    if (!Array.isArray(sources) || !sources.length) {
+      const empty = document.createElement("p");
+      empty.className = "evidence-empty";
+      empty.textContent = "No sources were attached to the latest response. ASTRA should not imply that an unlisted source supports a claim.";
+      evidenceContent.appendChild(empty);
+      return;
+    }
+    sources.forEach((source, index) => {
+      const title = typeof source === "string" ? source : (source.title || source.name || source.source || "Scientific source");
+      const url = typeof source === "object" ? (source.url || source.source_url || "") : "";
+      const item = document.createElement("article");
+      item.className = "evidence-item";
+      const heading = document.createElement("strong");
+      heading.textContent = title;
+      const meta = document.createElement("small");
+      meta.textContent = "RETRIEVED SOURCE / " + String(index + 1).padStart(2, "0");
+      item.append(heading, meta);
+      if (url && /^https?:\/\//i.test(url)) {
+        const link = document.createElement("a");
+        link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
+        link.textContent = "OPEN ORIGINAL SOURCE ↗";
+        item.appendChild(link);
+      }
+      evidenceContent.appendChild(item);
+    });
+  }
+  evidenceToggle?.addEventListener("click", () => setEvidenceOpen(!evidenceDrawer?.classList.contains("is-open")));
+  evidenceClose?.addEventListener("click", () => setEvidenceOpen(false));
+  evidenceBackdrop?.addEventListener("click", () => setEvidenceOpen(false));
+  window.addEventListener("keydown", event => { if (event.key === "Escape") setEvidenceOpen(false); });
+  $("#scene-toggle")?.addEventListener("click", () => window.dispatchEvent(new CustomEvent("astra:scene-toggle")));
   function appendMessage(role, content, sources = []) {
     const node = document.createElement("div"); node.className = role === "user" ? "user-message" : "assistant-message";
     const label = role === "user" ? "YOUR QUESTION" : "ASTRA / RESPONSE";
-    if (role === "user") $(".intelligence-welcome")?.remove();
+    if (role === "user") {
+      $(".research-welcome")?.remove();
+      document.body.classList.add("investigation-has-conversation");
+    }
     node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? renderAssistantMarkdown(content) : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
+    if (role !== "user") renderEvidencePanel(sources);
     if (sources.length && role !== "user") {
       const sourceBox = document.createElement("div"); sourceBox.className="source-list"; sourceBox.innerHTML="<strong>RETRIEVED SOURCES</strong>";
       sources.forEach(source => {
