@@ -70,10 +70,24 @@
     });
   }
   
-function discoveryCard(item) {
+function discoveryCard(item, feedMode = false) {
     const description = String(item.description || "");
     const preview = description.slice(0, 190);
     const mediaType = item.media_type || "image";
+    if (!feedMode) {
+      return `
+        <article class="discovery-card">
+          <div class="discovery-image" style="background-image:url('${safe(item.image_url).replace(/['()]/g, "")}')"></div>
+          <div class="discovery-copy">
+            <div class="discovery-meta"><span>${safe(item.source).toUpperCase()}</span><span>${safe(item.date)}</span></div>
+            <h3>${safe(item.title)}</h3>
+            <p>${safe(preview)}${description.length > 190 ? "…" : ""}</p>
+            ${description.length > 190 ? `<details class="discovery-details"><summary>READ FULL DESCRIPTION</summary><p>${safe(description)}</p></details>` : ""}
+            ${item.source_url ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">READ ORIGINAL SOURCE ↗</a>` : '<span class="tag">SOURCE LINK NOT PROVIDED</span>'}
+          </div>
+        </article>
+      `;
+    }
     const imageStyle = item.image_url
       ? ` style="background-image:url('${safe(item.image_url).replace(/['()]/g, "")}')"`
       : "";
@@ -189,7 +203,7 @@ function discoveryCard(item) {
       const sentinel = discoverySentinel;
       if (fresh.length) {
         const fragment = document.createElement("div");
-        fragment.innerHTML = fresh.map(discoveryCard).join("");
+        fragment.innerHTML = fresh.map(item => discoveryCard(item, true)).join("");
         const cards = [...fragment.children];
         cards.forEach(card => main.insertBefore(card, sentinel || null));
         observeDiscoveryCards(main);
@@ -243,7 +257,7 @@ function discoveryCard(item) {
       main.innerHTML = "";
       const html = fresh.map(discoveryCard).join("");
       if (html) main.insertAdjacentHTML("beforeend", html);
-      if (home) home.innerHTML = items.slice(0, 3).map(discoveryCard).join("") || '<div class="loading-state">No featured discoveries are available.</div>';
+      if (home) home.innerHTML = items.slice(0, 3).map(item => discoveryCard(item)).join("") || '<div class="loading-state">No featured discoveries are available.</div>';
       discoveryPage = 2;
       if (items.length < DISCOVERY_BATCH_SIZE && source === "ESA") discoveryExhausted = true;
       ensureDiscoverySentinel(main);
