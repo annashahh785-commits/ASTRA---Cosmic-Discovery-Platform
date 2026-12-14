@@ -139,7 +139,102 @@ function discoveryCard(item) {
     $(".menu-toggle").setAttribute("aria-expanded","false");
     window.scrollTo({top:0,behavior:"instant"});
     if (target === "discover") loadDiscoveries(currentSource);
+    setHeroAutoplay(target === "home");
   }
+  const heroSlides = [
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper2/weic2205a.jpg",
+      title: "Explore the Universe.",
+      emphasis: "Investigate the Unknown.",
+      description: "Discover the science behind the cosmos through astronomical observations, trusted research, and evidence-grounded AI investigation.",
+      caption: "DEEP FIELD — INFRARED OBSERVATION"
+    },
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper_fhd/weic2605a.jpg",
+      title: "Discover Where",
+      emphasis: "Stars Are Born.",
+      description: "Look into stellar nurseries and explore how clouds of gas and dust become the stars that illuminate galaxies.",
+      caption: "EXPOSED CRANIUM — NEBULAR STRUCTURES"
+    },
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper4/potm2402a.jpg",
+      title: "See the Universe",
+      emphasis: "in a New Light.",
+      description: "Explore distant galaxies through infrared observations that reveal stars, dust, and the structures hidden within cosmic light.",
+      caption: "NGC 1559 — BARRED SPIRAL GALAXY"
+    },
+    {
+      image: "https://cdn.esawebb.org/archives/images/wallpaper4/webb-first-deep-field.jpg",
+      title: "Look Beyond",
+      emphasis: "What We Know.",
+      description: "Journey through a field of distant galaxies and investigate the remarkable scale, history, and evolution of the universe.",
+      caption: "WEBB'S FIRST DEEP FIELD — SMACS 0723"
+    }
+  ];
+  const hero = $(".hero");
+  const heroImages = hero ? $(".hero-image, .hero-image-next", hero) : [];
+  const heroTitle = hero?.querySelector(".hero-content h1");
+  const heroDescription = hero?.querySelector(".hero-content > p");
+  const heroCaption = $("#hero-slide-caption");
+  const heroCount = $("#hero-slide-count");
+  const heroDots = $(".hero-slide-dot");
+  let activeHeroSlide = 0;
+  let heroTimer = null;
+  const reduceHeroMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function preloadHeroImage(index) {
+    const image = new Image();
+    image.src = heroSlides[index].image;
+  }
+  function showHeroSlide(index) {
+    if (!hero || heroImages.length < 2 || !heroTitle || !heroDescription) return;
+    const nextIndex = (index + heroSlides.length) % heroSlides.length;
+    const incoming = heroImages.find(image => !image.classList.contains("is-active"));
+    const outgoing = heroImages.find(image => image.classList.contains("is-active"));
+    if (!incoming || !outgoing) return;
+    incoming.style.backgroundImage = 'url("' + heroSlides[nextIndex].image + '")';
+    incoming.classList.add("is-active");
+    outgoing.classList.remove("is-active");
+    const slide = heroSlides[nextIndex];
+    heroTitle.innerHTML = safe(slide.title) + "<br><em>" + safe(slide.emphasis) + "</em>";
+    heroDescription.textContent = slide.description;
+    if (heroCaption) heroCaption.textContent = slide.caption;
+    if (heroCount) heroCount.textContent = String(nextIndex + 1).padStart(2, "0") + " / " + String(heroSlides.length).padStart(2, "0");
+    heroDots.forEach((dot, dotIndex) => {
+      const selected = dotIndex === nextIndex;
+      dot.classList.toggle("is-active", selected);
+      if (selected) dot.setAttribute("aria-current", "true");
+      else dot.removeAttribute("aria-current");
+    });
+    activeHeroSlide = nextIndex;
+    preloadHeroImage((nextIndex + 1) % heroSlides.length);
+  }
+  function stopHeroAutoplay() {
+    if (heroTimer) window.clearInterval(heroTimer);
+    heroTimer = null;
+  }
+  function startHeroAutoplay() {
+    stopHeroAutoplay();
+    if (!hero || reduceHeroMotion || document.hidden) return;
+    heroTimer = window.setInterval(() => showHeroSlide(activeHeroSlide + 1), 30000);
+  }
+  function setHeroAutoplay(enabled) {
+    if (enabled && !document.hidden) startHeroAutoplay();
+    else stopHeroAutoplay();
+  }
+  heroSlides.forEach((slide, index) => { if (index !== 0) preloadHeroImage(index); });
+  if (heroImages[0]) heroImages[0].style.backgroundImage = 'url("' + heroSlides[0].image + '")';
+  if (heroImages[1]) heroImages[1].style.backgroundImage = 'url("' + heroSlides[1].image + '")';
+  heroDots.forEach(dot => dot.addEventListener("click", () => {
+    showHeroSlide(Number(dot.dataset.heroSlide));
+    if (document.querySelector("#home.active-page")) startHeroAutoplay();
+  }));
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopHeroAutoplay();
+    else if (document.querySelector("#home.active-page")) startHeroAutoplay();
+  });
+  if (!reduceHeroMotion && document.querySelector("#home.active-page")) startHeroAutoplay();
+
   let currentSource = "all";
   document.addEventListener("click", event => {
     const nav = event.target.closest('a[href^="#"]');
