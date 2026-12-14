@@ -6,7 +6,7 @@ def get_apod_data():
     try:
         response = requests.get(
             "https://science.nasa.gov/wp-json/wp/v2/apod-basic/",
-            timeout=15
+            timeout=(3, 6)
         )
         response.raise_for_status()
         return response.json()
@@ -31,7 +31,7 @@ def get_nasa_library_data(page: int = 1, page_size: int = 12):
                 "page": page,
                 "page_size": page_size,
             },
-            timeout=(5, 20),
+            timeout=(3, 6),
             headers={"User-Agent": "ASTRA-Cosmic-Discovery/1.0"},
         )
         response.raise_for_status()
