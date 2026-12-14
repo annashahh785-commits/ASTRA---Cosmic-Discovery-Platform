@@ -161,3 +161,32 @@
 }
 
 .welcome-loader { z-index: 4; }
+
+/* Welcome typography: reserve distinct columns and prevent visual/text collisions */
+.welcome-layout { grid-template-columns: minmax(0, 1fr) minmax(280px, .82fr); gap: clamp(28px, 5vw, 76px); }
+.welcome-content { width: 100%; max-width: 570px; min-width: 0; margin: 0; grid-column: 1; }
+.welcome-content h1 { max-width: 100%; font-size: clamp(43px, 5.2vw, 76px); line-height: 1.12; letter-spacing: -.035em; text-wrap: balance; overflow-wrap: normal; }
+.welcome-content h1 em { display: inline-block; }
+.welcome-content > p { max-width: 460px; line-height: 1.75; }
+.welcome-visual { width: clamp(280px, 37vw, 490px); right: 0; }
+@media (min-width: 761px) and (max-width: 1050px) {
+  .welcome-layout { width: 90vw; grid-template-columns: minmax(0, 1.1fr) minmax(250px, .8fr); gap: 20px; }
+  .welcome-content h1 { font-size: clamp(42px, 5vw, 58px); }
+  .welcome-visual { width: 34vw; right: 0; }
+}
+@media (max-width: 760px) {
+  .welcome-layout { display: block; width: 86vw; }
+  .welcome-content { width: 100%; max-width: 560px; }
+  .welcome-content h1 { font-size: clamp(39px, 9vw, 62px); line-height: 1.08; margin: 16px 0 14px; }
+  .welcome-content h1 em { display: inline; }
+  .welcome-content > p { max-width: 100%; line-height: 1.65; }
+  .welcome-foot { line-height: 1.8; }
+}
+@media (max-width: 420px) {
+  .welcome-layout { width: 88vw; }
+  .welcome-content { padding-top: 35vh; }
+  .welcome-content h1 { font-size: clamp(36px, 9.2vw, 46px); line-height: 1.1; }
+  .welcome-eyebrow { max-width: 100%; line-height: 1.6; letter-spacing: .1em; }
+  .welcome-enter { margin-top: 22px; }
+  .welcome-foot { margin-top: 20px; }
+}
