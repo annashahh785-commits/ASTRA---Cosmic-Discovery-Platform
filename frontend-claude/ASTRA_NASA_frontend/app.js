@@ -180,12 +180,12 @@ function discoveryCard(item) {
     }
   ];
   const hero = $(".hero");
-  const heroImages = hero ? $(".hero-image, .hero-image-next", hero) : [];
+  const heroImages = hero ? Array.from(hero.querySelectorAll(".hero-image, .hero-image-next")) : [];
   const heroTitle = hero?.querySelector(".hero-content h1");
   const heroDescription = hero?.querySelector(".hero-content > p");
   const heroCaption = $("#hero-slide-caption");
   const heroCount = $("#hero-slide-count");
-  const heroDots = $(".hero-slide-dot");
+  const heroDots = Array.from(document.querySelectorAll(".hero-slide-dot"));
   let activeHeroSlide = 0;
   let heroTimer = null;
 
