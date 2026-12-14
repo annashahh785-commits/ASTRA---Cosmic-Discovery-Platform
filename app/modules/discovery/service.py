@@ -38,10 +38,10 @@ def normalize_discovery(item: dict) -> DiscoverySchema:
     source_url = item.get("url") or item.get("link") or ""
     title = item.get("title") or "Untitled discovery"
     return DiscoverySchema(
-        id=item.get("id") or stable_id("nasa-apod", source_url or title),
+        id=str(item.get("id") or stable_id("nasa-apod", str(source_url or title))),
         title=title,
         description=clean_description(item.get("explanation") or item.get("description") or ""),
-        image_url=item.get("hdurl") or item.get("url"),
+        image_url=item.get("thumbnail_url") or item.get("hdurl") or (item.get("url") if item.get("media_type", "image") == "image" else None),
         source=DiscoverySource.NASA,
         date=item.get("date") or parse_feed_date(item.get("pubDate")),
         source_url=source_url or None,
@@ -73,7 +73,7 @@ def normalize_nasa_article(item: dict) -> DiscoverySchema:
     source_url = item.get("link") or ""
     title = item.get("title") or "NASA science update"
     return DiscoverySchema(
-        id=stable_id("nasa-article", item.get("guid") or source_url or title),
+        id=stable_id("nasa-article", str(item.get("guid") or source_url or title)),
         title=title,
         description=clean_description(item.get("description") or ""),
         source=DiscoverySource.NASA,
