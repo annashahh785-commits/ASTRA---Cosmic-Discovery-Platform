@@ -9,6 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,400;0,500;1,400;1,500&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="welcome.css">
   <script>
     window.MathJax = {
       tex: { inlineMath: [["\\(", "\\)"]], displayMath: [["\\[", "\\]"]] },
@@ -19,6 +20,21 @@
   <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
 </head>
 <body>
+  <section id="astra-welcome" class="astra-welcome" role="dialog" aria-modal="true" aria-labelledby="astra-welcome-title" aria-describedby="astra-welcome-description">
+    <div class="welcome-cosmos" aria-hidden="true"></div>
+    <div class="welcome-grain" aria-hidden="true"></div>
+    <div class="welcome-topline"><a class="welcome-wordmark" href="#home" aria-label="ASTRA home"><span class="welcome-mark">A</span><span>ASTRA</span></a><span class="welcome-edition-label">COSMIC DISCOVERY PLATFORM</span></div>
+    <button class="welcome-skip" id="astra-welcome-skip" type="button">SKIP INTRO <span>↗</span></button>
+    <div class="welcome-loader" id="astra-welcome-loader" aria-live="polite"><span class="loader-orbit"><i></i></span><span class="loader-label">PREPARING YOUR JOURNEY</span><span class="loader-track"><i></i></span><span class="loader-caption">MAPPING THE COSMOS</span></div>
+    <div class="welcome-content" id="astra-welcome-content" hidden>
+      <span class="welcome-eyebrow"><i></i> A NEW PERSPECTIVE ON OUR UNIVERSE</span>
+      <h1 id="astra-welcome-title">The universe<br><em>is yours to explore.</em></h1>
+      <p id="astra-welcome-description">Discover extraordinary worlds. Investigate the questions that shape our understanding of the cosmos.</p>
+      <button class="welcome-enter" id="astra-welcome-enter" type="button"><span>ENTER ASTRA</span><b>→</b></button>
+      <span class="welcome-foot">EXPLORE <i>·</i> INVESTIGATE <i>·</i> LEARN</span>
+    </div>
+    <div class="welcome-bottomline"><span>ASTRA / 001</span><span>SCIENCE · SPACE · DISCOVERY</span></div>
+  </section>
   <a class="skip-link" href="#home">Skip to main content</a>
   <div class="topline"><span>ASTRA / COSMIC KNOWLEDGE SYSTEM</span><span>SCIENTIFIC EXPLORATION PLATFORM <i>●</i></span></div>
   <header class="site-header">
@@ -160,6 +176,6 @@
 
   <footer class="site-footer"><div class="footer-main"><a class="brand" href="#home"><span class="brand-mark">A</span><span>ASTRA<small> COSMIC DISCOVERY</small></span></a><p>A scientific exploration environment for discovery, learning, and evidence-grounded investigation.</p><div class="footer-nav"><a href="#discover">Discoveries</a><a href="#science">Science</a><a href="#investigate">AI Investigation</a><a href="#events">Sky Events</a><a href="game.html">3D Space Game</a></div></div><div class="footer-bottom"><span>© 2026 ASTRA. ALL RIGHTS RESERVED.</span><span>AN INDEPENDENT PLATFORM FOR COSMIC DISCOVERY AND SCIENTIFIC EXPLORATION.</span></div></footer>
   <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="api.js"></script><script src="app.js"></script><script src="astra-scene.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script><script src="api.js"></script><script src="app.js"></script><script src="welcome.js"></script><script src="astra-scene.js"></script>
 </body>
 </html>
