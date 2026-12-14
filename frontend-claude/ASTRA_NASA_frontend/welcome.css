@@ -1,0 +1,43 @@
+/* ASTRA cinematic first-visit welcome sequence */
+.astra-welcome{position:fixed;inset:0;z-index:1000;isolation:isolate;display:grid;place-items:center;overflow:hidden;background:#030711;color:#f5f7fb;opacity:1;visibility:visible;transition:opacity .9s cubic-bezier(.2,.7,.2,1),visibility .9s}
+.astra-welcome.is-leaving{opacity:0;visibility:hidden;pointer-events:none}
+.astra-welcome[hidden],.welcome-content[hidden]{display:none}
+.welcome-cosmos{position:absolute;inset:-3%;z-index:-2;background-image:linear-gradient(90deg,rgba(2,6,15,.88),rgba(4,9,22,.47) 55%,rgba(3,7,17,.23)),linear-gradient(0deg,rgba(2,5,12,.82),transparent 48%,rgba(2,5,12,.38)),url("https://cdn.esawebb.org/archives/images/wallpaper2/weic2205a.jpg");background-size:cover;background-position:center 47%;transform:scale(1.045);animation:welcome-drift 24s ease-in-out infinite alternate}
+.welcome-grain{position:absolute;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 70% 48%,transparent 0,rgba(2,5,13,.18) 55%,rgba(2,5,13,.74) 100%),linear-gradient(110deg,rgba(16,36,62,.12),transparent 55%)}
+.welcome-topline,.welcome-bottomline{position:absolute;left:clamp(24px,5.5vw,88px);right:clamp(24px,5.5vw,88px);display:flex;align-items:center;justify-content:space-between}
+.welcome-topline{top:clamp(24px,4.5vh,48px)}
+.welcome-wordmark{display:flex;align-items:center;gap:13px;font:600 17px "Space Grotesk",sans-serif;letter-spacing:.23em}
+.welcome-mark{width:35px;height:35px;display:grid;place-items:center;border:1px solid rgba(208,228,247,.62);color:#e8f3ff;font:400 21px Georgia,serif;transform:rotate(45deg)}
+.welcome-edition-label,.welcome-bottomline,.welcome-skip,.welcome-eyebrow,.welcome-foot,.loader-label,.loader-caption{font-family:"IBM Plex Mono",monospace;letter-spacing:.16em}
+.welcome-edition-label{font-size:8px;color:rgba(224,235,248,.64)}
+.welcome-skip{position:absolute;right:clamp(24px,5.5vw,88px);top:clamp(78px,10vh,105px);z-index:2;padding:10px 0;border:0;background:transparent;color:rgba(235,243,252,.76);font-size:8px;cursor:pointer}
+.welcome-skip span{padding-left:8px;color:#b5d7f5}
+.welcome-content{width:min(880px,84vw);margin:0 auto 2vh;animation:welcome-rise 1.05s cubic-bezier(.2,.75,.2,1) both}
+.welcome-eyebrow{display:flex;align-items:center;gap:12px;color:#b6c9dc;font-size:9px}
+.welcome-eyebrow i{width:26px;height:1px;background:#a8d1f2;box-shadow:0 0 12px rgba(168,209,242,.7)}
+.welcome-content h1{margin:25px 0 20px;font:400 clamp(48px,7.4vw,100px)/.99 "Playfair Display",Georgia,serif;letter-spacing:-.055em;text-shadow:0 5px 40px rgba(0,0,0,.25)}
+.welcome-content h1 em{color:#b9d8f1;font-weight:400}
+.welcome-content>p{max-width:510px;margin:0;color:rgba(226,235,245,.82);font:400 clamp(13px,1.35vw,16px)/1.9 "DM Sans",sans-serif}
+.welcome-enter{display:flex;align-items:center;justify-content:space-between;gap:42px;min-width:205px;margin-top:37px;padding:15px 17px 15px 20px;border:1px solid rgba(239,246,255,.8);background:rgba(239,246,255,.94);color:#091421;font:500 9px "IBM Plex Mono",monospace;letter-spacing:.12em;cursor:pointer;transition:transform .25s,background .25s,box-shadow .25s}
+.welcome-enter b{font:400 19px "DM Sans",sans-serif}
+.welcome-enter:hover{transform:translateY(-3px);background:#fff;box-shadow:0 12px 40px rgba(144,196,239,.18)}
+.welcome-enter:focus-visible,.welcome-skip:focus-visible{outline:2px solid #b9d8f1;outline-offset:5px}
+.welcome-foot{display:block;margin-top:37px;color:rgba(206,222,238,.62);font-size:8px}
+.welcome-foot i{padding:0 7px;color:#b5d7f5;font-style:normal}
+.welcome-bottomline{bottom:clamp(22px,4vh,40px);font-size:7px;color:rgba(202,216,232,.54)}
+.welcome-loader{position:absolute;left:50%;top:50%;display:flex;align-items:center;flex-direction:column;gap:17px;transform:translate(-50%,-44%);transition:opacity .55s,transform .55s}
+.welcome-loader.is-done{opacity:0;transform:translate(-50%,-58%);pointer-events:none}
+.loader-orbit{position:relative;width:52px;height:52px;border:1px solid rgba(190,219,244,.22);border-radius:50%;display:grid;place-items:center;animation:loader-spin 2.8s linear infinite}
+.loader-orbit:before,.loader-orbit:after{content:"";position:absolute;border:1px solid rgba(190,219,244,.22);border-radius:50%;inset:8px;transform:rotateX(65deg)}
+.loader-orbit:after{inset:-6px 12px;transform:rotate(55deg)}
+.loader-orbit i{width:5px;height:5px;border-radius:50%;background:#d7edff;box-shadow:0 0 16px 4px rgba(157,206,245,.65)}
+.loader-label{font-size:8px;color:#d5e3f1}
+.loader-track{width:150px;height:1px;background:rgba(218,232,247,.2);overflow:hidden}
+.loader-track i{display:block;width:100%;height:100%;background:#c8e4fc;transform:scaleX(0);transform-origin:left;animation:loader-progress 1.7s cubic-bezier(.4,0,.2,1) forwards}
+.loader-caption{font-size:7px;color:rgba(196,214,233,.52)}
+@keyframes loader-spin{to{transform:rotate(360deg)}}
+@keyframes loader-progress{to{transform:scaleX(1)}}
+@keyframes welcome-rise{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:translateY(0)}}
+@keyframes welcome-drift{from{transform:scale(1.045) translate3d(0,0,0)}to{transform:scale(1.1) translate3d(-.7%,.4%,0)}}
+@media(max-width:640px){.welcome-edition-label{font-size:6px;max-width:125px;text-align:right;line-height:1.7}.welcome-content{width:86vw;margin-top:12px}.welcome-content h1{font-size:clamp(46px,12vw,68px)}.welcome-content>p{font-size:13px;max-width:340px}.welcome-skip{top:82px}.welcome-bottomline{font-size:6px}.welcome-enter{margin-top:29px}.welcome-foot{margin-top:29px;font-size:7px}}
+@media(prefers-reduced-motion:reduce){.welcome-cosmos,.loader-orbit,.loader-track i{animation:none}.loader-track i{transform:scaleX(1)}.welcome-content{animation:none}.astra-welcome,.welcome-loader{transition:none}}
