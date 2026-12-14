@@ -129,15 +129,23 @@ function discoveryCard(item) {
       if (status) status.textContent = "Discovery service unavailable.";
     }
   }
-  function showPage(id) {
+  function showPage(id, options = {}) {
     const target = document.getElementById(id) ? id : "home";
     document.body.classList.toggle("investigation-mode", target === "investigate");
     document.body.classList.toggle("investigation-has-conversation", target === "investigate" && !!document.querySelector("#chat-messages .user-message"));
-    $$(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
-    $$(".main-nav a").forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${target}`));
-    $(".main-nav").classList.remove("open");
-    $(".menu-toggle").setAttribute("aria-expanded","false");
-    window.scrollTo({top:0,behavior:"instant"});
+    $(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
+    $(".main-nav a").forEach(link => {
+      const active = link.getAttribute("href") === `#${target}`;
+      link.classList.toggle("active", active);
+      if (active) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
+    });
+    $(".main-nav")?.classList.remove("open");
+    $(".menu-toggle")?.setAttribute("aria-expanded", "false");
+    if (options.updateHistory && location.hash !== `#${target}`) {
+      history.pushState({ astraPage: target }, "", `#${target}`);
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
     if (target === "discover") loadDiscoveries(currentSource);
     setHeroAutoplay(target === "home");
   }
@@ -180,7 +188,6 @@ function discoveryCard(item) {
   const heroDots = $(".hero-slide-dot");
   let activeHeroSlide = 0;
   let heroTimer = null;
-  const reduceHeroMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function preloadHeroImage(index) {
     const image = new Image();
@@ -233,22 +240,43 @@ function discoveryCard(item) {
     if (document.hidden) stopHeroAutoplay();
     else if (document.querySelector("#home.active-page")) startHeroAutoplay();
   });
-  if (!reduceHeroMotion && document.querySelector("#home.active-page")) startHeroAutoplay();
+  if (document.querySelector("#home.active-page")) startHeroAutoplay();
 
   let currentSource = "all";
   document.addEventListener("click", event => {
-    const nav = event.target.closest('a[href^="#"]');
-    if (nav) { const id = nav.getAttribute("href").slice(1); if (document.getElementById(id)) { event.preventDefault(); history.replaceState(null,"",`#${id}`); showPage(id); } }
-    const refresh = event.target.closest("[data-refresh-feed]");
+    const origin = event.target instanceof Element ? event.target : null;
+    const nav = origin?.closest('a[href^="#"]');
+    if (nav) {
+      const id = nav.getAttribute("href").slice(1);
+      if (document.getElementById(id)) {
+        event.preventDefault();
+        showPage(id, { updateHistory: true });
+      }
+    }
+    const refresh = origin?.closest("[data-refresh-feed]");
     if (refresh) { loadDiscoveries(currentSource); return; }
-    const refreshEvents = event.target.closest("[data-refresh-events]");
+    const refreshEvents = origin?.closest("[data-refresh-events]");
     if (refreshEvents) { loadEvents(true); return; }
-    const filter = event.target.closest("[data-source]");
+    const filter = origin?.closest("[data-source]");
     if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
-    const prompt = event.target.closest("[data-prompt], [data-question]");
-    if (prompt) { const q = prompt.dataset.prompt || prompt.dataset.question; $("#chat-input").value=q; history.replaceState(null,"","#investigate"); showPage("investigate"); updateComposer(); $("#chat-input").focus(); }
+    const prompt = origin?.closest("[data-prompt], [data-question]");
+    if (prompt) {
+      const q = prompt.dataset.prompt || prompt.dataset.question;
+      $("#chat-input").value = q;
+      showPage("investigate", { updateHistory: true });
+      updateComposer();
+      $("#chat-input").focus();
+    }
   });
-  $(".menu-toggle").addEventListener("click", () => { const open=$(".main-nav").classList.toggle("open"); $(".menu-toggle").setAttribute("aria-expanded",String(open)); });
+  $(".menu-toggle")?.addEventListener("click", () => {
+    const nav = $(".main-nav");
+    if (!nav) return;
+    const open = nav.classList.toggle("open");
+    $(".menu-toggle")?.setAttribute("aria-expanded", String(open));
+  });
+  window.addEventListener("hashchange", () => {
+    showPage(location.hash.slice(1) || "home");
+  });
 
   const chatForm = $("#chat-form"), chatInput = $("#chat-input"), chatMessages = $("#chat-messages"), chatStatus = $("#chat-status");
   const CHAT_STORAGE_KEY = "astra.investigation.conversation.v1";
@@ -570,7 +598,7 @@ loadEvents();
   $("#quiz-area")?.addEventListener("click",e=>{if(e.target.closest("#quiz-restart"))beginLab(activeTopic)});
   beginLab();
   loadDiscoveries("all");
-  const initial=location.hash.slice(1); if(initial)showPage(initial);
+  const initial = location.hash.slice(1);\n  showPage(initial || "home");
 
   // Subtle entrance reveals for editorial sections and content cards.
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
