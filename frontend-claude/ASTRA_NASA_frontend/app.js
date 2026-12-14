@@ -131,7 +131,8 @@ function discoveryCard(item) {
   }
   function showPage(id) {
     const target = document.getElementById(id) ? id : "home";
-    $$(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
+    document.body.classList.toggle("investigation-mode", target === "investigate");
+    $(".page").forEach(page => page.classList.toggle("active-page", page.id === target));
     $$(".main-nav a").forEach(link => link.classList.toggle("active", link.getAttribute("href") === `#${target}`));
     $(".main-nav").classList.remove("open");
     $(".menu-toggle").setAttribute("aria-expanded","false");
@@ -157,6 +158,7 @@ function discoveryCard(item) {
   function appendMessage(role, content, sources = []) {
     const node = document.createElement("div"); node.className = role === "user" ? "user-message" : "assistant-message";
     const label = role === "user" ? "YOUR QUESTION" : "ASTRA / RESPONSE";
+    if (role === "user") $(".intelligence-welcome")?.remove();
     node.innerHTML = `<span class="message-label">${label}</span>` + (role === "assistant" ? renderAssistantMarkdown(content) : `<p>${safe(content).replace(/\n/g,"<br>")}</p>`);
     if (sources.length && role !== "user") {
       const sourceBox = document.createElement("div"); sourceBox.className="source-list"; sourceBox.innerHTML="<strong>RETRIEVED SOURCES</strong>";
@@ -171,10 +173,13 @@ function discoveryCard(item) {
     }
     chatMessages.appendChild(node); chatMessages.scrollTop=chatMessages.scrollHeight;
   }
+  chatInput.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); chatForm.requestSubmit(); }
+  });
   chatForm.addEventListener("submit", async event => {
     event.preventDefault(); const question=chatInput.value.trim(); if(question.length<3)return;
     appendMessage("user",question); chatInput.value=""; chatStatus.textContent="Retrieving evidence and generating a response…";
-    const submit=chatForm.querySelector("button"); submit.disabled=true; submit.textContent="Investigating…";
+    const submit=chatForm.querySelector("button"); submit.disabled=true; submit.setAttribute("aria-label","Investigating…");
     try {
       const result=await window.ASTRA_API.investigate(question);
       const answer=result.answer || result.response || "The service returned no answer.";
@@ -182,7 +187,7 @@ function discoveryCard(item) {
       appendMessage("assistant",answer,Array.isArray(sources)?sources:[]);
       chatStatus.textContent="Response received. Review the source references and verify important claims at origin.";
     } catch(error) { appendMessage("assistant",`Investigation could not be completed: ${error.message}`); chatStatus.textContent="Backend request failed."; }
-    finally { submit.disabled=false; submit.innerHTML='Submit question <span>↑</span>'; }
+    finally { submit.disabled=false; submit.setAttribute("aria-label","Send question"); }
   });
 
  
