@@ -255,7 +255,7 @@ function discoveryCard(item, feedMode = false) {
       const fresh = items.filter(item => !discoverySeen.has(item.id));
       fresh.forEach(item => discoveryShown.add(item.id));
       main.innerHTML = "";
-      const html = fresh.map(discoveryCard).join("");
+      const html = fresh.map(item => discoveryCard(item, true)).join("");
       if (html) main.insertAdjacentHTML("beforeend", html);
       if (home) home.innerHTML = items.slice(0, 3).map(item => discoveryCard(item)).join("") || '<div class="loading-state">No featured discoveries are available.</div>';
       discoveryPage = 2;
