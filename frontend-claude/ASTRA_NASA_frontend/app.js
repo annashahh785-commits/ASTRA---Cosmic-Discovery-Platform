@@ -232,7 +232,7 @@ function discoveryCard(item) {
   function startHeroAutoplay() {
     stopHeroAutoplay();
     if (!hero || document.hidden) return;
-    heroTimer = window.setInterval(() => showHeroSlide(activeHeroSlide + 1), 30000);
+    heroTimer = window.setInterval(() => showHeroSlide(activeHeroSlide + 1), 8000);
   }
   function setHeroAutoplay(enabled) {
     if (enabled && !document.hidden) startHeroAutoplay();
