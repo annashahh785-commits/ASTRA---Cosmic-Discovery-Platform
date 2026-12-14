@@ -1114,7 +1114,7 @@ body.investigation-mode .page.active-page { animation: none; }
 #investigate .source-list a,
 #investigate .source-list span { color: #b7d4ed; font-size: 10px; text-decoration: none; }
 #investigate .source-list a:hover { color: #fff; text-decoration: underline; }
-#investigate.investigation-has-conversation .observatory-intro { display: none; }
+body.investigation-has-conversation #investigate .observatory-intro { display: none; }
 body.investigation-has-conversation #investigate #astra-cosmos-canvas { opacity: .24; filter: saturate(.6); }
 body.investigation-has-conversation #investigate .observatory-atmosphere {
   background: linear-gradient(90deg, rgba(3,9,20,.94), rgba(3,9,20,.84)), linear-gradient(0deg, rgba(3,9,20,.9), transparent 45%);
