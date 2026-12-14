@@ -111,6 +111,7 @@ function discoveryCard(item) {
   let discoveryObserver = null;
   let discoverySentinel = null;
   let discoverySource = "all";
+  let discoveryRequestToken = 0;
 
   try {
     const saved = JSON.parse(localStorage.getItem(DISCOVERY_SEEN_KEY) || "[]");
@@ -177,9 +178,11 @@ function discoveryCard(item) {
     const status = $("#discover-status");
     if (!main || discoveryLoading || discoveryExhausted) return;
     discoveryLoading = true;
+    const requestToken = discoveryRequestToken;
     if (discoverySentinel) discoverySentinel.textContent = "FINDING MORE DISCOVERIES…";
     try {
       const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage);
+      if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
       const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryShown.has(item.id));
       fresh.forEach(item => discoveryShown.add(item.id));
@@ -208,16 +211,19 @@ function discoveryCard(item) {
         return loadMoreDiscoveries();
       }
     } catch (error) {
-      if (discoverySentinel) discoverySentinel.textContent = "COULD NOT LOAD MORE. USE REFRESH TO TRY AGAIN.";
-      if (status) status.textContent = safe(error.message);
+      if (requestToken === discoveryRequestToken) {
+        if (discoverySentinel) discoverySentinel.textContent = "COULD NOT LOAD MORE. USE REFRESH TO TRY AGAIN.";
+        if (status) status.textContent = safe(error.message);
+      }
     } finally {
-      discoveryLoading = false;
+      if (requestToken === discoveryRequestToken) discoveryLoading = false;
     }
   }
 
   async function loadDiscoveries(source = "all") {
     const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
     if (!main) return;
+    const requestToken = ++discoveryRequestToken;
     discoverySource = source;
     discoveryPage = 1;
     discoveryLoading = false;
@@ -230,6 +236,7 @@ function discoveryCard(item) {
     if (home) home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
     try {
       const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1);
+      if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
       const fresh = items.filter(item => !discoverySeen.has(item.id));
       fresh.forEach(item => discoveryShown.add(item.id));
@@ -249,6 +256,7 @@ function discoveryCard(item) {
         : "SCROLL TO CONTINUE EXPLORING";
       if (!fresh.length && !discoveryExhausted) loadMoreDiscoveries();
     } catch (error) {
+      if (requestToken !== discoveryRequestToken) return;
       const message = `<div class="loading-state">${safe(error.message)}<br><br>The discovery sources may be temporarily unavailable. Please try refreshing.</div>`;
       main.innerHTML = message;
       if (home) home.innerHTML = message;
