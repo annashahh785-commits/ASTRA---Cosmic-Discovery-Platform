@@ -1718,3 +1718,97 @@ body.investigation-mode > main { margin: 0; }
     transition: none !important;
   }
 }
+
+
+/* ASTRA Overview — cinematic image and synchronized copy transitions */
+.hero-image,
+.hero-image-next {
+  animation: none;
+  opacity: 0;
+  transform: scale(1.035);
+  transition: opacity 1.7s cubic-bezier(.2,.65,.25,1);
+  will-change: opacity, transform;
+}
+.hero-image.is-active,
+.hero-image-next.is-active {
+  opacity: 1;
+  animation: astra-hero-image-drift 32s cubic-bezier(.2,.55,.3,1) both;
+}
+@keyframes astra-hero-image-drift {
+  from { transform: scale(1.035) translate3d(0,0,0); }
+  to { transform: scale(1.105) translate3d(-.55%,.35%,0); }
+}
+.hero-copy-enter {
+  animation: astra-hero-copy-arrive .82s cubic-bezier(.18,.72,.2,1) both;
+  will-change: opacity, transform, filter;
+}
+@keyframes astra-hero-copy-arrive {
+  from { opacity: 0; transform: translate3d(0,13px,0); filter: blur(7px); }
+  to { opacity: 1; transform: translate3d(0,0,0); filter: blur(0); }
+}
+.hero-caption {
+  padding: 10px 13px;
+  border: 1px solid rgba(219,235,248,.16);
+  border-radius: 999px;
+  background: rgba(4,10,18,.28);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+.hero-caption-copy > span {
+  display: inline-block;
+  transition: color .3s ease;
+}
+.hero-slide-controls { gap: 10px; }
+.hero-slide-dot {
+  width: 30px;
+  height: 30px;
+  position: relative;
+}
+.hero-slide-dot::after {
+  width: 5px;
+  height: 5px;
+  box-shadow: 0 0 10px rgba(197,225,246,.22);
+}
+.hero-slide-dot.is-active::after {
+  width: 19px;
+  height: 3px;
+  box-shadow: 0 0 12px rgba(197,225,246,.45);
+}
+.main-nav a {
+  transition: color .22s ease, opacity .22s ease;
+}
+.main-nav a:focus-visible,
+.header-link:focus-visible,
+.brand:focus-visible,
+.hero-slide-dot:focus-visible {
+  outline: 2px solid #b9d8f1;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+@media (max-width: 760px) {
+  .hero-caption {
+    padding: 8px 10px;
+    left: 5%;
+    right: 5%;
+    width: fit-content;
+    max-width: 90%;
+    bottom: 18px;
+    border-radius: 12px;
+  }
+  .hero-caption-copy { gap: 10px; }
+  .hero-slide-controls { gap: 3px; }
+  .hero-slide-dot { width: 26px; height: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-image.is-active,
+  .hero-image-next.is-active,
+  .hero-copy-enter {
+    animation: none !important;
+  }
+  .hero-image,
+  .hero-image-next,
+  .hero-caption-copy > span,
+  .hero-slide-dot::after {
+    transition: none !important;
+  }
+}
