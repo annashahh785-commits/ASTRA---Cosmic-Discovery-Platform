@@ -157,14 +157,20 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
 def get_featured_discoveries(limit: int = 5, source: str = "all"):
     """Preserve the original small NASA APOD + ESA feature strip for the homepage."""
     discoveries = []
-    try:
-        discoveries.extend(normalize_discovery(item) for item in get_apod_data())
-    except RuntimeError as exc:
-        logger.warning("NASA APOD featured retrieval failed: %s", exc)
-    try:
-        discoveries.extend(normalize_esa_discovery(item) for item in get_esa_data())
-    except RuntimeError as exc:
-        logger.warning("ESA featured retrieval failed: %s", exc)
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        jobs = {
+            "apod": executor.submit(get_apod_data),
+            "esa": executor.submit(get_esa_data),
+        }
+        for provider, future in jobs.items():
+            try:
+                payload = future.result(timeout=12)
+                if provider == "apod":
+                    discoveries.extend(normalize_discovery(item) for item in payload)
+                else:
+                    discoveries.extend(normalize_esa_discovery(item) for item in payload)
+            except Exception as exc:
+                logger.warning("%s featured retrieval failed: %s", provider, exc)
 
     if source in ("NASA", "ESA"):
         discoveries = [item for item in discoveries if item.source == DiscoverySource(source)]
