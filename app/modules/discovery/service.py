@@ -1,118 +1,153 @@
-from datetime import date
+from datetime import date, datetime
 from email.utils import parsedate_to_datetime
+from hashlib import sha1
 from bs4 import BeautifulSoup
 import logging
 
 logger = logging.getLogger(__name__)
 
-from app.modules.discovery.nasa_client import get_apod_data
+from app.modules.discovery.nasa_client import (
+    get_apod_data,
+    get_nasa_library_data,
+    get_nasa_articles_data,
+)
 from app.modules.discovery.esa_client import get_esa_data
 from app.schemas.discovery import DiscoverySchema, DiscoverySource
 
 
 def clean_description(html: str) -> str:
     """Convert HTML descriptions into clean readable text."""
+    return BeautifulSoup(html or "", "html.parser").get_text(" ", strip=True)
 
-    soup = BeautifulSoup(html or "", "html.parser")
 
-    return soup.get_text(" ", strip=True)
+def stable_id(source: str, value: str) -> str:
+    return f"{source.lower()}-{sha1(value.encode('utf-8')).hexdigest()[:16]}"
+
+
+def parse_feed_date(value):
+    if not value:
+        return None
+    try:
+        return parsedate_to_datetime(value).date()
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def normalize_discovery(item: dict) -> DiscoverySchema:
-    """Normalize NASA discovery data."""
-
+    """Normalize NASA APOD data."""
+    source_url = item.get("url") or item.get("link") or ""
+    title = item.get("title") or "Untitled discovery"
     return DiscoverySchema(
-        title=item.get("title") or "Untitled discovery",
-        description=clean_description(
-            item.get("explanation", "")
-        ),
+        id=item.get("id") or stable_id("nasa-apod", source_url or title),
+        title=title,
+        description=clean_description(item.get("explanation") or item.get("description") or ""),
         image_url=item.get("hdurl") or item.get("url"),
         source=DiscoverySource.NASA,
-        date=item.get("date"),
-        source_url=item.get("url"),
-        image_credit=item.get("copyright") or item.get("credit")
+        date=item.get("date") or parse_feed_date(item.get("pubDate")),
+        source_url=source_url or None,
+        image_credit=item.get("copyright") or item.get("credit"),
+        media_type=item.get("media_type") or "image",
+    )
+
+
+def normalize_nasa_library_item(item: dict) -> DiscoverySchema:
+    metadata = (item.get("data") or [{}])[0]
+    links = item.get("links") or []
+    thumbnail = next((link.get("href") for link in links if link.get("rel") == "preview"), None)
+    nasa_id = metadata.get("nasa_id") or item.get("href") or metadata.get("title") or "asset"
+    media_type = metadata.get("media_type") or "image"
+    return DiscoverySchema(
+        id=f"nasa-library-{nasa_id}",
+        title=metadata.get("title") or "NASA observation",
+        description=clean_description(metadata.get("description") or metadata.get("description_508") or ""),
+        image_url=thumbnail,
+        source=DiscoverySource.NASA,
+        date=(metadata.get("date_created") or "")[:10] or None,
+        source_url=f"https://images.nasa.gov/details/{nasa_id}",
+        image_credit=metadata.get("photographer") or metadata.get("secondary_creator"),
+        media_type="video" if media_type == "video" else "image",
+    )
+
+
+def normalize_nasa_article(item: dict) -> DiscoverySchema:
+    source_url = item.get("link") or ""
+    title = item.get("title") or "NASA science update"
+    return DiscoverySchema(
+        id=stable_id("nasa-article", item.get("guid") or source_url or title),
+        title=title,
+        description=clean_description(item.get("description") or ""),
+        source=DiscoverySource.NASA,
+        date=parse_feed_date(item.get("pubDate")),
+        source_url=source_url or None,
+        media_type="article",
     )
 
 
 def normalize_esa_discovery(item: dict) -> DiscoverySchema:
-    """Normalize ESA discovery data."""
-
     raw_date = item.get("pubDate")
-    published_date = None
-
-    if raw_date:
-        try:
-            published_date = (
-                parsedate_to_datetime(raw_date).date()
-            )
-        except (TypeError, ValueError):
-            published_date = None
-
+    published_date = parse_feed_date(raw_date)
+    source_url = item.get("link") or ""
+    title = item.get("title") or "ESA Hubble observation"
     return DiscoverySchema(
-        title=item.get("title") or "Untitled discovery",
-        description=item.get("description") or "",
+        id=stable_id("esa", source_url or title),
+        title=title,
+        description=clean_description(item.get("description") or ""),
         image_url=item.get("image_url"),
         source=DiscoverySource.ESA,
         date=published_date,
-        source_url=item.get("link"),
-        image_credit=None
+        source_url=source_url or None,
+        image_credit=None,
+        media_type="image",
     )
 
 
 class DiscoveryUnavailableError(Exception):
-    """Raised when discovery data cannot be retrieved."""
-
-    pass
+    """Raised when no discovery provider can return feed items."""
 
 
-def get_discoveries(limit: int = 5, source: str = "all"):
+def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
+    """Return a page of fresh source items; NASA Library supplies ongoing pagination."""
     discoveries = []
 
-    # Retrieve NASA data independently
     try:
-        nasa_data = get_apod_data()
-
-        discoveries.extend(
-            normalize_discovery(item)
-            for item in nasa_data
-        )
-
+        library_items = get_nasa_library_data(page=page, page_size=limit)
+        discoveries.extend(normalize_nasa_library_item(item) for item in library_items)
     except RuntimeError as exc:
-        logger.warning("NASA discovery retrieval failed: %s", exc)
+        logger.warning("NASA image library retrieval failed: %s", exc)
 
-    # Retrieve ESA data independently
-    try:
-        esa_data = get_esa_data()
+    # The editorial feeds are added on the first page; subsequent pages come
+    # from the paginated NASA library so the stream can continue past the RSS window.
+    if page == 1:
+        try:
+            apod_data = get_apod_data()
+            discoveries.extend(normalize_discovery(item) for item in apod_data)
+        except RuntimeError as exc:
+            logger.warning("NASA APOD retrieval failed: %s", exc)
 
-        discoveries.extend(
-            normalize_esa_discovery(item)
-            for item in esa_data
-        )
+        try:
+            article_data = get_nasa_articles_data()
+            discoveries.extend(normalize_nasa_article(item) for item in article_data)
+        except RuntimeError as exc:
+            logger.warning("NASA article retrieval failed: %s", exc)
 
-    except RuntimeError as exc:
-        logger.warning("ESA discovery retrieval failed: %s", exc)
+        try:
+            esa_data = get_esa_data()
+            discoveries.extend(normalize_esa_discovery(item) for item in esa_data)
+        except RuntimeError as exc:
+            logger.warning("ESA discovery retrieval failed: %s", exc)
 
-    if source == "NASA":
-       discoveries = [
-        item for item in discoveries
-        if item.source == DiscoverySource.NASA
-    ]
+    if source in ("NASA", "ESA"):
+        discoveries = [item for item in discoveries if item.source == DiscoverySource(source)]
 
-    elif source == "ESA":
-       discoveries = [
-        item for item in discoveries
-        if item.source == DiscoverySource.ESA
-    ]
+    unique = {}
+    for item in discoveries:
+        unique[item.id] = item
+    discoveries = list(unique.values())
 
     if not discoveries:
-        raise DiscoveryUnavailableError(
-            "Astronomical discoveries are temporarily unavailable."
-        )
+        if page == 1:
+            raise DiscoveryUnavailableError("Astronomical discoveries are temporarily unavailable.")
+        return []
 
-    # Sort by publication date, newest first
-    discoveries.sort(
-        key=lambda item: item.date or date.min,
-        reverse=True
-    )
-
+    discoveries.sort(key=lambda item: item.date or date.min, reverse=True)
     return discoveries[:limit]
