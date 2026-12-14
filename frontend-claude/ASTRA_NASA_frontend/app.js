@@ -189,41 +189,67 @@ function discoveryCard(item) {
   let activeHeroSlide = 0;
   let heroTimer = null;
 
+  const heroImageCache = new Map();
+  let heroTransitionToken = 0;
+  let heroCopyTimer = null;
   function preloadHeroImage(index) {
+    if (heroImageCache.has(index)) return heroImageCache.get(index);
     const image = new Image();
     image.src = heroSlides[index].image;
+    const ready = typeof image.decode === "function"
+      ? image.decode().catch(() => undefined)
+      : new Promise(resolve => {
+          image.onload = resolve;
+          image.onerror = resolve;
+        });
+    heroImageCache.set(index, ready);
+    return ready;
   }
   function animateHeroCopy(element) {
     if (!element) return;
-    element.classList.remove("hero-copy-enter");
+    element.classList.remove("hero-copy-exit", "hero-copy-enter");
     void element.offsetWidth;
     element.classList.add("hero-copy-enter");
   }
   function showHeroSlide(index) {
     if (!hero || heroImages.length < 2 || !heroTitle || !heroDescription) return;
     const nextIndex = (index + heroSlides.length) % heroSlides.length;
+    const token = ++heroTransitionToken;
     const incoming = heroImages.find(image => !image.classList.contains("is-active"));
     const outgoing = heroImages.find(image => image.classList.contains("is-active"));
-    if (!incoming || !outgoing) return;
-    incoming.style.backgroundImage = 'url("' + heroSlides[nextIndex].image + '")';
-    incoming.classList.add("is-active");
-    outgoing.classList.remove("is-active");
-    const slide = heroSlides[nextIndex];
-    heroTitle.innerHTML = safe(slide.title) + "<br><em>" + safe(slide.emphasis) + "</em>";
-    heroDescription.textContent = slide.description;
-    if (heroCaption) heroCaption.textContent = slide.caption;
-    if (heroCount) heroCount.textContent = String(nextIndex + 1).padStart(2, "0") + " / " + String(heroSlides.length).padStart(2, "0");
-    animateHeroCopy(heroTitle);
-    animateHeroCopy(heroDescription);
-    animateHeroCopy(heroCaption);
-    heroDots.forEach((dot, dotIndex) => {
-      const selected = dotIndex === nextIndex;
-      dot.classList.toggle("is-active", selected);
-      if (selected) dot.setAttribute("aria-current", "true");
-      else dot.removeAttribute("aria-current");
+    if (!incoming || !outgoing || nextIndex === activeHeroSlide) return;
+    preloadHeroImage(nextIndex).then(() => {
+      if (token !== heroTransitionToken) return;
+      incoming.style.backgroundImage = 'url("' + heroSlides[nextIndex].image + '")';
+      [heroTitle, heroDescription, heroCaption, heroCount].forEach(element => {
+        if (!element) return;
+        element.classList.remove("hero-copy-enter");
+        element.classList.add("hero-copy-exit");
+      });
+      window.clearTimeout(heroCopyTimer);
+      requestAnimationFrame(() => {
+        if (token !== heroTransitionToken) return;
+        incoming.classList.add("is-active");
+        outgoing.classList.remove("is-active");
+      });
+      heroCopyTimer = window.setTimeout(() => {
+        if (token !== heroTransitionToken) return;
+        const slide = heroSlides[nextIndex];
+        heroTitle.innerHTML = safe(slide.title) + "<br><em>" + safe(slide.emphasis) + "</em>";
+        heroDescription.textContent = slide.description;
+        if (heroCaption) heroCaption.textContent = slide.caption;
+        if (heroCount) heroCount.textContent = String(nextIndex + 1).padStart(2, "0") + " / " + String(heroSlides.length).padStart(2, "0");
+        [heroTitle, heroDescription, heroCaption, heroCount].forEach(animateHeroCopy);
+        activeHeroSlide = nextIndex;
+        heroDots.forEach((dot, dotIndex) => {
+          const selected = dotIndex === nextIndex;
+          dot.classList.toggle("is-active", selected);
+          if (selected) dot.setAttribute("aria-current", "true");
+          else dot.removeAttribute("aria-current");
+        });
+        preloadHeroImage((nextIndex + 1) % heroSlides.length);
+      }, 520);
     });
-    activeHeroSlide = nextIndex;
-    preloadHeroImage((nextIndex + 1) % heroSlides.length);
   }
   function stopHeroAutoplay() {
     if (heroTimer) window.clearInterval(heroTimer);
