@@ -159,3 +159,5 @@
 @media (prefers-reduced-motion: reduce) {
   .welcome-visual, .welcome-orbit-one, .welcome-orbit-two, .welcome-moon { animation: none !important; }
 }
+
+.welcome-loader { z-index: 4; }
