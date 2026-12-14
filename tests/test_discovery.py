@@ -262,7 +262,7 @@ def test_discovery_page_parameter_is_forwarded(monkeypatch):
         "app.modules.discovery.service.get_nasa_library_data",
         mock_library,
     )
-    response = client.get("/discover?limit=1&page=3")
+    response = client.get("/discover?limit=1&page=3&feed=true")
 
     assert response.status_code == 200
     assert calls == [(3, 1)]
