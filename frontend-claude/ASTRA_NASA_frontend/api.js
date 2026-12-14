@@ -33,8 +33,17 @@
     async discoveries(source = "all", limit = 12) {
       return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}`);
     },
-    async investigate(question) {
-      return request("/chat", { method: "POST", body: JSON.stringify({ question }) });
+    async investigate(question, conversationHistory = []) {
+      return request("/chat", {
+        method: "POST",
+        body: JSON.stringify({
+          question,
+          conversation_history: conversationHistory.slice(-12).map(message => ({
+            role: message.role,
+            content: String(message.content || "").slice(0, 4000)
+          }))
+        })
+      });
     },
     async events(forceRefresh = false) {
       return request(`/events${forceRefresh ? "?refresh=true" : ""}`);
