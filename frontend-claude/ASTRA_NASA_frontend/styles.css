@@ -585,6 +585,9 @@ body.investigation-mode #investigate.active-page {
   isolation: isolate; background: #030711; color: #eef5ff;
 }
 #investigate .page-hero, #investigate .investigation-aside { display: none !important; }
+#investigate #astra-cosmos-canvas { z-index: 0; }
+#investigate .astra-space-vignette { z-index: 0; }
+#investigate .intelligence-topbar, #investigate .intelligence-shell { position: relative; z-index: 1; }
 #investigate #astra-cosmos-canvas { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; display: block; opacity: .9; }
 #investigate .astra-space-vignette {
   position: absolute; inset: 0; z-index: -1; pointer-events: none;
