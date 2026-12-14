@@ -17,6 +17,21 @@ QUERY_TERMS = {
     "galaxy": "galaxies Milky Way stars gas dust dark matter",
     "star": "stellar evolution nuclear fusion supernova white dwarf",
     "big bang": "early universe cosmic microwave background expansion",
+    "kepler": "orbital mechanics elliptical orbit semi-major axis orbital period gravitational parameter",
+    "orbit": "orbital mechanics Newton gravity centripetal acceleration velocity period semi-major axis",
+    "orbital mechanics": "Kepler laws vis-viva equation orbital energy angular momentum eccentricity",
+    "escape velocity": "gravitational potential energy conservation escape speed",
+    "gravitational force": "Newton universal gravitation inverse square law gravitational constant mass",
+    "rocket equation": "Tsiolkovsky rocket equation delta v exhaust velocity mass ratio",
+    "redshift": "Doppler effect wavelength frequency cosmological redshift scale factor",
+    "hubble": "Hubble Lemaître law recessional velocity distance Hubble constant cosmic expansion",
+    "schwarzschild radius": "event horizon gravitational radius mass speed of light Newton gravitational constant",
+    "relativity": "special relativity Lorentz factor spacetime general relativity Einstein field equations",
+    "cosmology": "Friedmann equations Hubble parameter scale factor critical density expansion",
+    "radiation": "Planck law blackbody spectrum Stefan Boltzmann Wien displacement",
+    "luminosity": "stellar luminosity inverse square law flux distance",
+    "parallax": "stellar parallax distance parsec trigonometric geometry",
+    "telescope": "angular resolution diffraction Rayleigh criterion wavelength aperture",
 }
 
 
