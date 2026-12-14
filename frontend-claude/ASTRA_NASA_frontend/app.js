@@ -162,7 +162,7 @@ function discoveryCard(item) {
       title: "Discover Where",
       emphasis: "Stars Are Born.",
       description: "Look into stellar nurseries and explore how clouds of gas and dust become the stars that illuminate galaxies.",
-      caption: "EXPOSED CRANIUM — NEBULAR STRUCTURES"
+      caption: "PILLARS OF CREATION — EAGLE NEBULA"
     },
     {
       image: "https://cdn.esawebb.org/archives/images/wallpaper4/potm2402a.jpg",
@@ -193,6 +193,12 @@ function discoveryCard(item) {
     const image = new Image();
     image.src = heroSlides[index].image;
   }
+  function animateHeroCopy(element) {
+    if (!element) return;
+    element.classList.remove("hero-copy-enter");
+    void element.offsetWidth;
+    element.classList.add("hero-copy-enter");
+  }
   function showHeroSlide(index) {
     if (!hero || heroImages.length < 2 || !heroTitle || !heroDescription) return;
     const nextIndex = (index + heroSlides.length) % heroSlides.length;
@@ -207,6 +213,9 @@ function discoveryCard(item) {
     heroDescription.textContent = slide.description;
     if (heroCaption) heroCaption.textContent = slide.caption;
     if (heroCount) heroCount.textContent = String(nextIndex + 1).padStart(2, "0") + " / " + String(heroSlides.length).padStart(2, "0");
+    animateHeroCopy(heroTitle);
+    animateHeroCopy(heroDescription);
+    animateHeroCopy(heroCaption);
     heroDots.forEach((dot, dotIndex) => {
       const selected = dotIndex === nextIndex;
       dot.classList.toggle("is-active", selected);
