@@ -1,4 +1,4 @@
-from datetime import date, datetime
+from datetime import date
 from email.utils import parsedate_to_datetime
 from hashlib import sha1
 from bs4 import BeautifulSoup
@@ -16,6 +16,18 @@ from app.modules.discovery.esa_client import get_esa_data
 from app.schemas.discovery import DiscoverySchema, DiscoverySource
 
 
+INTEREST_TERMS = {
+    "galaxies": "galaxies nebulae deep space",
+    "black-holes": "black holes",
+    "exoplanets": "exoplanets planets",
+    "stars": "stars supernovae stellar evolution",
+    "solar-system": "solar system planets moon",
+    "cosmology": "cosmology dark matter universe",
+    "space-missions": "space exploration spacecraft missions",
+    "earth": "Earth observation climate",
+}
+
+
 def clean_description(html: str) -> str:
     """Convert HTML descriptions into clean readable text."""
     return BeautifulSoup(html or "", "html.parser").get_text(" ", strip=True)
@@ -31,23 +43,26 @@ def parse_feed_date(value):
     try:
         return parsedate_to_datetime(value).date()
     except (TypeError, ValueError, OverflowError):
-        return None
+        try:
+            return date.fromisoformat(str(value)[:10])
+        except (TypeError, ValueError):
+            return None
 
 
 def normalize_discovery(item: dict) -> DiscoverySchema:
-    """Normalize NASA APOD data."""
     source_url = item.get("url") or item.get("link") or ""
     title = item.get("title") or "Untitled discovery"
+    media_type = item.get("media_type") or "image"
     return DiscoverySchema(
         id=str(item.get("id") or stable_id("nasa-apod", str(source_url or title))),
         title=title,
         description=clean_description(item.get("explanation") or item.get("description") or ""),
-        image_url=item.get("thumbnail_url") or item.get("hdurl") or (item.get("url") if item.get("media_type", "image") == "image" else None),
+        image_url=item.get("thumbnail_url") or item.get("hdurl") or (item.get("url") if media_type == "image" else None),
         source=DiscoverySource.NASA,
         date=item.get("date") or parse_feed_date(item.get("pubDate")),
         source_url=source_url or None,
         image_credit=item.get("copyright") or item.get("credit"),
-        media_type=item.get("media_type") or "image",
+        media_type=media_type,
     )
 
 
@@ -77,6 +92,7 @@ def normalize_nasa_article(item: dict) -> DiscoverySchema:
         id=stable_id("nasa-article", str(item.get("guid") or source_url or title)),
         title=title,
         description=clean_description(item.get("description") or ""),
+        image_url=item.get("image_url"),
         source=DiscoverySource.NASA,
         date=parse_feed_date(item.get("pubDate")),
         source_url=source_url or None,
@@ -85,36 +101,53 @@ def normalize_nasa_article(item: dict) -> DiscoverySchema:
 
 
 def normalize_esa_discovery(item: dict) -> DiscoverySchema:
-    raw_date = item.get("pubDate")
-    published_date = parse_feed_date(raw_date)
     source_url = item.get("link") or ""
-    title = item.get("title") or "ESA Hubble observation"
     return DiscoverySchema(
-        id=stable_id("esa", source_url or title),
-        title=title,
+        id=stable_id("esa", source_url or item.get("title") or ""),
+        title=item.get("title") or "ESA Hubble observation",
         description=clean_description(item.get("description") or ""),
         image_url=item.get("image_url"),
         source=DiscoverySource.ESA,
-        date=published_date,
+        date=parse_feed_date(item.get("pubDate")),
         source_url=source_url or None,
         image_credit=None,
         media_type="image",
     )
 
 
+def _query_for_interests(interests):
+    selected = [value for value in (interests or []) if value in INTEREST_TERMS]
+    if not selected:
+        return "astronomy"
+    return " ".join(INTEREST_TERMS[value] for value in selected[:3])
+
+
+def _interest_score(item, interests):
+    if not interests:
+        return 0
+    text = f"{item.title} {item.description}".lower()
+    score = 0
+    for interest in interests:
+        terms = INTEREST_TERMS.get(interest, "").lower().split()
+        score += sum(1 for term in terms if term in text)
+    return score
+
+
 class DiscoveryUnavailableError(Exception):
     """Raised when no discovery provider can return feed items."""
 
 
-def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
-    """Return a page of fresh source items; NASA Library supplies ongoing pagination."""
+def get_discoveries(limit: int = 12, source: str = "all", page: int = 1, interests=None):
+    """Retrieve mixed NASA/ESA media, then rank it against the visitor's chosen topics."""
+    interests = [value for value in (interests or []) if value in INTEREST_TERMS]
     discoveries = []
     jobs = {}
     library_failed = False
+    nasa_query = _query_for_interests(interests)
 
     with ThreadPoolExecutor(max_workers=4) as executor:
         if source != "ESA":
-            jobs["library"] = executor.submit(get_nasa_library_data, page, limit)
+            jobs["library"] = executor.submit(get_nasa_library_data, page, limit, nasa_query)
         if page == 1 and source != "ESA":
             jobs["apod"] = executor.submit(get_apod_data)
             jobs["articles"] = executor.submit(get_nasa_articles_data)
@@ -123,7 +156,7 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
 
         for provider, future in jobs.items():
             try:
-                payload = future.result(timeout=12)
+                payload = future.result(timeout=14)
                 if provider == "library":
                     discoveries.extend(normalize_nasa_library_item(item) for item in payload)
                 elif provider == "apod":
@@ -140,28 +173,25 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1):
     if source in ("NASA", "ESA"):
         discoveries = [item for item in discoveries if item.source == DiscoverySource(source)]
 
-    unique = {}
-    for item in discoveries:
-        unique[item.id] = item
+    unique = {item.id: item for item in discoveries}
     discoveries = list(unique.values())
+    discoveries.sort(
+        key=lambda item: (_interest_score(item, interests), item.date or date.min),
+        reverse=True,
+    )
 
     if not discoveries:
         if page == 1 or (page > 1 and source != "ESA" and library_failed):
             raise DiscoveryUnavailableError("Astronomical discoveries are temporarily unavailable.")
         return []
-
-    discoveries.sort(key=lambda item: item.date or date.min, reverse=True)
     return discoveries[:limit]
 
 
 def get_featured_discoveries(limit: int = 5, source: str = "all"):
-    """Preserve the original small NASA APOD + ESA feature strip for the homepage."""
+    """Preserve the homepage's small APOD + ESA featured strip."""
     discoveries = []
     with ThreadPoolExecutor(max_workers=2) as executor:
-        jobs = {
-            "apod": executor.submit(get_apod_data),
-            "esa": executor.submit(get_esa_data),
-        }
+        jobs = {"apod": executor.submit(get_apod_data), "esa": executor.submit(get_esa_data)}
         for provider, future in jobs.items():
             try:
                 payload = future.result(timeout=12)

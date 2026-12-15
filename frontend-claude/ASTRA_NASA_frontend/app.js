@@ -64,7 +64,7 @@
         source: item.source || item.organization || "ASTRA",
         date: item.date || item.published || "",
         media_type: ["image", "video", "article"].includes(mediaType) ? mediaType : "image",
-        image_url: mediaType === "article" ? "" : imageFor(item, index),
+        image_url: item.image_url && /^https?:\\/\\//i.test(item.image_url) ? item.image_url : (mediaType === "article" ? "" : imageFor(item, index)),
         source_url: item.source_url || item.url || item.link || ""
       };
     });
@@ -72,6 +72,8 @@
   
 function discoveryCard(item, feedMode = false) {
     const description = String(item.description || "");
+    const topic = discoveryTopic(item);
+    const engagement = getDiscoveryEngagement(item.id);
     const preview = description.slice(0, 190);
     const mediaType = item.media_type || "image";
     if (!feedMode) {
@@ -98,18 +100,25 @@ function discoveryCard(item, feedMode = false) {
 
     return `
       <article class="discovery-card" data-discovery-id="${safe(item.id)}">
-        <div class="discovery-image discovery-image-${safe(mediaType)}"${imageStyle}>
+        <div class="discovery-image discovery-image-${safe(mediaType)}${item.image_url ? "" : " discovery-image-no-photo"}"${imageStyle}>
           <span class="discovery-media-label">${mediaLabel}</span>
+          ${!item.image_url ? `<span class="discovery-cover-title">${safe(item.source)} <i> / </i> COSMIC JOURNAL</span>` : ""}
+          ${item.image_url ? "" : `<strong class="discovery-cover-headline">${safe(item.title)}</strong>`}
           ${mediaType === "video" ? '<span class="discovery-video-mark" aria-hidden="true">▶</span>' : ""}
         </div>
         <div class="discovery-copy">
-          <div class="discovery-meta"><span>${safe(item.source).toUpperCase()}</span><span>${safe(item.date)}</span></div>
+          <div class="discovery-meta"><span>${safe(item.source).toUpperCase()} · ${safe(mediaLabel)}</span><span>${safe(item.date)}</span></div>
           <h3>${safe(item.title)}</h3>
           <p>${safe(preview)}${description.length > 190 ? "…" : ""}</p>
           ${fullDescription}
           ${item.source_url
             ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">${mediaType === "article" ? "READ ARTICLE" : "VIEW ORIGINAL SOURCE"} ↗</a>`
             : '<span class="tag">SOURCE LINK NOT PROVIDED</span>'}
+          <div class="discovery-engagement" data-topic="${safe(topic)}">
+            <button type="button" data-feed-action="like" data-id="${safe(item.id)}" aria-pressed="${engagement.liked}">${engagement.liked ? "♥ LIKED" : "♡ LIKE"}</button>
+            <button type="button" data-feed-action="save" data-id="${safe(item.id)}" aria-pressed="${engagement.saved}">${engagement.saved ? "✓ SAVED" : "＋ SAVE"}</button>
+            <button type="button" data-feed-action="less" data-id="${safe(item.id)}" aria-label="Show me fewer discoveries like this">LESS LIKE THIS</button>
+          </div>
         </div>
       </article>
     `;
@@ -130,6 +139,79 @@ function discoveryCard(item, feedMode = false) {
   }
 
   const DISCOVERY_SEEN_KEY = "astra.discovery.seen.v1";
+  const DISCOVERY_PREFS_KEY = "astra.discovery.preferences.v1";
+  const DISCOVERY_ENGAGEMENT_KEY = "astra.discovery.engagement.v1";
+  const DISCOVERY_HIDDEN_KEY = "astra.discovery.hidden.v1";
+  const DISCOVERY_TOPICS = ["galaxies", "black-holes", "exoplanets", "stars", "solar-system", "cosmology", "space-missions", "earth"];
+  let discoveryPreferences = [];
+  let discoveryEngagement = {};
+  let discoveryHidden = new Set();
+  try { discoveryPreferences = JSON.parse(localStorage.getItem(DISCOVERY_PREFS_KEY) || "[]").filter(x => DISCOVERY_TOPICS.includes(x)); } catch (_) {}
+  try { discoveryEngagement = JSON.parse(localStorage.getItem(DISCOVERY_ENGAGEMENT_KEY) || "{}"); } catch (_) {}
+  try { discoveryHidden = new Set(JSON.parse(localStorage.getItem(DISCOVERY_HIDDEN_KEY) || "[]")); } catch (_) {}
+  function discoveryTopic(item) {
+    const text = `${item.title || ""} ${item.description || ""}`.toLowerCase();
+    const rules = [
+      ["black-holes", /black hole|event horizon|accretion/],
+      ["exoplanets", /exoplanet|planetary system|habitable zone/],
+      ["solar-system", /solar system|mars|moon|jupiter|saturn|asteroid/],
+      ["stars", /star formation|supernova|stellar|nebula/],
+      ["galaxies", /galaxy|galaxies|nebula|deep field/],
+      ["cosmology", /dark matter|dark energy|cosmology|universe expansion/],
+      ["space-missions", /spacecraft|mission|rover|space telescope|launch/],
+      ["earth", /earth observation|climate|ocean|atmosphere/]
+    ];
+    return (rules.find(([, pattern]) => pattern.test(text)) || ["cosmology"])[0];
+  }
+  function getDiscoveryEngagement(id) { return discoveryEngagement[id] || { liked: false, saved: false }; }
+  function activeDiscoveryInterests() {
+    const scores = {};
+    Object.entries(discoveryEngagement).forEach(([id, value]) => {
+      if (value.topic) scores[value.topic] = (scores[value.topic] || 0) + (value.liked ? 3 : 0) + (value.saved ? 2 : 0);
+    });
+    const learned = Object.entries(scores).sort((a,b) => b[1]-a[1]).slice(0,3).map(([topic]) => topic);
+    return [...new Set([...discoveryPreferences, ...learned])].slice(0,5);
+  }
+  function persistDiscoveryProfile() {
+    try {
+      localStorage.setItem(DISCOVERY_PREFS_KEY, JSON.stringify(discoveryPreferences));
+      localStorage.setItem(DISCOVERY_ENGAGEMENT_KEY, JSON.stringify(discoveryEngagement));
+      localStorage.setItem(DISCOVERY_HIDDEN_KEY, JSON.stringify([...discoveryHidden].slice(-500)));
+    } catch (_) {}
+  }
+  function renderDiscoveryPreferences() {
+    const host = $("#discovery-interest-controls");
+    if (!host) return;
+    const labels = {galaxies:"Galaxies", "black-holes":"Black holes", exoplanets:"Exoplanets", stars:"Stars", "solar-system":"Solar system", cosmology:"Cosmology", "space-missions":"Space missions", earth:"Earth & climate"};
+    host.innerHTML = DISCOVERY_TOPICS.map(topic => `<button type="button" class="interest-chip ${discoveryPreferences.includes(topic) ? "is-selected" : ""}" data-interest="${topic}" aria-pressed="${discoveryPreferences.includes(topic)}">${labels[topic]}</button>`).join("");
+  }
+  document.addEventListener("click", event => {
+    const interest = event.target.closest("[data-interest]");
+    if (interest) {
+      const topic = interest.dataset.interest;
+      discoveryPreferences = discoveryPreferences.includes(topic) ? discoveryPreferences.filter(x => x !== topic) : [...discoveryPreferences, topic].slice(-5);
+      persistDiscoveryProfile(); renderDiscoveryPreferences(); loadDiscoveries(discoverySource); return;
+    }
+    const action = event.target.closest("[data-feed-action]");
+    if (action) {
+      const id = action.dataset.id;
+      const card = action.closest(".discovery-card");
+      const topic = card?.querySelector(".discovery-engagement")?.dataset.topic || "cosmology";
+      const current = getDiscoveryEngagement(id);
+      if (action.dataset.feedAction === "less") {
+        discoveryHidden.add(id); discoveryEngagement[id] = {...current, topic, hidden: true};
+        persistDiscoveryProfile(); card?.remove();
+        const status = $("#discover-status"); if (status) status.textContent = "Got it. ASTRA will show fewer similar discoveries on this browser.";
+        return;
+      }
+      const key = action.dataset.feedAction === "like" ? "liked" : "saved";
+      discoveryEngagement[id] = {...current, topic, [key]: !current[key]};
+      persistDiscoveryProfile();
+      action.setAttribute("aria-pressed", String(discoveryEngagement[id][key]));
+      action.textContent = key === "liked" ? (discoveryEngagement[id][key] ? "♥ LIKED" : "♡ LIKE") : (discoveryEngagement[id][key] ? "✓ SAVED" : "＋ SAVE");
+      return;
+    }
+  });
   const DISCOVERY_BATCH_SIZE = 12;
   let discoverySeen = new Set();
   let discoveryShown = new Set();
@@ -209,10 +291,10 @@ function discoveryCard(item, feedMode = false) {
     const requestToken = discoveryRequestToken;
     if (discoverySentinel) discoverySentinel.textContent = "FINDING MORE DISCOVERIES…";
     try {
-      const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage, true);
+      const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage, true, activeDiscoveryInterests());
       if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
-      const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryShown.has(item.id));
+      const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryShown.has(item.id) && !discoveryHidden.has(item.id));
       fresh.forEach(item => discoveryShown.add(item.id));
       const sentinel = discoverySentinel;
       if (fresh.length) {
@@ -266,7 +348,7 @@ function discoveryCard(item, feedMode = false) {
       const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1, true);
       if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
-      const fresh = items.filter(item => !discoverySeen.has(item.id));
+      const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryHidden.has(item.id));
       fresh.forEach(item => discoveryShown.add(item.id));
       main.innerHTML = "";
       const html = fresh.map(item => discoveryCard(item, true)).join("");
@@ -289,6 +371,7 @@ function discoveryCard(item, feedMode = false) {
       if (status) status.textContent = "Discovery service unavailable.";
     }
   }
+  renderDiscoveryPreferences();
   function showPage(id, options = {}) {
     const target = document.getElementById(id) ? id : "home";
     document.body.classList.toggle("investigation-mode", target === "investigate");

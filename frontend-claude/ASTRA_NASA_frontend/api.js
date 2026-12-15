@@ -30,8 +30,9 @@
     } finally { clearTimeout(timeout); }
   }
   window.ASTRA_API = {
-    async discoveries(source = "all", limit = 12, page = 1, feed = false) {
-      return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}&page=${page}&feed=${feed}`);
+    async discoveries(source = "all", limit = 12, page = 1, feed = false, interests = []) {
+      const topics = interests.map(value => encodeURIComponent(value)).join(",");
+      return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}&page=${page}&feed=${feed}&interests=${topics}`);
     },
     async investigate(question, conversationHistory = []) {
       return request("/chat", {
