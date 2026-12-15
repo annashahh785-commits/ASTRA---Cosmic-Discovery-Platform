@@ -84,8 +84,8 @@ function discoveryCard(item, feedMode = false) {
             <div class="discovery-meta"><span>${safe(item.source).toUpperCase()}</span><span>${safe(item.date)}</span></div>
             <h3>${safe(item.title)}</h3>
             <p>${safe(preview)}${description.length > 190 ? "…" : ""}</p>
-            ${description.length > 190 ? `<details class="discovery-details"><summary>READ FULL DESCRIPTION</summary><p>${safe(description)}</p></details>` : ""}
-            ${item.source_url ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">READ ORIGINAL SOURCE ↗</a>` : '<span class="tag">SOURCE LINK NOT PROVIDED</span>'}
+            ${description.length > 190 ? `<details class="discovery-details"><summary>READ DESCRIPTION</summary><p>${safe(description)}</p></details>` : ""}
+            ${item.source_url ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">VIEW SOURCE ↗</a>` : '<span class="tag">SOURCE LINK UNAVAILABLE</span>'}
           </div>
         </article>
       `;
@@ -95,7 +95,7 @@ function discoveryCard(item, feedMode = false) {
       : "";
     const mediaLabel = mediaType === "video" ? "VIDEO" : mediaType === "article" ? "ARTICLE" : "IMAGE";
     const fullDescription = description.length > 190
-      ? `<details class="discovery-details"><summary>READ FULL DESCRIPTION</summary><p>${safe(description)}</p></details>`
+      ? `<details class="discovery-details"><summary>READ DESCRIPTION</summary><p>${safe(description)}</p></details>`
       : "";
 
     return `
@@ -112,8 +112,8 @@ function discoveryCard(item, feedMode = false) {
           <p>${safe(preview)}${description.length > 190 ? "…" : ""}</p>
           ${fullDescription}
           ${item.source_url
-            ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">${mediaType === "article" ? "READ ARTICLE" : "VIEW ORIGINAL SOURCE"} ↗</a>`
-            : '<span class="tag">SOURCE LINK NOT PROVIDED</span>'}
+            ? `<a href="${safe(item.source_url)}" target="_blank" rel="noopener noreferrer">${mediaType === "article" ? "READ ARTICLE ↗" : "VIEW SOURCE"} ↗</a>`
+            : '<span class="tag">SOURCE LINK UNAVAILABLE</span>'}
           <div class="discovery-engagement" data-topic="${safe(topic)}">
             <button type="button" data-feed-action="like" data-id="${safe(item.id)}" aria-pressed="${engagement.liked}">${engagement.liked ? "♥ LIKED" : "♡ LIKE"}</button>
             <button type="button" data-feed-action="save" data-id="${safe(item.id)}" aria-pressed="${engagement.saved}">${engagement.saved ? "✓ SAVED" : "＋ SAVE"}</button>
@@ -127,14 +127,14 @@ function discoveryCard(item, feedMode = false) {
   async function loadFeaturedHomeDiscoveries(source) {
     const home = $("#home-discoveries");
     if (!home) return;
-    home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
+    home.innerHTML = '<div class="loading-state">Loading observations…</div>';
     try {
       const raw = await window.ASTRA_API.discoveries(source, 3, 1, false);
       const items = normalize(raw).filter(item => item.media_type !== "article" && item.image_url);
       home.innerHTML = items.slice(0, 3).map(item => discoveryCard(item)).join("")
-        || '<div class="loading-state">No featured discoveries are available.</div>';
+        || '<div class="loading-state">No featured observations are available at the moment.</div>';
     } catch (_) {
-      home.innerHTML = '<div class="loading-state">Featured observations are temporarily unavailable.</div>';
+      home.innerHTML = '<div class="loading-state">Featured observations could not be loaded. Please try again shortly.</div>';
     }
   }
 
@@ -350,7 +350,7 @@ function discoveryCard(item, feedMode = false) {
     if (discoveryObserver) discoveryObserver.disconnect();
     if (discoverySentinel?._astraObserver) discoverySentinel._astraObserver.disconnect();
     discoverySentinel = null;
-    main.innerHTML = '<div class="loading-state">Refreshing your discovery stream…</div>';
+    main.innerHTML = '<div class="loading-state">Updating observations…</div>';
     try {
       const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1, true, activeDiscoveryInterests());
       if (requestToken !== discoveryRequestToken) return;
@@ -374,7 +374,7 @@ function discoveryCard(item, feedMode = false) {
       if (!fresh.length && !discoveryExhausted) loadMoreDiscoveries();
     } catch (error) {
       if (requestToken !== discoveryRequestToken) return;
-      const message = `<div class="loading-state">${safe(error.message)}<br><br>The discovery sources may be temporarily unavailable. Please try refreshing.</div>`;
+      const message = `<div class="loading-state">${safe(error.message)}<br><br>Source services may be temporarily unavailable. Try again shortly.</div>`;
       main.innerHTML = message;
       if (status) status.textContent = "Discovery service unavailable.";
     }
@@ -814,7 +814,7 @@ function discoveryCard(item, feedMode = false) {
     const pending = document.createElement("div");
     pending.className = "investigation-pending";
     pending.setAttribute("role", "status");
-    pending.innerHTML = '<span class="pending-orbit"></span><span><strong>Investigating your question</strong><small>Retrieving relevant context and preparing a scientific explanation…</small></span>';
+    pending.innerHTML = '<span class="pending-orbit"></span><span><strong>Reviewing your question</strong><small>Checking relevant information and preparing an explanation…</small></span>';
     chatMessages.appendChild(pending);
     chatMessages.scrollTop = chatMessages.scrollHeight;
     try {
@@ -852,7 +852,7 @@ function discoveryCard(item, feedMode = false) {
  
 async function loadEvents(forceRefresh = false) {
     const targets = [$("#events-list"), $("#home-events")].filter(Boolean);
-    targets.forEach(target => { target.innerHTML = '<div class="loading-state">Loading the latest astronomy calendar…</div>'; });
+    targets.forEach(target => { target.innerHTML = '<div class="loading-state">Loading astronomical events…</div>'; });
     try {
       const result = await window.ASTRA_API.events(forceRefresh);
       const events = Array.isArray(result.events) ? result.events : [];
@@ -866,7 +866,7 @@ async function loadEvents(forceRefresh = false) {
           </div>
           <span class="event-type">${safe(event.type)}</span>
         </article>
-      `).join("") : '<div class="loading-state">No upcoming events are currently listed. Check the calendar again soon.</div>';
+      `).join("") : '<div class="loading-state">No upcoming events are listed at present. Check again later.</div>';
       targets.forEach(target => { target.innerHTML = markup; });
       const status = $("#events-status");
       if (status) {
@@ -874,7 +874,7 @@ async function loadEvents(forceRefresh = false) {
         status.textContent = `Calendar source: ${result.source || "Astronomy calendar"} · Checked ${updated}${result.stale ? " · Showing the last cached update" : ""}`;
       }
     } catch (error) {
-      const message = '<div class="loading-state">The live event feed is temporarily unavailable. Please try refreshing in a moment.</div>';
+      const message = '<div class="loading-state">The event service is temporarily unavailable. Please try again shortly.</div>';
       targets.forEach(target => { target.innerHTML = message; });
       const status = $("#events-status");
       if (status) status.textContent = error.message;
@@ -908,17 +908,17 @@ loadEvents();
     if(quizIndex>=quizSet.length){
       const pct=Math.round(score/quizSet.length*100);
       const level=pct===100?"Outstanding command of the subject":pct>=60?"Strong progress — keep investigating":"A useful starting point for your next study session";
-      area.innerHTML=`<div class="lab-result"><span class="eyebrow">MISSION REPORT / COMPLETE</span><div class="lab-result-score">${score}<small> / ${quizSet.length}</small></div><h3>${pct}% accuracy</h3><p>${level}</p><div class="lab-result-track"><i style="width:${pct}%"></i></div><p class="lab-result-note">Your score reflects correct answers in this session. Revisit the explanations to strengthen your understanding.</p><button class="button button-light" id="quiz-restart">REPEAT MISSION <span>↻</span></button></div>`;
+      area.innerHTML=`<div class="lab-result"><span class="eyebrow">SESSION RESULTS</span><div class="lab-result-score">${score}<small> / ${quizSet.length}</small></div><h3>${pct}% accuracy</h3><p>${level}</p><div class="lab-result-track"><i style="width:${pct}%"></i></div><p class="lab-result-note">Your score shows how many answers were correct in this session. Review the explanations for any questions you missed.</p><button class="button button-light" id="quiz-restart">REPEAT MISSION <span>↻</span></button></div>`;
       $("#lab-progress-caption").textContent="Mission complete · "+pct+"% accuracy";return;
     }
     const q=quizSet[quizIndex];answered=false;
-    area.innerHTML=`<div class="lab-question-top"><span class="quiz-progress">QUESTION ${String(quizIndex+1).padStart(2,"0")} / ${quizSet.length}</span><span class="lab-topic-tag">${topicNames[q.topic]}</span></div><div class="lab-question-track">${quizSet.map((_,i)=>`<i class="${i<quizIndex?"done":i===quizIndex?"current":""}"></i>`).join("")}</div><h3 class="quiz-question">${q.q}</h3><div class="lab-answer-list">${q.a.map((a,i)=>`<button class="quiz-option" data-answer="${i}"><span class="answer-letter">${String.fromCharCode(65+i)}</span><span>${a}</span><span class="answer-mark"></span></button>`).join("")}</div><div id="quiz-feedback" aria-live="polite"></div><div class="lab-question-footer"><span>SELECT ONE ANSWER</span><span>${quizIndex+1} OF ${quizSet.length}</span></div>`;
+    area.innerHTML=`<div class="lab-question-top"><span class="quiz-progress">QUESTION ${String(quizIndex+1).padStart(2,"0")} / ${quizSet.length}</span><span class="lab-topic-tag">${topicNames[q.topic]}</span></div><div class="lab-question-track">${quizSet.map((_,i)=>`<i class="${i<quizIndex?"done":i===quizIndex?"current":""}"></i>`).join("")}</div><h3 class="quiz-question">${q.q}</h3><div class="lab-answer-list">${q.a.map((a,i)=>`<button class="quiz-option" data-answer="${i}"><span class="answer-letter">${String.fromCharCode(65+i)}</span><span>${a}</span><span class="answer-mark"></span></button>`).join("")}</div><div id="quiz-feedback" aria-live="polite"></div><div class="lab-question-footer"><span>CHOOSE ONE ANSWER</span><span>${quizIndex+1} OF ${quizSet.length}</span></div>`;
     $$(".quiz-option",area).forEach(button=>button.addEventListener("click",()=>{
       if(answered)return;answered=true;attempted++;
       const chosen=Number(button.dataset.answer),correct=chosen===q.correct;if(correct)score++;
       $$(".quiz-option",area).forEach((b,i)=>{b.disabled=true;if(i===q.correct)b.classList.add("answer-correct");else if(i===chosen)b.classList.add("answer-incorrect");});
       $("#lab-score").textContent=score+" / "+quizSet.length;$("#lab-progress-fill").style.width=(attempted/quizSet.length*100)+"%";$("#lab-progress-caption").textContent=attempted+" of "+quizSet.length+" questions attempted";
-      $("#quiz-feedback").innerHTML=`<div class="lab-feedback ${correct?"is-correct":"is-incorrect"}"><div class="lab-feedback-heading">${correct?"✓  CORRECT ANALYSIS":"↗  REVIEW THE EVIDENCE"}</div><p>${q.why}</p><div class="lab-concept"><strong>KEY CONCEPT</strong><span>${q.concept}</span></div><button class="button button-light" id="quiz-next">${quizIndex===quizSet.length-1?"VIEW MISSION REPORT":"CONTINUE"} <span>→</span></button></div>`;
+      $("#quiz-feedback").innerHTML=`<div class="lab-feedback ${correct?"is-correct":"is-incorrect"}"><div class="lab-feedback-heading">${correct?"✓  CORRECT ANALYSIS":"↗  REVIEW THE EVIDENCE"}</div><p>${q.why}</p><div class="lab-concept"><strong>EXPLANATION</strong><span>${q.concept}</span></div><button class="button button-light" id="quiz-next">${quizIndex===quizSet.length-1?"VIEW MISSION REPORT":"CONTINUE"} <span>→</span></button></div>`;
       $("#quiz-next").addEventListener("click",()=>{quizIndex++;renderQuiz()});
     }));
   }

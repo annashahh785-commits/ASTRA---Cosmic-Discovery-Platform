@@ -1976,3 +1976,10 @@ body.investigation-mode > main { margin: 0; }
 /* Official ASTRA orbital mark: retain natural proportions, no rotation or clipping. */
 .astra-symbol{display:block;object-fit:contain;flex:0 0 auto;width:36px;height:36px;max-width:none;max-height:none;border:0!important;border-radius:0!important;background:transparent!important;transform:none!important;filter:drop-shadow(0 0 8px rgba(255,255,255,.08))}
 .astra-symbol-brand{width:34px;height:34px}.astra-symbol-welcome{width:34px;height:34px}#investigate .astra-symbol-minimal{width:32px;height:32px}
+
+/* ASTRA editorial typography system */
+:root{--sans:"IBM Plex Sans",Arial,sans-serif;--display:"IBM Plex Sans",Arial,sans-serif;--mono:"IBM Plex Mono",monospace}
+body,button,input,textarea,select{font-family:"IBM Plex Sans",Arial,sans-serif}
+h1,h2,h3,h4,.brand,.page-hero h1,.hero h1,.section-heading h2,.feature-story h2,.domain-card h3,.science-card h3{font-family:"IBM Plex Sans",Arial,sans-serif;font-weight:500;letter-spacing:-.035em}
+p,.section-intro,.feature-story p,.domain-card p,.science-card p,.lab-preview p{font-family:"IBM Plex Sans",Arial,sans-serif;letter-spacing:0;line-height:1.75}
+.eyebrow,.tag,.hero-foot,.hero-caption,.arrow-link,.footer-bottom,.filter,.chat-top,.message-label,.status-line,.disclaimer{font-family:"IBM Plex Mono",monospace}

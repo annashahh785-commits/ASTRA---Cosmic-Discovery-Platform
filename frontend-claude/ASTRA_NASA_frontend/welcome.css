@@ -209,3 +209,8 @@
 .welcome-wordmark{gap:10px;font-size:14px}.astra-symbol-welcome{width:34px;height:34px}
 .welcome-bottomline{font-size:7px;color:rgba(220,228,236,.5)}
 @media(max-width:760px){.welcome-layout{width:86vw;padding-top:0}.welcome-content{padding-top:0}.welcome-logo-symbol{width:58px;height:58px;margin-bottom:20px}.welcome-content h1{font-size:clamp(43px,10vw,64px)}.welcome-content>p{font-size:13px}}
+
+/* Welcome typography follows the ASTRA editorial system. */
+.welcome-content h1{font-family:"IBM Plex Serif",Georgia,serif;font-weight:400;letter-spacing:-.035em}
+.welcome-content>p{font-family:"IBM Plex Sans",Arial,sans-serif;letter-spacing:0;line-height:1.8}
+.welcome-eyebrow,.welcome-foot,.welcome-bottomline,.welcome-edition-label,.welcome-skip,.loader-label,.loader-caption{font-family:"IBM Plex Mono",monospace}
