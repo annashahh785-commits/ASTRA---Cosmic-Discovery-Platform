@@ -444,14 +444,14 @@ function discoveryCard(item, feedMode = false) {
       caption: "DEEP SPACE STRUCTURES — NASA"
     },
     {
-      image: "https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000682/GSFC_20171208_Archive_e000682~orig.jpg",
+      image: "https://assets.science.nasa.gov/dynamicimage/assets/science/astro/universe/2023/09/Black_Hole_Face_on_View-1.png",
       title: "Enter the Realm",
       emphasis: "of Black Holes.",
       description: "Investigate gravity at its most extreme and the physics that shape the space around compact objects.",
       caption: "BLACK HOLE PHYSICS — NASA"
     },
     {
-      image: "https://images-assets.nasa.gov/image/PIA22091/PIA22091~orig.jpg",
+      image: "https://images-assets.nasa.gov/image/PIA22091/PIA22091~thumb.jpg",
       title: "Worlds Beyond",
       emphasis: "Our Solar System.",
       description: "Explore planetary systems and the search for worlds orbiting distant stars.",
