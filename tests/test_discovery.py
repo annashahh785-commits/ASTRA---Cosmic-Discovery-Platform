@@ -7,7 +7,7 @@ from app.main import app
 def isolate_new_discovery_sources(monkeypatch):
     monkeypatch.setattr(
         "app.modules.discovery.service.get_nasa_library_data",
-        lambda page=1, page_size=12, query="astronomy": [],
+        lambda page=1, page_size=12, query="astronomy", media_type="image,video": [],
     )
     monkeypatch.setattr(
         "app.modules.discovery.service.get_nasa_articles_data",
@@ -245,8 +245,8 @@ def test_discoveries_sorted_newest_first(monkeypatch):
 def test_discovery_page_parameter_is_forwarded(monkeypatch):
     calls = []
 
-    def mock_library(page=1, page_size=12, query="astronomy"):
-        calls.append((page, page_size, query))
+    def mock_library(page=1, page_size=12, query="astronomy", media_type="image,video"):
+        calls.append((page, page_size, query, media_type))
         return [{
             "data": [{
                 "nasa_id": f"NASA-{page}",
@@ -265,7 +265,7 @@ def test_discovery_page_parameter_is_forwarded(monkeypatch):
     response = client.get("/discover?limit=1&page=3&feed=true")
 
     assert response.status_code == 200
-    assert calls == [(3, 1, "astronomy")]
+    assert calls == [(3, 1, "astronomy", "image"), (3, 2, "astronomy", "video")]
     assert response.json()[0]["id"] == "nasa-library-NASA-3"
 
 
@@ -288,8 +288,8 @@ def test_nasa_article_is_normalized_as_article():
 def test_personalized_feed_passes_interest_query_to_nasa(monkeypatch):
     calls = []
 
-    def mock_library(page=1, page_size=12, query="astronomy"):
-        calls.append(query)
+    def mock_library(page=1, page_size=12, query="astronomy", media_type="image,video"):
+        calls.append((query, media_type))
         return [{
             "data": [{
                 "nasa_id": "BLACKHOLE-01",
@@ -308,7 +308,7 @@ def test_personalized_feed_passes_interest_query_to_nasa(monkeypatch):
     response = client.get("/discover?limit=1&page=2&feed=true&interests=black-holes")
 
     assert response.status_code == 200
-    assert calls == ["black holes"]
+    assert calls == [("black holes", "image"), ("black holes", "video")]
     assert response.json()[0]["title"] == "A black hole observation"
 
 
@@ -324,3 +324,31 @@ def test_nasa_article_thumbnail_is_preserved():
 
     assert article.media_type == "article"
     assert article.image_url == "https://example.com/article.jpg"
+
+
+
+def test_video_media_is_requested_separately(monkeypatch):
+    calls = []
+
+    def mock_library(page=1, page_size=12, query="astronomy", media_type="image,video"):
+        calls.append(media_type)
+        return [{
+            "data": [{
+                "nasa_id": media_type.upper(),
+                "title": "NASA video asset" if media_type == "video" else "NASA image asset",
+                "description": "An astronomy media item.",
+                "date_created": "2026-12-01T00:00:00Z",
+                "media_type": media_type,
+            }],
+            "links": [{"rel": "preview", "href": "https://example.com/preview.jpg"}],
+        }]
+
+    monkeypatch.setattr(
+        "app.modules.discovery.service.get_nasa_library_data",
+        mock_library,
+    )
+    from app.modules.discovery.service import get_discoveries
+    items = get_discoveries(limit=6, page=2)
+
+    assert "video" in calls
+    assert any(item.media_type == "video" for item in items)
