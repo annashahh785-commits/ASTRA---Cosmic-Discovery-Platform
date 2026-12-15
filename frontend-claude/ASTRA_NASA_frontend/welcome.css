@@ -190,3 +190,22 @@
   .welcome-enter { margin-top: 22px; }
   .welcome-foot { margin-top: 20px; }
 }
+
+/* Minimal ASTRA welcome: official orbital symbol, restrained typography, quiet cosmic backdrop. */
+.astra-welcome{background:#030509}
+.welcome-cosmos{background-image:linear-gradient(90deg,rgba(2,5,10,.92),rgba(2,5,10,.68) 58%,rgba(2,5,10,.52)),linear-gradient(0deg,rgba(2,5,10,.76),transparent 55%),url("https://cdn.esawebb.org/archives/images/wallpaper2/weic2205a.jpg");background-position:center 48%;animation:welcome-drift 36s ease-in-out infinite alternate}
+.welcome-grain{background:radial-gradient(ellipse at 50% 50%,transparent 0,rgba(0,0,0,.12) 58%,rgba(0,0,0,.55) 100%)}
+.welcome-layout{display:flex;justify-content:flex-start;align-items:center;width:min(1080px,84vw);min-height:0;margin:0 auto;padding-top:2vh}
+.welcome-content{width:min(680px,100%);max-width:680px;margin:0;animation:welcome-rise .8s ease both}
+.welcome-visual{display:none!important}
+.welcome-logo-symbol{display:block;width:68px;height:68px;object-fit:contain;margin:0 0 26px;filter:drop-shadow(0 0 18px rgba(255,255,255,.12))}
+.welcome-content h1{max-width:680px;margin:18px 0;font:400 clamp(48px,6.4vw,82px)/1.04 "Playfair Display",Georgia,serif;letter-spacing:-.045em;text-shadow:none}
+.welcome-content h1 em{color:#d0d8e0}
+.welcome-content>p{max-width:470px;color:rgba(232,237,244,.76);font-size:14px;line-height:1.85}
+.welcome-eyebrow{font-size:8px;color:#c1cbd5}.welcome-eyebrow i{background:#e4e9ef;box-shadow:none}
+.welcome-enter{min-width:190px;margin-top:30px;background:#f1f3f5;border-color:#f1f3f5;color:#080b10}
+.welcome-enter:hover{background:#fff;box-shadow:0 10px 34px rgba(255,255,255,.1)}
+.welcome-foot{margin-top:27px;color:rgba(221,228,235,.52);font-size:7px}
+.welcome-wordmark{gap:10px;font-size:14px}.astra-symbol-welcome{width:34px;height:34px}
+.welcome-bottomline{font-size:7px;color:rgba(220,228,236,.5)}
+@media(max-width:760px){.welcome-layout{width:86vw;padding-top:0}.welcome-content{padding-top:0}.welcome-logo-symbol{width:58px;height:58px;margin-bottom:20px}.welcome-content h1{font-size:clamp(43px,10vw,64px)}.welcome-content>p{font-size:13px}}

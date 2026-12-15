@@ -28,7 +28,7 @@
   document.body.classList.add("astra-welcome-open");
   enter?.addEventListener("click", dismiss);
   skip?.addEventListener("click", dismiss);
-  timer = window.setTimeout(reveal, reducedMotion ? 80 : 1750);
+  timer = window.setTimeout(reveal, reducedMotion ? 40 : 900);
   overlay.addEventListener("keydown", event => {
     if (event.key === "Escape") dismiss();
   });

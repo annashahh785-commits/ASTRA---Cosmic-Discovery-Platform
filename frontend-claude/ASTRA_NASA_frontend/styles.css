@@ -1973,3 +1973,6 @@ body.investigation-mode > main { margin: 0; }
   #discover .discovery-engagement button { flex: 1 1 auto; }
 }
 \n\n/* ASTRA official orbital mark */\n.astra-symbol{display:block;object-fit:contain;flex:0 0 auto;border:0!important;transform:none!important;background:transparent!important}\n.astra-symbol-brand{width:38px;height:38px}\n.astra-symbol-welcome{width:38px;height:38px}\n#investigate .astra-symbol-minimal{width:34px;height:34px}\n
+/* Official ASTRA orbital mark: retain natural proportions, no rotation or clipping. */
+.astra-symbol{display:block;object-fit:contain;flex:0 0 auto;width:36px;height:36px;max-width:none;max-height:none;border:0!important;border-radius:0!important;background:transparent!important;transform:none!important;filter:drop-shadow(0 0 8px rgba(255,255,255,.08))}
+.astra-symbol-brand{width:34px;height:34px}.astra-symbol-welcome{width:34px;height:34px}#investigate .astra-symbol-minimal{width:32px;height:32px}

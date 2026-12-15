@@ -428,6 +428,48 @@ function discoveryCard(item, feedMode = false) {
       emphasis: "What We Know.",
       description: "Journey through a field of distant galaxies and investigate the remarkable scale, history, and evolution of the universe.",
       caption: "WEBB'S FIRST DEEP FIELD — SMACS 0723"
+    },
+    {
+      image: "https://images-assets.nasa.gov/image/PIA12348/PIA12348~orig.jpg",
+      title: "Witness the",
+      emphasis: "Birth of Stars.",
+      description: "Explore the luminous clouds and stellar nurseries where new stars begin their lives.",
+      caption: "STELLAR NURSERY — NASA OBSERVATION"
+    },
+    {
+      image: "https://images-assets.nasa.gov/image/PIA16884/PIA16884~orig.jpg",
+      title: "A Universe of",
+      emphasis: "Hidden Structures.",
+      description: "Trace the vast structures, distant light, and galaxies that shape the observable cosmos.",
+      caption: "DEEP SPACE STRUCTURES — NASA"
+    },
+    {
+      image: "https://images-assets.nasa.gov/image/GSFC_20171208_Archive_e000682/GSFC_20171208_Archive_e000682~orig.jpg",
+      title: "Enter the Realm",
+      emphasis: "of Black Holes.",
+      description: "Investigate gravity at its most extreme and the physics that shape the space around compact objects.",
+      caption: "BLACK HOLE PHYSICS — NASA"
+    },
+    {
+      image: "https://images-assets.nasa.gov/image/PIA22091/PIA22091~orig.jpg",
+      title: "Worlds Beyond",
+      emphasis: "Our Solar System.",
+      description: "Explore planetary systems and the search for worlds orbiting distant stars.",
+      caption: "EXOPLANET EXPLORATION — NASA"
+    },
+    {
+      image: "https://images-assets.nasa.gov/image/PIA17011/PIA17011~orig.jpg",
+      title: "Follow the Light",
+      emphasis: "Across Space.",
+      description: "See how observations reveal the life cycles of stars and the environments around them.",
+      caption: "COSMIC LIGHT — NASA"
+    },
+    {
+      image: "https://images-assets.nasa.gov/image/PIA15017/PIA15017~orig.jpg",
+      title: "Discover the",
+      emphasis: "Scale of Everything.",
+      description: "Take a wider view of the cosmos, from nearby stellar neighbourhoods to the distant universe.",
+      caption: "COSMIC PERSPECTIVE — NASA"
     }
   ];
   const hero = $(".hero");
@@ -509,7 +551,7 @@ function discoveryCard(item, feedMode = false) {
   function startHeroAutoplay() {
     stopHeroAutoplay();
     if (!hero || document.hidden) return;
-    heroTimer = window.setInterval(() => showHeroSlide(activeHeroSlide + 1), 8000);
+    heroTimer = window.setInterval(() => showHeroSlide(activeHeroSlide + 1), 5000);
   }
   function setHeroAutoplay(enabled) {
     if (enabled && !document.hidden) startHeroAutoplay();
