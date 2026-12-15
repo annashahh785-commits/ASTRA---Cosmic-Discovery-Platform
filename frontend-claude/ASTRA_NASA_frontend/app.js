@@ -142,10 +142,13 @@ function discoveryCard(item, feedMode = false) {
   const DISCOVERY_PREFS_KEY = "astra.discovery.preferences.v1";
   const DISCOVERY_ENGAGEMENT_KEY = "astra.discovery.engagement.v1";
   const DISCOVERY_HIDDEN_KEY = "astra.discovery.hidden.v1";
+  const DISCOVERY_MUTED_KEY = "astra.discovery.muted-topics.v1";
   const DISCOVERY_TOPICS = ["galaxies", "black-holes", "exoplanets", "stars", "solar-system", "cosmology", "space-missions", "earth"];
   let discoveryPreferences = [];
   let discoveryEngagement = {};
   let discoveryHidden = new Set();
+  let discoveryMutedTopics = new Set();
+  try { discoveryMutedTopics = new Set(JSON.parse(localStorage.getItem(DISCOVERY_MUTED_KEY) || "[]")); } catch (_) {}
   try { discoveryPreferences = JSON.parse(localStorage.getItem(DISCOVERY_PREFS_KEY) || "[]").filter(x => DISCOVERY_TOPICS.includes(x)); } catch (_) {}
   try { discoveryEngagement = JSON.parse(localStorage.getItem(DISCOVERY_ENGAGEMENT_KEY) || "{}"); } catch (_) {}
   try { discoveryHidden = new Set(JSON.parse(localStorage.getItem(DISCOVERY_HIDDEN_KEY) || "[]")); } catch (_) {}
@@ -170,13 +173,14 @@ function discoveryCard(item, feedMode = false) {
       if (value.topic) scores[value.topic] = (scores[value.topic] || 0) + (value.liked ? 3 : 0) + (value.saved ? 2 : 0);
     });
     const learned = Object.entries(scores).sort((a,b) => b[1]-a[1]).slice(0,3).map(([topic]) => topic);
-    return [...new Set([...discoveryPreferences, ...learned])].slice(0,5);
+    return [...new Set([...discoveryPreferences, ...learned.filter(topic => !discoveryMutedTopics.has(topic))])].slice(0,5);
   }
   function persistDiscoveryProfile() {
     try {
       localStorage.setItem(DISCOVERY_PREFS_KEY, JSON.stringify(discoveryPreferences));
       localStorage.setItem(DISCOVERY_ENGAGEMENT_KEY, JSON.stringify(discoveryEngagement));
       localStorage.setItem(DISCOVERY_HIDDEN_KEY, JSON.stringify([...discoveryHidden].slice(-500)));
+      localStorage.setItem(DISCOVERY_MUTED_KEY, JSON.stringify([...discoveryMutedTopics]));
     } catch (_) {}
   }
   function renderDiscoveryPreferences() {
@@ -190,6 +194,7 @@ function discoveryCard(item, feedMode = false) {
     if (interest) {
       const topic = interest.dataset.interest;
       discoveryPreferences = discoveryPreferences.includes(topic) ? discoveryPreferences.filter(x => x !== topic) : [...discoveryPreferences, topic].slice(-5);
+      discoveryMutedTopics.delete(topic);
       persistDiscoveryProfile(); renderDiscoveryPreferences(); loadDiscoveries(discoverySource); return;
     }
     const action = event.target.closest("[data-feed-action]");
@@ -199,7 +204,7 @@ function discoveryCard(item, feedMode = false) {
       const topic = card?.querySelector(".discovery-engagement")?.dataset.topic || "cosmology";
       const current = getDiscoveryEngagement(id);
       if (action.dataset.feedAction === "less") {
-        discoveryHidden.add(id); discoveryEngagement[id] = {...current, topic, hidden: true};
+        discoveryHidden.add(id); discoveryMutedTopics.add(topic); discoveryEngagement[id] = {...current, topic, hidden: true};
         persistDiscoveryProfile(); card?.remove();
         const status = $("#discover-status"); if (status) status.textContent = "Got it. ASTRA will show fewer similar discoveries on this browser.";
         return;
