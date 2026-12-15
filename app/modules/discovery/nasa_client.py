@@ -21,14 +21,14 @@ def get_apod_data():
         raise RuntimeError("NASA APOD returned invalid JSON data.") from exc
 
 
-def get_nasa_library_data(page: int = 1, page_size: int = 12, query: str = "astronomy"):
+def get_nasa_library_data(page: int = 1, page_size: int = 12, query: str = "astronomy", media_type: str = "image,video"):
     """Fetch a paginated mix of NASA photographs and video assets for a topic query."""
     try:
         response = requests.get(
             "https://images-api.nasa.gov/search",
             params={
                 "q": query or "astronomy",
-                "media_type": "image,video",
+                "media_type": media_type,
                 "page": page,
                 "page_size": page_size,
             },
