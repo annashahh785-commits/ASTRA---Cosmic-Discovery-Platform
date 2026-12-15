@@ -299,7 +299,9 @@ function discoveryCard(item, feedMode = false) {
       const raw = await window.ASTRA_API.discoveries(discoverySource, DISCOVERY_BATCH_SIZE, discoveryPage, true, activeDiscoveryInterests());
       if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
-      const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryShown.has(item.id) && !discoveryHidden.has(item.id));
+      // Viewed history is for analytics, not a reason to hide content after a reload.
+      // Only suppress items already rendered in this feed session or explicitly hidden by the visitor.
+      const fresh = items.filter(item => !discoveryShown.has(item.id) && !discoveryHidden.has(item.id));
       fresh.forEach(item => discoveryShown.add(item.id));
       const sentinel = discoverySentinel;
       if (fresh.length) {
@@ -350,10 +352,11 @@ function discoveryCard(item, feedMode = false) {
     discoverySentinel = null;
     main.innerHTML = '<div class="loading-state">Refreshing your discovery stream…</div>';
     try {
-      const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1, true);
+      const raw = await window.ASTRA_API.discoveries(source, DISCOVERY_BATCH_SIZE, 1, true, activeDiscoveryInterests());
       if (requestToken !== discoveryRequestToken) return;
       const items = normalize(raw);
-      const fresh = items.filter(item => !discoverySeen.has(item.id) && !discoveryHidden.has(item.id));
+      // Previously viewed items remain available on a fresh visit; "less like this" is the only persistent hide action.
+      const fresh = items.filter(item => !discoveryHidden.has(item.id));
       fresh.forEach(item => discoveryShown.add(item.id));
       main.innerHTML = "";
       const html = fresh.map(item => discoveryCard(item, true)).join("");
