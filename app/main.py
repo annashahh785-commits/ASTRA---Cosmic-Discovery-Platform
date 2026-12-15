@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -42,98 +42,124 @@ FRONTEND_DIR = (
 
 # Mount the website after API routes so /discover, /chat, and /health
 # remain API endpoints while the root serves the ASTRA frontend.
-# Live astronomy calendar feed. The upstream ICS calendar is refreshed regularly;
-# this endpoint caches successful responses briefly to avoid repeated requests.
+# Live astronomical events are read from AstraPixels' computed calendar.
+# The previous Astrovents ICS endpoint began returning a Cloudflare challenge
+# page with HTTP 200; parsing that HTML as an empty calendar hid all events.
+import json
 import re
 import time
-from datetime import date, datetime, timezone
+from datetime import datetime, timezone
 
 import requests
 
 _events_cache = {"expires": 0, "items": []}
-_EVENTS_ICS_URL = "https://astrovents.com/api/v1/calendar.ics?filter=featured&lang=en"
+_EVENTS_URL = "https://astrapixels.com/events"
 
 
 @app.get("/events")
 def upcoming_events(refresh: bool = False):
     now = datetime.now(timezone.utc)
     if not refresh and _events_cache["expires"] > time.monotonic():
-        return {"events": _events_cache["items"], "updated_at": now.isoformat(), "source": "Astrovents"}
+        return {
+            "events": _events_cache["items"],
+            "updated_at": now.isoformat(),
+            "source": "AstraPixels astronomical calendar",
+        }
 
     try:
         response = requests.get(
-            _EVENTS_ICS_URL,
-            headers={"User-Agent": "ASTRA-Cosmic-Discovery/1.0", "Accept": "text/calendar"},
-            timeout=12,
+            _EVENTS_URL,
+            headers={
+                "User-Agent": "Mozilla/5.0 (compatible; ASTRA-Astronomy/1.0)",
+                "Accept": "text/html,application/xhtml+xml",
+            },
+            timeout=15,
         )
         response.raise_for_status()
-        raw_lines = response.text.replace("\r\n ", "").replace("\n ", "").splitlines()
-        blocks = []
-        current = []
-        for line in raw_lines:
-            if line.strip() == "BEGIN:VEVENT":
-                current = []
-            elif line.strip() == "END:VEVENT":
-                if current:
-                    blocks.append(current)
-                current = []
-            elif current:
-                current.append(line)
+
+        # The calendar publishes its upcoming computed events as Schema.org
+        # JSON-LD. Read that structured data instead of scraping presentation HTML.
+        documents = re.findall(
+            r'<script[^>]*type=["\\']application/ld\\+json["\\'][^>]*>(.*?)</script>',
+            response.text,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        event_list = None
+        for document in documents:
+            try:
+                data = json.loads(document)
+            except (TypeError, ValueError):
+                continue
+            main = data.get("mainEntity", {}) if isinstance(data, dict) else {}
+            if main.get("@type") == "ItemList":
+                event_list = main.get("itemListElement", [])
+                break
+
+        if event_list is None:
+            raise ValueError("The astronomy calendar did not contain a readable event list.")
 
         items = []
-        for block in blocks:
-            fields = {}
-            for line in block:
-                if ":" not in line:
-                    continue
-                key, value = line.split(":", 1)
-                fields[key.split(";", 1)[0].upper()] = value.strip()
-
-            raw_start = fields.get("DTSTART", "")
-            start_value = raw_start
+        for entry in event_list:
+            label = str(entry.get("name", "")).strip()
+            if ", " not in label:
+                continue
+            name, raw_date = label.rsplit(", ", 1)
             try:
-                if re.fullmatch(r"\d{8}T\d{6}Z", start_value):
-                    starts = datetime.strptime(start_value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
-                elif re.fullmatch(r"\d{8}T\d{6}", start_value):
-                    starts = datetime.strptime(start_value, "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
-                elif re.fullmatch(r"\d{8}", start_value):
-                    starts = datetime.strptime(start_value, "%Y%m%d").replace(tzinfo=timezone.utc)
-                else:
-                    continue
+                starts = datetime.strptime(raw_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
             except ValueError:
                 continue
-
             if starts.date() < now.date():
                 continue
 
-            summary = fields.get("SUMMARY", "Astronomical event")
-            description = fields.get("DESCRIPTION", "")
-            description = description.replace("\\n", " ").replace("\\,", ",").replace("\\;", ";")
-            description = re.sub(r"<[^>]+>", "", description).strip()
-            event_url = fields.get("URL", "https://astrovents.com/en/calendar?filter=featured&when=upcoming")
-            categories = fields.get("CATEGORIES", "").replace("\\,", ",")
-            event_type = categories.split(",", 1)[0] if categories else "Sky event"
-            display_date = starts.strftime("%d %B %Y")
-            if "T" in start_value:
-                display_date += " · " + starts.strftime("%H:%M UTC")
+            lowered = name.lower()
+            if "meteor" in lowered or "peak" in lowered:
+                event_type = "Meteor shower"
+            elif "eclipse" in lowered:
+                event_type = "Eclipse"
+            elif "opposition" in lowered:
+                event_type = "Planetary opposition"
+            elif "conjunction" in lowered:
+                event_type = "Planetary conjunction"
+            elif "perihelion" in lowered or "aphelion" in lowered:
+                event_type = "Orbital event"
+            else:
+                event_type = "Astronomical event"
 
             items.append({
-                "name": summary,
-                "date": display_date,
+                "name": name,
+                "date": starts.strftime("%d %B %Y"),
                 "starts_at": starts.isoformat(),
                 "type": event_type,
-                "description": description or "Open the event guide for observing details and location-specific visibility.",
-                "url": event_url,
+                "description": (
+                    "Computed astronomical event. Dates are listed in UTC; "
+                    "visibility depends on your location, horizon and observing conditions."
+                ),
+                "url": _EVENTS_URL,
             })
 
         items.sort(key=lambda item: item["starts_at"])
+        if not items:
+            raise ValueError("The calendar returned no upcoming events in its published window.")
+
         _events_cache["items"] = items
         _events_cache["expires"] = time.monotonic() + 21600
-        return {"events": items, "updated_at": now.isoformat(), "source": "Astrovents"}
-    except requests.RequestException as exc:
+        return {
+            "events": items,
+            "updated_at": now.isoformat(),
+            "source": "AstraPixels astronomical calendar",
+        }
+    except (requests.RequestException, ValueError, TypeError, KeyError) as exc:
         if _events_cache["items"]:
-            return {"events": _events_cache["items"], "updated_at": now.isoformat(), "source": "Astrovents", "stale": True}
-        raise HTTPException(status_code=502, detail="The live astronomy calendar is temporarily unavailable.") from exc
+            return {
+                "events": _events_cache["items"],
+                "updated_at": now.isoformat(),
+                "source": "AstraPixels astronomical calendar",
+                "stale": True,
+            }
+        raise HTTPException(
+            status_code=502,
+            detail="The astronomical calendar is temporarily unavailable. Please try again shortly.",
+        ) from exc
 
 
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
