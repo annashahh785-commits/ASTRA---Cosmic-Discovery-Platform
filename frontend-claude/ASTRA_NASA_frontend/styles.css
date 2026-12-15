@@ -1972,10 +1972,4 @@ body.investigation-mode > main { margin: 0; }
   #discover .interest-chip { padding: 8px 10px; font-size: 8px; }
   #discover .discovery-engagement button { flex: 1 1 auto; }
 }
-
-
-/* ASTRA official orbital mark */
-.astra-symbol{display:block;object-fit:contain;flex:0 0 auto;border:0!important;transform:none!important;background:transparent!important}
-.astra-symbol-brand{width:38px;height:38px}
-.astra-symbol-welcome{width:38px;height:38px}
-#investigate .astra-symbol-minimal{width:34px;height:34px}
+\n\n/* ASTRA official orbital mark */\n.astra-symbol{display:block;object-fit:contain;flex:0 0 auto;border:0!important;transform:none!important;background:transparent!important}\n.astra-symbol-brand{width:38px;height:38px}\n.astra-symbol-welcome{width:38px;height:38px}\n#investigate .astra-symbol-minimal{width:34px;height:34px}\n
