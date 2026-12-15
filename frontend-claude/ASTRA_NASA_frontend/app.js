@@ -64,7 +64,7 @@
         source: item.source || item.organization || "ASTRA",
         date: item.date || item.published || "",
         media_type: ["image", "video", "article"].includes(mediaType) ? mediaType : "image",
-        image_url: item.image_url && /^https?:\\/\\//i.test(item.image_url) ? item.image_url : (mediaType === "article" ? "" : imageFor(item, index)),
+        image_url: item.image_url && (item.image_url.startsWith("https://") || item.image_url.startsWith("http://")) ? item.image_url : (mediaType === "article" ? "" : imageFor(item, index)),
         source_url: item.source_url || item.url || item.link || ""
       };
     });
