@@ -80,7 +80,7 @@ def upcoming_events(refresh: bool = False):
         # The calendar publishes its upcoming computed events as Schema.org
         # JSON-LD. Read that structured data instead of scraping presentation HTML.
         documents = re.findall(
-            r"<script[^>]*type=['\"]application/ld\\+json['\"][^>]*>(.*?)</script>",
+            r"<script[^>]*type=['\"]application/ld\+json['\"][^>]*>(.*?)</script>",
             response.text,
             flags=re.IGNORECASE | re.DOTALL,
         )
