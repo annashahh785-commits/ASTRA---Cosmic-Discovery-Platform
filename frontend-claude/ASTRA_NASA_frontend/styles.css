@@ -1924,3 +1924,51 @@ body.investigation-mode > main { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   #discover .discovery-card { transition: none; }
 }
+
+
+/* ASTRA Discovery — personalized mixed-media stream (scoped to Discover only) */
+#discover .discovery-personalization {
+  display: grid; grid-template-columns: minmax(190px, .75fr) 2fr; gap: 22px;
+  align-items: center; margin: 28px 0 30px; padding: 20px 0;
+  border-top: 1px solid rgba(173,198,220,.13); border-bottom: 1px solid rgba(173,198,220,.13);
+}
+#discover .discovery-personalization p { margin: 7px 0 0; max-width: 330px; color: #91a4b8; font-size: 12px; line-height: 1.65; }
+#discover .discovery-interest-controls { display: flex; flex-wrap: wrap; gap: 8px; }
+#discover .interest-chip {
+  padding: 9px 12px; border: 1px solid rgba(169,194,218,.2); border-radius: 999px;
+  background: rgba(13,25,40,.72); color: #aabdd0; cursor: pointer;
+  font: 9px var(--mono); letter-spacing: .035em; transition: .2s ease;
+}
+#discover .interest-chip:hover, #discover .interest-chip.is-selected {
+  border-color: rgba(166,205,237,.62); background: rgba(75,117,154,.2); color: #edf6ff;
+}
+#discover .discovery-card { overflow: hidden; border-radius: 3px; transition: transform .25s ease, border-color .25s ease, box-shadow .25s ease; }
+#discover .discovery-card:hover { transform: translateY(-4px); border-color: rgba(169,204,232,.42); box-shadow: 0 18px 44px rgba(0,0,0,.24); }
+#discover .discovery-image { background-size: cover; background-position: center; }
+#discover .discovery-image-no-photo {
+  justify-content: flex-start; flex-direction: column; align-items: flex-start; gap: 18px;
+  padding: 22px; background:
+    radial-gradient(ellipse at 82% 18%, rgba(115,157,190,.27), transparent 35%),
+    radial-gradient(ellipse at 10% 100%, rgba(91,113,154,.18), transparent 48%),
+    linear-gradient(135deg,#17283b,#09111e 76%);
+}
+#discover .discovery-cover-title { color: #b5cadd; font: 8px var(--mono); letter-spacing: .16em; }
+#discover .discovery-cover-title i { color: #718da7; font-style: normal; }
+#discover .discovery-cover-headline { max-width: 88%; margin-top: auto; color: #f0f5fa; font: 500 clamp(19px,2vw,27px)/1.18 "Playfair Display",serif; }
+#discover .discovery-image-video::after {
+  content: "NASA VIDEO"; position: absolute; left: 13px; bottom: 13px;
+  padding: 5px 8px; border: 1px solid rgba(255,255,255,.28);
+  background: rgba(3,8,15,.72); color: #e5f0f8; font: 7px var(--mono); letter-spacing: .12em;
+}
+#discover .discovery-engagement { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; padding-top: 12px; border-top: 1px solid rgba(160,184,207,.12); }
+#discover .discovery-engagement button {
+  padding: 7px 9px; border: 1px solid rgba(160,184,207,.17); border-radius: 2px;
+  background: transparent; color: #9eb2c7; cursor: pointer; font: 8px var(--mono); letter-spacing: .06em;
+}
+#discover .discovery-engagement button:hover, #discover .discovery-engagement button[aria-pressed="true"] { border-color: rgba(175,210,239,.48); color: #e6f2fc; background: rgba(103,148,187,.12); }
+@media (max-width: 760px) {
+  #discover .discovery-personalization { grid-template-columns: 1fr; gap: 14px; }
+  #discover .discovery-interest-controls { gap: 6px; }
+  #discover .interest-chip { padding: 8px 10px; font-size: 8px; }
+  #discover .discovery-engagement button { flex: 1 1 auto; }
+}
