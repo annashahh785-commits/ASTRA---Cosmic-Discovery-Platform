@@ -137,6 +137,54 @@ class DiscoveryUnavailableError(Exception):
     """Raised when no discovery provider can return feed items."""
 
 
+def _diversify_media(discoveries, limit, interests):
+    """Keep the first screen varied when several source feeds return the same media type."""
+    ranked = sorted(
+        discoveries,
+        key=lambda item: (_interest_score(item, interests), item.date or date.min),
+        reverse=True,
+    )
+    quotas = {
+        "image": max(1, round(limit * 0.42)),
+        "video": max(1, round(limit * 0.25)),
+        "article": max(1, round(limit * 0.25)),
+    }
+    buckets = {
+        media: [item for item in ranked if item.media_type == media]
+        for media in ("image", "video", "article")
+    }
+    selected = []
+    selected_ids = set()
+    selected_counts = {media: 0 for media in quotas}
+    index = 0
+    while len(selected) < limit and any(index < len(buckets[media]) for media in buckets):
+        for media in ("image", "video", "article"):
+            if index < len(buckets[media]) and selected_counts[media] < quotas[media]:
+                item = buckets[media][index]
+                if item.id not in selected_ids:
+                    selected.append(item)
+                    selected_ids.add(item.id)
+                    selected_counts[media] += 1
+        index += 1
+
+    # Fill unused slots with the strongest remaining matches; relax quotas only if needed.
+    for item in ranked:
+        if len(selected) >= limit:
+            break
+        if item.id not in selected_ids and (item.media_type != "article" or selected_counts["article"] < quotas["article"]):
+            selected.append(item)
+            selected_ids.add(item.id)
+            selected_counts[item.media_type] = selected_counts.get(item.media_type, 0) + 1
+    if len(selected) < limit:
+        for item in ranked:
+            if len(selected) >= limit:
+                break
+            if item.id not in selected_ids:
+                selected.append(item)
+                selected_ids.add(item.id)
+    return selected
+
+
 def get_discoveries(limit: int = 12, source: str = "all", page: int = 1, interests=None):
     """Retrieve mixed NASA/ESA media, then rank it against the visitor's chosen topics."""
     interests = [value for value in (interests or []) if value in INTEREST_TERMS]
@@ -145,9 +193,10 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1, interes
     library_failed = False
     nasa_query = _query_for_interests(interests)
 
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    with ThreadPoolExecutor(max_workers=5) as executor:
         if source != "ESA":
-            jobs["library"] = executor.submit(get_nasa_library_data, page, limit, nasa_query)
+            jobs["library"] = executor.submit(get_nasa_library_data, page, limit, nasa_query, "image")
+            jobs["videos"] = executor.submit(get_nasa_library_data, page, max(2, limit // 3), nasa_query, "video")
         if page == 1 and source != "ESA":
             jobs["apod"] = executor.submit(get_apod_data)
             jobs["articles"] = executor.submit(get_nasa_articles_data)
@@ -157,7 +206,7 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1, interes
         for provider, future in jobs.items():
             try:
                 payload = future.result(timeout=14)
-                if provider == "library":
+                if provider in ("library", "videos"):
                     discoveries.extend(normalize_nasa_library_item(item) for item in payload)
                 elif provider == "apod":
                     discoveries.extend(normalize_discovery(item) for item in payload)
@@ -175,16 +224,11 @@ def get_discoveries(limit: int = 12, source: str = "all", page: int = 1, interes
 
     unique = {item.id: item for item in discoveries}
     discoveries = list(unique.values())
-    discoveries.sort(
-        key=lambda item: (_interest_score(item, interests), item.date or date.min),
-        reverse=True,
-    )
-
     if not discoveries:
         if page == 1 or (page > 1 and source != "ESA" and library_failed):
             raise DiscoveryUnavailableError("Astronomical discoveries are temporarily unavailable.")
         return []
-    return discoveries[:limit]
+    return _diversify_media(discoveries, limit, interests)
 
 
 def get_featured_discoveries(limit: int = 5, source: str = "all"):
