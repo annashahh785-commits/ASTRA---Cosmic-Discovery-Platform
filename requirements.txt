@@ -1,5 +1,5 @@
 fastapi==0.162.0
-uvicorn==0.54.0
+uvicorn[standard]==0.54.0
 langchain==1.4.9
 langchain-core==1.7.6
 langchain-community==0.4.2
@@ -12,5 +12,6 @@ rank-bm25
 python-dotenv==1.2.4
 pydantic==2.14.1
 pytest==9.2.0
+httpx
 requests==2.34.2
 beautifulsoup4==4.15.0
