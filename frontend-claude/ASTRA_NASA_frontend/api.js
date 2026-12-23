@@ -38,10 +38,10 @@
     chatSocketPromise = new Promise((resolve, reject) => {
       let socket;
       try {
-        const base = API_BASE || window.location.origin;
+        const base = new URL(API_BASE || window.location.origin, window.location.origin);
         const url = new URL("/ws/chat", base);
         url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-        socket = new WebSocket(url);
+        socket = new WebSocket(url.toString());
       } catch (error) {
         reject(websocketUnavailable(error.message));
         return;
