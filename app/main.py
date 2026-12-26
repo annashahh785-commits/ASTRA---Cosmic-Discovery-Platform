@@ -1,11 +1,15 @@
+import re
+import time
+from datetime import datetime, timezone
 from pathlib import Path
 
-from fastapi import FastAPI
+import requests
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.routes.discovery import router as discovery_router
 from app.api.routes.chat import router as chat_router
+from app.api.routes.discovery import router as discovery_router
 
 
 app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
@@ -40,16 +44,8 @@ FRONTEND_DIR = (
     / "ASTRA_NASA_frontend"
 )
 
-# Mount the website after API routes so /discover, /chat, and /health
-# remain API endpoints while the root serves the ASTRA frontend.
 # Live astronomy calendar feed. The upstream ICS calendar is refreshed regularly;
 # this endpoint caches successful responses briefly to avoid repeated requests.
-import re
-import time
-from datetime import date, datetime, timezone
-
-import requests
-
 _events_cache = {"expires": 0, "items": []}
 _EVENTS_ICS_URL = "https://astrovents.com/api/v1/calendar.ics?filter=featured&lang=en"
 
@@ -58,18 +54,26 @@ _EVENTS_ICS_URL = "https://astrovents.com/api/v1/calendar.ics?filter=featured&la
 def upcoming_events(refresh: bool = False):
     now = datetime.now(timezone.utc)
     if not refresh and _events_cache["expires"] > time.monotonic():
-        return {"events": _events_cache["items"], "updated_at": now.isoformat(), "source": "Astrovents"}
+        return {
+            "events": _events_cache["items"],
+            "updated_at": now.isoformat(),
+            "source": "Astrovents",
+        }
 
     try:
         response = requests.get(
             _EVENTS_ICS_URL,
-            headers={"User-Agent": "ASTRA-Cosmic-Discovery/1.0", "Accept": "text/calendar"},
+            headers={
+                "User-Agent": "ASTRA-Cosmic-Discovery/1.0",
+                "Accept": "text/calendar",
+            },
             timeout=12,
         )
         response.raise_for_status()
         raw_lines = response.text.replace("\r\n ", "").replace("\n ", "").splitlines()
         blocks = []
         current = []
+
         for line in raw_lines:
             if line.strip() == "BEGIN:VEVENT":
                 current = []
@@ -89,15 +93,20 @@ def upcoming_events(refresh: bool = False):
                 key, value = line.split(":", 1)
                 fields[key.split(";", 1)[0].upper()] = value.strip()
 
-            raw_start = fields.get("DTSTART", "")
-            start_value = raw_start
+            start_value = fields.get("DTSTART", "")
             try:
                 if re.fullmatch(r"\d{8}T\d{6}Z", start_value):
-                    starts = datetime.strptime(start_value, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+                    starts = datetime.strptime(
+                        start_value, "%Y%m%dT%H%M%SZ"
+                    ).replace(tzinfo=timezone.utc)
                 elif re.fullmatch(r"\d{8}T\d{6}", start_value):
-                    starts = datetime.strptime(start_value, "%Y%m%dT%H%M%S").replace(tzinfo=timezone.utc)
+                    starts = datetime.strptime(
+                        start_value, "%Y%m%dT%H%M%S"
+                    ).replace(tzinfo=timezone.utc)
                 elif re.fullmatch(r"\d{8}", start_value):
-                    starts = datetime.strptime(start_value, "%Y%m%d").replace(tzinfo=timezone.utc)
+                    starts = datetime.strptime(
+                        start_value, "%Y%m%d"
+                    ).replace(tzinfo=timezone.utc)
                 else:
                     continue
             except ValueError:
@@ -108,32 +117,54 @@ def upcoming_events(refresh: bool = False):
 
             summary = fields.get("SUMMARY", "Astronomical event")
             description = fields.get("DESCRIPTION", "")
-            description = description.replace("\\n", " ").replace("\\,", ",").replace("\\;", ";")
+            description = description.replace("\\n", " ")
+            description = description.replace("\\,", ",").replace("\\;", ";")
             description = re.sub(r"<[^>]+>", "", description).strip()
-            event_url = fields.get("URL", "https://astrovents.com/en/calendar?filter=featured&when=upcoming")
+            event_url = fields.get(
+                "URL",
+                "https://astrovents.com/en/calendar?filter=featured&when=upcoming",
+            )
             categories = fields.get("CATEGORIES", "").replace("\\,", ",")
             event_type = categories.split(",", 1)[0] if categories else "Sky event"
             display_date = starts.strftime("%d %B %Y")
             if "T" in start_value:
                 display_date += " · " + starts.strftime("%H:%M UTC")
 
-            items.append({
-                "name": summary,
-                "date": display_date,
-                "starts_at": starts.isoformat(),
-                "type": event_type,
-                "description": description or "Open the event guide for observing details and location-specific visibility.",
-                "url": event_url,
-            })
+            items.append(
+                {
+                    "name": summary,
+                    "date": display_date,
+                    "starts_at": starts.isoformat(),
+                    "type": event_type,
+                    "description": description
+                    or "Open the event guide for observing details and location-specific visibility.",
+                    "url": event_url,
+                }
+            )
 
         items.sort(key=lambda item: item["starts_at"])
         _events_cache["items"] = items
         _events_cache["expires"] = time.monotonic() + 21600
-        return {"events": items, "updated_at": now.isoformat(), "source": "Astrovents"}
+        return {
+            "events": items,
+            "updated_at": now.isoformat(),
+            "source": "Astrovents",
+        }
     except requests.RequestException as exc:
         if _events_cache["items"]:
-            return {"events": _events_cache["items"], "updated_at": now.isoformat(), "source": "Astrovents", "stale": True}
-        raise HTTPException(status_code=502, detail="The live astronomy calendar is temporarily unavailable.") from exc
+            return {
+                "events": _events_cache["items"],
+                "updated_at": now.isoformat(),
+                "source": "Astrovents",
+                "stale": True,
+            }
+
+        raise HTTPException(
+            status_code=502,
+            detail="The live astronomy calendar is temporarily unavailable.",
+        ) from exc
 
 
+# Mount the website after API routes so API endpoints keep priority over the
+# frontend catch-all route.
 app.mount("/", StaticFiles(directory=FRONTEND_DIR, html=True), name="frontend")
