@@ -22,7 +22,7 @@ def _send_account_email(*, recipient: str, subject: str, title: str, token: str)
     username = os.getenv("SMTP_USERNAME")
     password = os.getenv("SMTP_PASSWORD")
     use_ssl = os.getenv("SMTP_USE_SSL", "false").lower() == "true"
-    action_url = f"{public_url}/auth/verify-email?token={quote(token)}" if subject == "Verify your ASTRA email" else f"{public_url}/auth/reset-password?token={quote(token)}"
+    action_url = f"{public_url}/auth/verify-email?token={quote(token)}" if subject == "Verify your ASTRA email" else f"{public_url}/auth/password-reset?token={quote(token)}"
 
     message = EmailMessage()
     message["Subject"] = subject
