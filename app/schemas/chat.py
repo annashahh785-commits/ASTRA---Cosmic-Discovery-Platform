@@ -1,8 +1,11 @@
+from uuid import UUID
+
 from pydantic import BaseModel, Field
 
 
 class ChatRequest(BaseModel):
     question: str = Field(min_length=3, max_length=1000)
+    conversation_id: UUID | None = None
 
 
 class SourceSchema(BaseModel):
