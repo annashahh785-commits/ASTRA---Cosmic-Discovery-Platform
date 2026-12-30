@@ -18,7 +18,6 @@ from app.auth.dependencies import (
     require_csrf,
 )
 from app.auth.email import (
-    EmailDeliveryError,
     send_password_reset_email,
     send_verification_email,
 )
