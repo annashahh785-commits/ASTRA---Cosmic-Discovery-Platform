@@ -1,13 +1,17 @@
 # ASTRA — Database Design and Data Dictionary
 
-**Status:** Logical design proposal; not yet implemented  
+**Status:** Logical design implemented as SQLAlchemy ORM models and initial Alembic migration on the feature branch; managed database provisioning and live migration are pending  
 **Database:** Managed PostgreSQL  
 **ORM/migrations target:** SQLAlchemy 2.x and Alembic  
 **Primary key convention:** UUID  
 **Timestamp convention:** UTC, timezone-aware  
 **Scope:** First account-enabled release
 
-## 1. Storage boundaries
+## 1. Implementation status
+
+The account schema is represented in `app/models/account.py`; the declarative base and session lifecycle live in `app/database/`; Alembic is configured in `alembic.ini` and `migrations/`; the first PostgreSQL migration is `migrations/versions/0001_account_schema.py`. The schema metadata is covered by isolated SQLite tests. No live managed database has been created, and the migration has not been applied to a hosted database.
+
+## 2. Storage boundaries
 
 PostgreSQL is the source of truth for account-owned application data: identity, sessions, profiles, saved items, preferences, conversations, messages, privacy requests, and applicable consent/security records.
 
@@ -15,7 +19,7 @@ The current scientific investigation path uses local BM25 retrieval over curated
 
 Public NASA/ESA discovery and Astrovents data remain upstream data. A saved item stores a canonical source reference and a bounded snapshot, not an uncontrolled mirror of the upstream catalogue.
 
-## 2. Entity relationship diagram
+## 3. Entity relationship diagram
 
 The diagram is logical. Exact column types, indexes, constraints, and migration details are specified below.
 
@@ -134,7 +138,7 @@ erDiagram
     }
 ~~~
 
-## 3. Data dictionary
+## 4. Data dictionary
 
 ### 3.1 users
 
@@ -342,7 +346,7 @@ Minimal security-relevant event history, not a general-purpose activity tracker.
 
 Define retention, access, and export/deletion treatment before enabling production collection. Avoid retaining raw IP addresses unless a security assessment justifies it.
 
-## 4. Relationship and deletion policy
+## 5. Relationship and deletion policy
 
 | Parent | Child | Relationship | Proposed delete behavior |
 |---|---|---|---|
@@ -360,7 +364,7 @@ Define retention, access, and export/deletion treatment before enabling producti
 
 The database foreign-key action is not a substitute for the account-deletion service. Deletion must also revoke active sessions, invalidate one-time tokens, remove external user-linked data if later introduced, and report completion only after all required steps succeed.
 
-## 5. Index and constraint baseline
+## 6. Index and constraint baseline
 
 At minimum:
 - users(email) unique.
@@ -381,7 +385,7 @@ At minimum:
 
 Use CHECK constraints for enumerated status/role values where appropriate. Prefer database constraints for invariants that must hold regardless of which application code path writes the row.
 
-## 6. Transaction boundaries
+## 7. Transaction boundaries
 
 - **Registration:** create user and verification token atomically; email delivery occurs after commit through a reliable delivery workflow.
 - **Verification:** consume the token and verify the account atomically.
@@ -392,7 +396,7 @@ Use CHECK constraints for enumerated status/role values where appropriate. Prefe
 - **Conversation deletion:** delete parent and messages atomically.
 - **Account deletion:** use an idempotent workflow with explicit progress and failure handling; do not rely on one long request that may time out.
 
-## 7. Managed PostgreSQL provider selection criteria
+## 8. Managed PostgreSQL provider selection criteria
 
 Provider has not been selected. Evaluate candidates using:
 - Region and data residency options relevant to target users and legal obligations.
@@ -406,7 +410,7 @@ Provider has not been selected. Evaluate candidates using:
 
 Do not choose a provider solely because it offers a convenient authentication SDK; ASTRA's authentication design should remain owned and understood by the application unless a deliberate managed-identity decision is made.
 
-## 8. Implementation notes and open questions
+## 9. Implementation notes and open questions
 
 - Confirm provider and region before creating production credentials.
 - Confirm email delivery provider and sender-domain verification.
