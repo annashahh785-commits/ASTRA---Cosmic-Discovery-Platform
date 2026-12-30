@@ -40,8 +40,35 @@ The feature branch contains a backend-first, cookie-based account flow:
 - `SESSION_COOKIE_SAMESITE`: use `none` only when frontend and API are cross-site; this requires Secure cookies. Prefer same-site deployment/proxying where possible.
 - `SESSION_COOKIE_DOMAIN`: normally leave unset to keep the cookie host-only.
 
-The frontend currently has no account screens/API integration. These endpoints are backend foundations; public discovery and chat remain usable without an account.
+The frontend currently has no account screens/API integration. Public discovery and chat remain usable without an account. The account data endpoints are backend foundations and are not yet wired into the browser UI.
 
 ## Production gates
 
 Do not advertise this as production-ready or GDPR-compliant yet. Before accepting public accounts, configure and test the real SMTP provider, database backups/restore, TLS, allowed origins, cookie behavior on the actual frontend/API domains, and shared rate limiting at the API gateway or with a distributed store. Add monitoring and abuse controls, review data-retention periods and privacy notices, and obtain jurisdiction-specific legal review. The current rate limiting is not implemented in the application, so production traffic must be protected by a shared gateway/WAF limit before account endpoints are exposed.
+
+
+## Account-owned data endpoints
+
+All endpoints below require a verified signed-in account. Every query is scoped to the session owner; resource IDs supplied by a client never grant access by themselves. Mutating requests also require the CSRF cookie/header pair and an allowed Origin.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/account/discoveries` | List saved NASA/ESA discoveries |
+| POST | `/account/discoveries` | Save a discovery (idempotent for duplicate source URLs) |
+| DELETE | `/account/discoveries/{id}` | Remove an owned discovery |
+| GET | `/account/events` | List saved astronomy events |
+| POST | `/account/events` | Save an Astrovents event |
+| DELETE | `/account/events/{id}` | Remove an owned event |
+| GET | `/account/preferences` | Read validated preferences |
+| PUT | `/account/preferences` | Replace supported preference settings |
+| GET | `/account/conversations` | List owned conversations |
+| POST | `/account/conversations` | Create a conversation |
+| GET | `/account/conversations/{id}` | Read an owned conversation and messages |
+| POST | `/account/conversations/{id}/messages` | Append a bounded user/assistant message |
+| DELETE | `/account/conversations/{id}` | Delete an owned conversation and its messages |
+| GET | `/account/privacy/export` | Download a JSON export of account data |
+| POST | `/account/delete` | Permanently delete account data after password re-authentication |
+
+Discovery URLs are restricted to HTTPS NASA/ESA domains, snapshots and messages have size limits, and preference keys/types are allowlisted. The export intentionally excludes password hashes, session tokens, and internal security records. Account deletion requires the exact confirmation phrase `DELETE MY ACCOUNT` plus the current password; it removes owned records and clears browser cookies.
+
+Conversation APIs currently provide explicit persistence operations. The public `/chat` and `/ws/chat` handlers do not yet automatically create or append to these conversations, and the frontend does not yet expose account history controls.
