@@ -38,6 +38,8 @@ async def add_security_headers(request, call_next):
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("X-Frame-Options", "DENY")
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if request.url.path.startswith("/auth/"):
+        response.headers.setdefault("Cache-Control", "no-store")
     if os.getenv("ASTRA_ENVIRONMENT", "development").lower() == "production":
         response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
     return response
