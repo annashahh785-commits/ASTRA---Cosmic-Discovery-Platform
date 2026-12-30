@@ -159,7 +159,7 @@ See product-requirements.md and database-design.md for the requirements and prop
 
 ## 8. Known risks and audit findings
 
-1. No relational database or account system exists yet.
+1. Relational models and migration scaffolding now exist on the feature branch, but no managed database has been provisioned or migrated.
 2. Chat endpoints currently have no user identity or conversation persistence.
 3. The frontend adapter does not yet implement authentication or account-scoped state.
 4. Public chat and WebSocket endpoints need rate limiting, connection limits, and abuse monitoring before broad launch.
