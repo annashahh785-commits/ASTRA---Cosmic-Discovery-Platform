@@ -10,6 +10,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.auth.security import hash_password, hash_token
+from app.auth.dependencies import get_optional_db
 from app.database import Base, get_db
 import app.models  # noqa: F401
 from app.main import app
@@ -34,6 +35,7 @@ def account_clients(monkeypatch):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_optional_db] = override_get_db
     monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://testserver")
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
 
