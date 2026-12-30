@@ -141,15 +141,17 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
 
 @router.get("/verify-email", response_class=HTMLResponse)
 def verification_form(token: str):
-    """Render a confirmation form; GET never consumes the one-time token."""
+    """Render a confirmation page; GET never consumes the one-time token."""
     safe_token = escape(token, quote=True)
     return HTMLResponse(
         "<!doctype html><html><head><meta charset='utf-8'><title>Verify ASTRA email</title>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'></head>"
         "<body><main><h1>Verify your ASTRA email</h1>"
         "<p>Press the button below to activate your account.</p>"
-        f"<form method='post' action='/auth/verify-email'><input type='hidden' name='token' value='{safe_token}'>"
-        "<button type='submit'>Verify email</button></form></main></body></html>"
+        "<button id='verify' type='button'>Verify email</button><p id='result' role='status'></p>"
+        f"<script>document.getElementById('verify').addEventListener('click',async()=>{{const r=await fetch('/auth/verify-email',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{token:'{safe_token}'}})}});document.getElementById('result').textContent=r.ok?'Email verified. You can now sign in.':'This link is invalid or has expired.';}});</script>"
+        "</main></body></html>",
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
 
 
