@@ -158,11 +158,25 @@
       if (csrfToken) {
         const body = { question };
         if (currentConversationId) body.conversation_id = currentConversationId;
-        const result = await request("/chat", {
-          method: "POST",
-          headers: { "X-CSRF-Token": csrfToken },
-          body: JSON.stringify(body)
-        });
+        let result;
+        try {
+          result = await request("/chat", {
+            method: "POST",
+            headers: { "X-CSRF-Token": csrfToken },
+            body: JSON.stringify(body)
+          });
+        } catch (error) {
+          // A conversation can become unavailable after logout/account changes
+          // or deletion. Start a fresh owned conversation rather than trapping
+          // the chat UI on a stale client-side identifier.
+          if (error.status !== 404 || !currentConversationId) throw error;
+          currentConversationId = null;
+          result = await request("/chat", {
+            method: "POST",
+            headers: { "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({ question })
+          });
+        }
         if (result.conversation_id) currentConversationId = result.conversation_id;
         return result;
       }
