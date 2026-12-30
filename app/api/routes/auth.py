@@ -24,7 +24,7 @@ from app.auth.email import (
 )
 from app.auth.security import hash_password, hash_token, new_token, verify_password
 from app.database import get_db
-from app.models.account import AuthToken, User, UserProfile, UserSession
+from app.models.account import AuthToken, SecurityAuditEvent, User, UserProfile, UserSession
 from app.schemas.auth import (
     LoginRequest,
     PasswordResetConfirmRequest,
@@ -54,6 +54,10 @@ def _send_password_reset_safely(recipient: str, token: str) -> None:
         send_password_reset_email(recipient, token)
     except EmailDeliveryError:
         logger.warning("ASTRA password-reset email delivery is unavailable.")
+
+
+def _record_security_event(db: Session, user_id, event_type: str) -> None:
+    db.add(SecurityAuditEvent(user_id=user_id, event_type=event_type, metadata_json={}))
 
 
 def _utcnow() -> datetime:
@@ -144,6 +148,7 @@ def register(payload: RegisterRequest, request: Request, background_tasks: Backg
     db.add(user)
     db.flush()
     db.add(UserProfile(user_id=user.id, display_name=payload.display_name))
+    _record_security_event(db, user.id, "account_registered")
     raw_token = _issue_auth_token(db, user, "email_verification", VERIFICATION_LIFETIME)
     db.commit()
     background_tasks.add_task(_send_verification_safely, user.email, raw_token)
@@ -183,6 +188,7 @@ def verify_email(payload: TokenRequest, db: Session = Depends(get_db)):
     token_record.consumed_at = now
     user.email_verified_at = now
     user.account_status = "active"
+    _record_security_event(db, user.id, "email_verified")
     db.commit()
     return {"message": "Email verified. You can now sign in to ASTRA."}
 
@@ -207,6 +213,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
         expires_at=_utcnow() + SESSION_LIFETIME,
     )
     db.add(session_record)
+    _record_security_event(db, user.id, "login_succeeded")
     db.commit()
     _set_session_cookie(response, raw_token)
     return {"user": _public_user(user, db)}
@@ -223,6 +230,7 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
         ))
         if session_record:
             session_record.revoked_at = _utcnow()
+            _record_security_event(db, session_record.user_id, "logout")
             db.commit()
     _clear_auth_cookies(response)
     return {"message": "Signed out."}
@@ -276,6 +284,7 @@ def confirm_password_reset(payload: PasswordResetConfirmRequest, db: Session = D
     now = _utcnow()
     token_record.consumed_at = now
     user.password_hash = hash_password(payload.new_password)
+    _record_security_event(db, user.id, "password_reset_completed")
     db.execute(
         update(UserSession)
         .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
