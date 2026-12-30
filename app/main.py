@@ -12,6 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.routes.chat import router as chat_router
 from app.api.routes.discovery import router as discovery_router
 from app.api.routes.auth import router as auth_router
+from app.api.routes.account_data import router as account_data_router
 from app.auth.dependencies import allowed_origins
 
 
@@ -29,6 +30,7 @@ app.add_middleware(
 app.include_router(discovery_router)
 app.include_router(chat_router)
 app.include_router(auth_router)
+app.include_router(account_data_router)
 
 
 @app.middleware("http")
