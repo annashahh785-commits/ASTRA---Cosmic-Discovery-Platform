@@ -1,5 +1,4 @@
 import logging
-import os
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -18,15 +17,8 @@ router = APIRouter()
 
 
 def _safe_error_detail(exc: Exception) -> str:
-    """Expose a redacted diagnostic to Swagger without exposing credentials."""
-    cause = exc.__cause__ or exc
-    message = str(cause)
-    for env_name in ("HUGGINGFACEHUB_API_TOKEN", "HF_TOKEN"):
-        secret = os.getenv(env_name)
-        if secret:
-            message = message.replace(secret, "[REDACTED]")
-    return f"{type(cause).__name__}: {message[:500]}"
-
+    """Return a stable public diagnostic without exposing provider internals."""
+    return "The upstream AI service could not complete the request."
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest):
@@ -37,8 +29,8 @@ def chat(request: ChatRequest):
     except InvestigationServiceError as exc:
         logger.exception("ASTRA investigation failed")
 
-        # Temporary actionable diagnostic: the public error no longer hides
-        # the underlying provider/runtime failure behind a generic 503.
+        # Keep provider details in server logs only; never return credentials or
+        # internal request diagnostics to browser clients.
         raise HTTPException(
             status_code=503,
             detail={
