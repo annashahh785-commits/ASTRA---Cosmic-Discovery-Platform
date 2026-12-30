@@ -234,7 +234,8 @@ def password_reset_form(token: str):
         "<form id='reset-form'><label>New password <input id='new-password' type='password' minlength='12' maxlength='128' required autocomplete='new-password'></label>"
         "<button type='submit'>Update password</button></form><p id='result' role='status'></p>"
         f"<script>document.getElementById('reset-form').addEventListener('submit',async(e)=>{{e.preventDefault();const r=await fetch('/auth/password-reset/confirm',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{token:'{safe_token}',new_password:document.getElementById('new-password').value}})}});document.getElementById('result').textContent=r.ok?'Password updated. You can now sign in.':'This link is invalid or expired, or the password did not meet the requirements.';}});</script>"
-        "</main></body></html>"
+        "</main></body></html>",
+        headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
 
 
