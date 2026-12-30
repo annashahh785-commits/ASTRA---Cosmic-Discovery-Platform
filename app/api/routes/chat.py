@@ -1,5 +1,6 @@
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -52,11 +53,13 @@ def _persist_chat_turn(
         db.add(conversation)
         db.flush()
 
+    turn_time = datetime.now(timezone.utc)
     db.add_all([
         Message(
             conversation_id=conversation.id,
             role="user",
             content=request.question,
+            created_at=turn_time,
         ),
         Message(
             conversation_id=conversation.id,
@@ -64,6 +67,7 @@ def _persist_chat_turn(
             content=response.answer,
             sources=[item.model_dump(mode="json") for item in response.sources],
             evidence=[item.model_dump(mode="json") for item in response.evidence],
+            created_at=turn_time + timedelta(microseconds=1),
         ),
     ])
     conversation.updated_at = datetime.now(timezone.utc)
@@ -107,7 +111,9 @@ def chat(
         result = investigate(payload.question)
         response = ChatResponse(**result)
         if user is not None:
-            _persist_chat_turn(db, user, payload, response)
+            if db is None:
+                raise HTTPException(status_code=503, detail="Account storage is temporarily unavailable.")
+            response.conversation_id = UUID(_persist_chat_turn(db, user, payload, response))
         return response
 
     except InvestigationServiceError as exc:
