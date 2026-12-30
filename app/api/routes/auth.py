@@ -304,7 +304,7 @@ def request_password_reset(payload: PasswordResetRequest, background_tasks: Back
 
 
 @router.post("/password-reset/confirm")
-def confirm_password_reset(payload: PasswordResetConfirmRequest, db: Session = Depends(get_db)):
+def confirm_password_reset(payload: PasswordResetConfirmRequest, response: Response, db: Session = Depends(get_db)):
     now = _utcnow()
     token_record = _consume_auth_token(db, payload.token, "password_reset", now)
     if token_record is None:
@@ -321,4 +321,5 @@ def confirm_password_reset(payload: PasswordResetConfirmRequest, db: Session = D
         .values(revoked_at=now)
     )
     db.commit()
+    _clear_auth_cookies(response)
     return {"message": "Password updated. Please sign in again."}
