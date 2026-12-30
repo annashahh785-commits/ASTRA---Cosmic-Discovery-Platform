@@ -54,3 +54,25 @@ def test_websocket_chat_rejects_invalid_payload_and_stays_connected(monkeypatch)
     assert error["type"] == "error"
     assert response["type"] == "response"
     assert response["data"]["answer"] == "ASTRA response"
+
+
+
+def test_provider_diagnostics_are_not_exposed_to_http_or_websocket_clients(monkeypatch):
+    from app.modules.mystery.service import InvestigationServiceError
+
+    def fail_with_secret(question):
+        raise InvestigationServiceError("provider-secret-value")
+
+    monkeypatch.setattr(chat_route, "investigate", fail_with_secret)
+
+    with TestClient(app) as client:
+        http_response = client.post("/chat", json={"question": "Explain black holes"})
+        with client.websocket_connect("/ws/chat") as websocket:
+            websocket.send_json({"question": "Explain black holes"})
+            ws_response = websocket.receive_json()
+
+    assert http_response.status_code == 503
+    assert "provider-secret-value" not in str(http_response.json())
+    assert http_response.json()["detail"]["diagnostic"] == "The upstream AI service could not complete the request."
+    assert ws_response["type"] == "error"
+    assert "provider-secret-value" not in str(ws_response)
