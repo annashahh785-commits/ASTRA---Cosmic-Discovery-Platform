@@ -7,8 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.auth.dependencies import get_optional_current_user, require_csrf
-from app.database import get_db
+from app.auth.dependencies import get_optional_current_user, get_optional_db, require_csrf
 from app.models.account import Conversation, Message, User
 from app.schemas.chat import ChatRequest, ChatResponse
 
@@ -85,7 +84,7 @@ def chat(
     payload: ChatRequest,
     http_request: Request,
     user: User | None = Depends(get_optional_current_user),
-    db: Session = Depends(get_db),
+    db: Session | None = Depends(get_optional_db),
 ):
     # Anonymous public chat remains available. Cookie-authenticated chat is
     # state-changing because it creates or updates private account data.
