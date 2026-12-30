@@ -10,17 +10,27 @@
     const timeout = setTimeout(() => controller.abort(), 18000);
     try {
       const response = await fetch(`${API_BASE}${path}`, {
-        ...options, signal: controller.signal,
+        ...options, signal: controller.signal, credentials: "include",
         headers: { "Content-Type": "application/json", ...(options.headers || {}) }
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.detail || `Backend returned ${response.status}`);
+      if (!response.ok) {
+        const error = new Error(data.detail || `Backend returned ${response.status}`);
+        error.status = response.status;
+        throw error;
+      }
       return data;
     } catch (error) {
       if (error.name === "AbortError") throw new Error("The ASTRA service took too long to respond. Please try again.");
       if (error instanceof TypeError) throw new Error("Cannot reach the ASTRA service. Check your internet connection and try again.");
       throw error;
     } finally { clearTimeout(timeout); }
+  }
+
+  function readCookie(name) {
+    const prefix = `${name}=`;
+    const entry = document.cookie.split("; ").find(item => item.startsWith(prefix));
+    return entry ? decodeURIComponent(entry.slice(prefix.length)) : "";
   }
 
   function websocketUnavailable(message) {
@@ -132,11 +142,31 @@
     });
   }
 
+  let currentConversationId = null;
+
   window.ASTRA_API = {
+    startNewConversation() {
+      currentConversationId = null;
+    },
     async discoveries(source = "all", limit = 12) {
       return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}`);
     },
     async investigate(question) {
+      // A readable CSRF cookie is issued by ASTRA's account flow. When present,
+      // use HTTP so authenticated turns can be persisted with the account.
+      const csrfToken = readCookie("astra_csrf");
+      if (csrfToken) {
+        const body = { question };
+        if (currentConversationId) body.conversation_id = currentConversationId;
+        const result = await request("/chat", {
+          method: "POST",
+          headers: { "X-CSRF-Token": csrfToken },
+          body: JSON.stringify(body)
+        });
+        if (result.conversation_id) currentConversationId = result.conversation_id;
+        return result;
+      }
+
       try {
         return await investigateRealtime(question);
       } catch (error) {
