@@ -128,6 +128,7 @@ def test_password_reset_revokes_existing_sessions(auth_client, monkeypatch):
     )
     request = client.post(
         "/auth/password-reset/request",
+        headers=_csrf_headers(csrf),
         json={"email": "reset@example.com"},
     )
     assert request.status_code == 202
@@ -168,9 +169,10 @@ def test_registration_requires_csrf_and_allowed_origin(auth_client):
 
 
 def test_password_reset_request_is_generic_for_unknown_email(auth_client):
-    client, _ = auth_client
+    client, csrf = auth_client
     response = client.post(
         "/auth/password-reset/request",
+        headers=_csrf_headers(_),
         json={"email": "not-registered@example.com"},
     )
     assert response.status_code == 202
