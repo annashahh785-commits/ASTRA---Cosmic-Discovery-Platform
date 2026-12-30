@@ -1,11 +1,9 @@
 """Cookie-based account authentication endpoints."""
 
 import logging
-import os
 import secrets
 from datetime import datetime, timedelta, timezone
 from html import escape
-from uuid import UUID
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse
@@ -200,7 +198,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
     if user.account_status != "active" or user.email_verified_at is None:
-        raise HTTPException(status_code=403, detail="Verify your email before signing in.")
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
 
     raw_token = new_token()
     session_record = UserSession(
