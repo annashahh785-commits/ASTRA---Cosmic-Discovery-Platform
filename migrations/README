@@ -1,0 +1,9 @@
+ASTRA database migrations.
+
+Create a revision after adding ORM models:
+    alembic revision --autogenerate -m "describe schema change"
+
+Apply migrations:
+    alembic upgrade head
+
+Always review generated migrations before applying them to a shared or production database.
