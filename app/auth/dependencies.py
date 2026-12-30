@@ -82,3 +82,31 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if user is None or user.account_status != "active" or user.email_verified_at is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
     return user
+
+
+def get_optional_current_user(request: Request, db: Session = Depends(get_db)) -> User | None:
+    """Return the signed-in user, or None for a genuinely anonymous request.
+
+    A missing session cookie is anonymous access. A present but invalid,
+    expired, revoked, or ineligible session is rejected rather than silently
+    downgraded to anonymous access.
+    """
+    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if not raw_token:
+        return None
+
+    session_record = db.scalar(
+        select(UserSession).where(
+            UserSession.token_hash == hash_token(raw_token),
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > datetime.now(timezone.utc),
+        )
+    )
+    if session_record is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
+    user = db.get(User, session_record.user_id)
+    if user is None or user.account_status != "active" or user.email_verified_at is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+    return user
+
