@@ -135,6 +135,11 @@ def test_password_reset_revokes_existing_sessions(auth_client, monkeypatch):
         json={"token": reset["token"], "new_password": "replacement-long-passphrase-456"},
     )
     assert confirm.status_code == 200
+    replay = client.post(
+        "/auth/password-reset/confirm",
+        json={"token": reset["token"], "new_password": "another-long-password-789"},
+    )
+    assert replay.status_code == 400
     assert client.get("/auth/me").status_code == 401
 
     new_login = client.post(
@@ -154,3 +159,14 @@ def test_registration_requires_csrf_and_allowed_origin(auth_client):
         json={"email": "blocked@example.com", "password": "a-long-unique-password-123"},
     )
     assert response.status_code == 403
+
+
+
+def test_password_reset_request_is_generic_for_unknown_email(auth_client):
+    client, _ = auth_client
+    response = client.post(
+        "/auth/password-reset/request",
+        json={"email": "not-registered@example.com"},
+    )
+    assert response.status_code == 202
+    assert response.json()["message"] == "If an eligible account exists, password reset instructions will be sent."
