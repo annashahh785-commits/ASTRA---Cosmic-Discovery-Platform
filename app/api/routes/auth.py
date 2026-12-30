@@ -220,6 +220,22 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return {"user": _public_user(user, db)}
 
 
+@router.get("/password-reset", response_class=HTMLResponse)
+def password_reset_form(token: str):
+    """Render the reset form; the token is consumed only on explicit submission."""
+    safe_token = escape(token, quote=True)
+    return HTMLResponse(
+        "<!doctype html><html><head><meta charset='utf-8'><title>Reset ASTRA password</title>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'></head>"
+        "<body><main><h1>Choose a new password</h1>"
+        "<p>Use at least 12 characters. Your other active sessions will be signed out.</p>"
+        "<form id='reset-form'><label>New password <input id='new-password' type='password' minlength='12' maxlength='128' required autocomplete='new-password'></label>"
+        "<button type='submit'>Update password</button></form><p id='result' role='status'></p>"
+        f"<script>document.getElementById('reset-form').addEventListener('submit',async(e)=>{{e.preventDefault();const r=await fetch('/auth/password-reset/confirm',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{token:'{safe_token}',new_password:document.getElementById('new-password').value}})}});document.getElementById('result').textContent=r.ok?'Password updated. You can now sign in.':'This link is invalid or expired, or the password did not meet the requirements.';}});</script>"
+        "</main></body></html>"
+    )
+
+
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
 def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == payload.email))
