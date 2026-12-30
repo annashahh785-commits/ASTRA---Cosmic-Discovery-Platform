@@ -3,19 +3,26 @@
 import uuid
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import JSONResponse
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import get_current_user, require_csrf
 from app.database import get_db
 from app.models.account import (
+    AuthToken,
+    ConsentRecord,
     Conversation,
     Message,
+    PrivacyRequest,
+    SecurityAuditEvent,
     SavedDiscovery,
     SavedEvent,
     User,
+    UserProfile,
+    UserSession,
     UserPreference,
 )
 from app.schemas.account_data import (
@@ -24,6 +31,7 @@ from app.schemas.account_data import (
     PreferencesUpdate,
     SavedDiscoveryCreate,
     SavedEventCreate,
+    AccountDeletionRequest,
 )
 
 router = APIRouter(prefix="/account", tags=["account data"])
@@ -269,4 +277,87 @@ def delete_conversation(
     conversation = _owned_or_404(db, Conversation, conversation_id, user.id)
     db.delete(conversation)
     db.commit()
+    return None
+
+
+
+@router.get("/privacy/export")
+def export_personal_data(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return a portable JSON copy of account-owned data without credentials."""
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
+    preferences = db.scalar(select(UserPreference).where(UserPreference.user_id == user.id))
+    discoveries = db.scalars(select(SavedDiscovery).where(SavedDiscovery.user_id == user.id)).all()
+    events = db.scalars(select(SavedEvent).where(SavedEvent.user_id == user.id)).all()
+    conversations = db.scalars(
+        select(Conversation).where(Conversation.user_id == user.id)
+        .order_by(Conversation.created_at.asc())
+    ).all()
+    conversation_ids = [item.id for item in conversations]
+    messages = db.scalars(
+        select(Message).where(Message.conversation_id.in_(conversation_ids))
+        .order_by(Message.created_at.asc(), Message.id.asc())
+    ).all() if conversation_ids else []
+
+    export = {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "format_version": 1,
+        "account": {
+            "id": str(user.id),
+            "email": user.email,
+            "email_verified_at": user.email_verified_at.isoformat() if user.email_verified_at else None,
+            "created_at": user.created_at.isoformat(),
+            "display_name": profile.display_name if profile else None,
+        },
+        "preferences": preferences.settings if preferences else {},
+        "saved_discoveries": [_discovery_dict(item) for item in discoveries],
+        "saved_events": [_event_dict(item) for item in events],
+        "conversations": [{
+            "id": str(item.id),
+            "title": item.title,
+            "created_at": item.created_at.isoformat(),
+            "updated_at": item.updated_at.isoformat(),
+            "messages": [_message_dict(message) for message in messages if message.conversation_id == item.id],
+        } for item in conversations],
+    }
+    return JSONResponse(
+        content=export,
+        headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="astra-personal-data.json"'},
+    )
+
+
+@router.post("/delete", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def delete_account(
+    payload: AccountDeletionRequest,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently remove an account after password re-authentication."""
+    from app.auth.security import verify_password
+
+    if payload.confirmation != "DELETE MY ACCOUNT" or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=403, detail="Account deletion confirmation failed.")
+
+    conversation_ids = select(Conversation.id).where(Conversation.user_id == user.id)
+    db.execute(delete(Message).where(Message.conversation_id.in_(conversation_ids)))
+    for model in (
+        UserSession,
+        AuthToken,
+        SavedDiscovery,
+        SavedEvent,
+        UserPreference,
+        UserProfile,
+        PrivacyRequest,
+        ConsentRecord,
+        SecurityAuditEvent,
+    ):
+        db.execute(delete(model).where(model.user_id == user.id))
+    db.delete(user)
+    db.commit()
+
+    response.delete_cookie("astra_session", path="/", httponly=True)
+    response.delete_cookie("astra_csrf", path="/", httponly=False)
     return None
