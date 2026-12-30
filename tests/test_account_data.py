@@ -202,3 +202,66 @@ def test_account_deletion_requires_reauthentication_and_removes_access(account_c
     assert deleted.status_code == 204
     assert first.get("/auth/me").status_code == 401
     assert second.get("/auth/me").status_code == 200
+
+def test_http_chat_persists_only_authenticated_owner_turns(account_clients, monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.api.routes import chat as chat_route
+
+    first, second = account_clients
+    provider_calls = []
+
+    def fake_investigate(question):
+        provider_calls.append(question)
+        return {
+            "answer": f"Evidence-based answer: {question}",
+            "sources": [{"organization": "NASA", "title": "APOD", "url": "https://apod.nasa.gov/"}],
+            "evidence": [{"content": "A scientific evidence excerpt", "source": "NASA", "url": "https://nasa.gov/"}],
+        }
+
+    monkeypatch.setattr(chat_route, "investigate", fake_investigate)
+
+    # Public chat stays available without a session and does not create account data.
+    with TestClient(app) as anonymous:
+        public_response = anonymous.post("/chat", json={"question": "Explain black holes"})
+    assert public_response.status_code == 200
+    assert public_response.json()["answer"] == "Evidence-based answer: Explain black holes"
+    assert first.get("/account/conversations").json()["items"] == []
+
+    # A signed-in user gets a conversation automatically on the first HTTP turn.
+    saved_response = first.post("/chat", json={"question": "Explain neutron stars"})
+    assert saved_response.status_code == 200
+    conversations = first.get("/account/conversations").json()["items"]
+    assert len(conversations) == 1
+    conversation_id = conversations[0]["id"]
+    detail = first.get(f"/account/conversations/{conversation_id}").json()
+    assert [item["role"] for item in detail["messages"]] == ["user", "assistant"]
+    assert detail["messages"][0]["content"] == "Explain neutron stars"
+    assert detail["messages"][1]["content"] == "Evidence-based answer: Explain neutron stars"
+    assert detail["messages"][1]["sources"][0]["organization"] == "NASA"
+    assert detail["messages"][1]["evidence"][0]["source"] == "NASA"
+
+    # Another account cannot append to this conversation; reject before AI work.
+    calls_before = list(provider_calls)
+    foreign = second.post(
+        "/chat",
+        json={"question": "Tell me about this private conversation", "conversation_id": conversation_id},
+    )
+    assert foreign.status_code == 404
+    assert provider_calls == calls_before
+    assert second.get("/account/conversations").json()["items"] == []
+
+
+def test_http_chat_rejects_invalid_session_cookie_instead_of_falling_back_to_public(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app.api.routes import chat as chat_route
+
+    monkeypatch.setattr(
+        chat_route,
+        "investigate",
+        lambda question: {"answer": "Should not run", "sources": [], "evidence": []},
+    )
+    with TestClient(app) as client:
+        client.cookies.set("astra_session", "invalid-session-cookie")
+        response = client.post("/chat", json={"question": "Explain black holes"})
+    assert response.status_code == 401
+
