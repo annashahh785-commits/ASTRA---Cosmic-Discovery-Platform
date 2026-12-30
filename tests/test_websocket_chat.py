@@ -76,3 +76,18 @@ def test_provider_diagnostics_are_not_exposed_to_http_or_websocket_clients(monke
     assert http_response.json()["detail"]["diagnostic"] == "The upstream AI service could not complete the request."
     assert ws_response["type"] == "error"
     assert "provider-secret-value" not in str(ws_response)
+
+def test_websocket_rejects_untrusted_origin_when_session_cookie_is_present():
+    from fastapi import WebSocketDisconnect
+
+    with TestClient(app) as client:
+        client.cookies.set("astra_session", "browser-session-cookie")
+        try:
+            with client.websocket_connect(
+                "/ws/chat",
+                headers={"origin": "https://untrusted.example"},
+            ):
+                raise AssertionError("Untrusted cookie-bearing WebSocket was accepted.")
+        except WebSocketDisconnect as exc:
+            assert exc.code == 4403
+\n
