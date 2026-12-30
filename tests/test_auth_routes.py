@@ -69,6 +69,10 @@ def test_register_verify_login_me_logout(auth_client, monkeypatch):
     assert response.status_code == 202
     assert sent["recipient"] == "scientist@example.com"
 
+    verify_page = client.get("/auth/verify-email", params={"token": sent["token"]})
+    assert verify_page.status_code == 200
+    assert verify_page.headers["cache-control"] == "no-store"
+
     verify = client.post("/auth/verify-email", json={"token": sent["token"]})
     assert verify.status_code == 200
 
@@ -139,3 +143,14 @@ def test_password_reset_revokes_existing_sessions(auth_client, monkeypatch):
         json={"email": "reset@example.com", "password": "replacement-long-passphrase-456"},
     )
     assert new_login.status_code == 200
+
+
+
+def test_registration_requires_csrf_and_allowed_origin(auth_client):
+    client, _ = auth_client
+    response = client.post(
+        "/auth/register",
+        headers={"Origin": "https://untrusted.example"},
+        json={"email": "blocked@example.com", "password": "a-long-unique-password-123"},
+    )
+    assert response.status_code == 403
