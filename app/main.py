@@ -1,3 +1,4 @@
+import os
 import re
 import time
 from datetime import datetime, timezone
@@ -22,13 +23,24 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(allowed_origins()),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type", "X-CSRF-Token"],
 )
 
 app.include_router(discovery_router)
 app.include_router(chat_router)
 app.include_router(auth_router)
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    if os.getenv("ASTRA_ENVIRONMENT", "development").lower() == "production":
+        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    return response
 
 
 @app.get("/health")
