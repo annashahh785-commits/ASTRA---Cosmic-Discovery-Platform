@@ -90,7 +90,13 @@ def get_optional_db(request: Request):
     if not request.cookies.get(SESSION_COOKIE_NAME):
         yield None
         return
-    yield from get_db()
+    try:
+        yield from get_db()
+    except RuntimeError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required.",
+        ) from exc
 
 
 def get_optional_current_user(
