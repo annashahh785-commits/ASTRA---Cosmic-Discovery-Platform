@@ -133,7 +133,7 @@ def register(payload: RegisterRequest, request: Request, background_tasks: Backg
     require_csrf(request)
     existing = db.scalar(select(User).where(User.email == payload.email))
     if existing is not None:
-        if existing.account_status == "pending_verification":
+        if existing.account_status == "pending_verification" and verify_password(payload.password, existing.password_hash):
             raw_token = _issue_auth_token(db, existing, "email_verification", VERIFICATION_LIFETIME)
             db.commit()
             background_tasks.add_task(_send_verification_safely, existing.email, raw_token)
