@@ -294,7 +294,8 @@ def password_reset_form(token: str):
 
 
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
-def request_password_reset(payload: PasswordResetRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+def request_password_reset(payload: PasswordResetRequest, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    require_csrf(request)
     user = db.scalar(select(User).where(User.email == payload.email))
     if email_delivery_configured() and user is not None and user.account_status == "active" and user.email_verified_at is not None:
         raw_token = _issue_auth_token(db, user, "password_reset", RESET_LIFETIME)
