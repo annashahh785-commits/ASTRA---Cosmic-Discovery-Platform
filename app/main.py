@@ -17,8 +17,7 @@ from app.auth.dependencies import allowed_origins
 
 app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
 
-# Keep local development origins available. In production the frontend
-# and API are served from the same origin, so browser CORS is not required.
+# Allow local development and explicitly configured production frontend origins.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=sorted(allowed_origins()),
