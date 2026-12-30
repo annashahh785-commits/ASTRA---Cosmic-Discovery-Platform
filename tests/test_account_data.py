@@ -243,6 +243,17 @@ def test_http_chat_persists_only_authenticated_owner_turns(account_clients, monk
     assert detail["messages"][1]["sources"][0]["organization"] == "NASA"
     assert detail["messages"][1]["evidence"][0]["source"] == "NASA"
 
+    continued = first.post(
+        "/chat",
+        json={"question": "How do neutron stars form?", "conversation_id": conversation_id},
+    )
+    assert continued.status_code == 200
+    assert continued.json()["conversation_id"] == conversation_id
+    continued_detail = first.get(f"/account/conversations/{conversation_id}").json()
+    assert [item["role"] for item in continued_detail["messages"]] == [
+        "user", "assistant", "user", "assistant"
+    ]
+
     # Another account cannot append to this conversation; reject before AI work.
     calls_before = list(provider_calls)
     foreign = second.post(
