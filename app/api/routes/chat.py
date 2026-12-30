@@ -97,6 +97,9 @@ def chat(
     elif payload.conversation_id is not None:
         raise HTTPException(status_code=401, detail="Authentication required.")
 
+    if user is not None and db is None:
+        raise HTTPException(status_code=503, detail="Account storage is temporarily unavailable.")
+
     if user is not None and payload.conversation_id is not None:
         owned = db.scalar(
             select(Conversation.id).where(
