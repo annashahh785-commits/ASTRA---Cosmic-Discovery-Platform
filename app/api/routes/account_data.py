@@ -348,6 +348,7 @@ def delete_account(
         AuthToken,
         SavedDiscovery,
         SavedEvent,
+        Conversation,
         UserPreference,
         UserProfile,
         PrivacyRequest,
