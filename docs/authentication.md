@@ -40,7 +40,7 @@ The feature branch contains a backend-first, cookie-based account flow:
 - `SESSION_COOKIE_SAMESITE`: use `none` only when frontend and API are cross-site; this requires Secure cookies. Prefer same-site deployment/proxying where possible.
 - `SESSION_COOKIE_DOMAIN`: normally leave unset to keep the cookie host-only.
 
-The frontend currently has no account screens/API integration. Public discovery and chat remain usable without an account. The account data endpoints are backend foundations and are not yet wired into the browser UI.
+The frontend does not yet expose account registration, login, profile, or history screens. Public discovery and chat remain usable without an account. The browser API adapter uses HTTP chat when the CSRF cookie is present, allowing verified signed-in sessions to persist turns automatically; it retains the existing WebSocket path for clients without the account CSRF cookie. The first authenticated HTTP turn creates a conversation, and subsequent turns can append using the returned `conversation_id`. WebSocket-origin validation and authenticated WebSocket persistence remain pending.
 
 ## Production gates
 
@@ -71,4 +71,4 @@ All endpoints below require a verified signed-in account. Every query is scoped 
 
 Discovery URLs are restricted to HTTPS NASA/ESA domains, snapshots and messages have size limits, and preference keys/types are allowlisted. The export intentionally excludes password hashes, session tokens, and internal security records. Account deletion requires the exact confirmation phrase `DELETE MY ACCOUNT` plus the current password; it removes owned records and clears browser cookies.
 
-Conversation APIs currently provide explicit persistence operations. The public `/chat` and `/ws/chat` handlers do not yet automatically create or append to these conversations, and the frontend does not yet expose account history controls.
+The HTTP `/chat` handler now automatically saves authenticated turns, including source and evidence metadata, and returns the conversation ID. Anonymous HTTP chat remains database-independent. The WebSocket handler still serves the existing real-time public flow and does not yet persist authenticated turns; authenticated WebSocket origin validation is the next backend step. Account history controls and the broader account screens are not yet wired into the browser UI.
