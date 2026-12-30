@@ -118,6 +118,15 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     require_csrf(request)
     existing = db.scalar(select(User).where(User.email == payload.email))
     if existing is not None:
+        if existing.account_status == "pending_verification":
+            raw_token = _issue_auth_token(db, existing, "email_verification", VERIFICATION_LIFETIME)
+            try:
+                send_verification_email(existing.email, raw_token)
+            except EmailDeliveryError as exc:
+                db.rollback()
+                logger.warning("ASTRA registration email delivery is not configured or unavailable.")
+                raise HTTPException(status_code=503, detail="Account email delivery is temporarily unavailable.") from exc
+            db.commit()
         return {"message": "If registration can proceed, verification instructions will be sent."}
 
     user = User(
