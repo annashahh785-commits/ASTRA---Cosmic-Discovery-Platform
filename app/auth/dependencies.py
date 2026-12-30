@@ -3,7 +3,6 @@
 import hmac
 import os
 from datetime import datetime, timezone
-from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request, status
 from sqlalchemy import select
@@ -21,12 +20,13 @@ CSRF_HEADER_NAME = "x-csrf-token"
 def allowed_origins() -> set[str]:
     configured = os.getenv("ASTRA_ALLOWED_ORIGINS", "")
     origins = {item.strip().rstrip("/") for item in configured.split(",") if item.strip()}
-    origins.update({
-        "http://localhost:5501",
-        "http://127.0.0.1:5501",
-        "http://localhost:8765",
-        "http://127.0.0.1:8765",
-    })
+    if os.getenv("ASTRA_ENVIRONMENT", "development").lower() != "production":
+        origins.update({
+            "http://localhost:5501",
+            "http://127.0.0.1:5501",
+            "http://localhost:8765",
+            "http://127.0.0.1:8765",
+        })
     return origins
 
 
