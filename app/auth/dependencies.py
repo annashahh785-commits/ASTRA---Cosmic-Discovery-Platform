@@ -68,6 +68,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if not raw_token:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
 
+    if db is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
     session_record = db.scalar(
         select(UserSession).where(
             UserSession.token_hash == hash_token(raw_token),
@@ -84,7 +87,21 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     return user
 
 
-def get_optional_current_user(request: Request, db: Session = Depends(get_db)) -> User | None:
+def get_optional_db(request: Request):
+    """Open a DB session only when a session cookie is presented.
+
+    This preserves anonymous public chat when DATABASE_URL is not configured.
+    """
+    if not request.cookies.get(SESSION_COOKIE_NAME):
+        yield None
+        return
+    yield from get_db()
+
+
+def get_optional_current_user(
+    request: Request,
+    db: Session | None = Depends(get_optional_db),
+) -> User | None:
     """Return the signed-in user, or None for a genuinely anonymous request.
 
     A missing session cookie is anonymous access. A present but invalid,
