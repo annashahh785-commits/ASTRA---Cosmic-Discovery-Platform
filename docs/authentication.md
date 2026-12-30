@@ -25,6 +25,7 @@ The feature branch contains a backend-first, cookie-based account flow:
 | POST | `/auth/logout` | Revoke session |
 | GET | `/auth/me` | Current account |
 | POST | `/auth/password-reset/request` | Request reset (generic response) |
+| GET | `/auth/password-reset?token=...` | Render password reset form |
 | POST | `/auth/password-reset/confirm` | Set new password and revoke sessions |
 
 ## Required environment
