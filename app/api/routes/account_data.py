@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_current_user
+from app.auth.dependencies import get_current_user, require_csrf
 from app.database import get_db
 from app.models.account import (
     Conversation,
@@ -73,7 +73,7 @@ def list_saved_discoveries(
     return {"items": [_discovery_dict(row) for row in rows]}
 
 
-@router.post("/discoveries", status_code=status.HTTP_201_CREATED)
+@router.post("/discoveries", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
 def save_discovery(
     payload: SavedDiscoveryCreate,
     user: User = Depends(get_current_user),
@@ -104,7 +104,7 @@ def save_discovery(
     return {"item": _discovery_dict(item), "already_saved": False}
 
 
-@router.delete("/discoveries/{discovery_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/discoveries/{discovery_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
 def delete_saved_discovery(
     discovery_id: uuid.UUID,
     user: User = Depends(get_current_user),
@@ -129,7 +129,7 @@ def list_saved_events(
     return {"items": [_event_dict(row) for row in rows]}
 
 
-@router.post("/events", status_code=status.HTTP_201_CREATED)
+@router.post("/events", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
 def save_event(
     payload: SavedEventCreate,
     user: User = Depends(get_current_user),
@@ -160,7 +160,7 @@ def save_event(
     return {"item": _event_dict(item), "already_saved": False}
 
 
-@router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
 def delete_saved_event(
     event_id: uuid.UUID,
     user: User = Depends(get_current_user),
@@ -178,7 +178,7 @@ def get_preferences(user: User = Depends(get_current_user), db: Session = Depend
     return {"settings": record.settings if record else {}, "schema_version": record.schema_version if record else 1}
 
 
-@router.put("/preferences")
+@router.put("/preferences", dependencies=[Depends(require_csrf)])
 def update_preferences(
     payload: PreferencesUpdate,
     user: User = Depends(get_current_user),
@@ -211,7 +211,7 @@ def list_conversations(
     } for row in rows]}
 
 
-@router.post("/conversations", status_code=status.HTTP_201_CREATED)
+@router.post("/conversations", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
 def create_conversation(
     payload: ConversationCreate,
     user: User = Depends(get_current_user),
@@ -242,7 +242,7 @@ def get_conversation(
     }
 
 
-@router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED)
+@router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
 def add_conversation_message(
     conversation_id: uuid.UUID,
     payload: MessageCreate,
@@ -260,7 +260,7 @@ def add_conversation_message(
     return {"message": _message_dict(message)}
 
 
-@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
 def delete_conversation(
     conversation_id: uuid.UUID,
     user: User = Depends(get_current_user),
