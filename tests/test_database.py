@@ -1,7 +1,7 @@
 """Tests for ASTRA's SQLAlchemy database foundation."""
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 
 from app.database.base import Base
 from app.database.session import build_engine, get_database_url
@@ -34,3 +34,26 @@ def test_engine_connects_and_executes_sqlite_test_database():
 
 def test_base_is_sqlalchemy_declarative_base():
     assert hasattr(Base, "metadata")
+
+
+def test_all_account_models_create_tables_in_isolated_sqlite_database():
+    engine = build_engine("sqlite+pysqlite:///:memory:")
+    try:
+        Base.metadata.create_all(engine)
+        table_names = set(inspect(engine).get_table_names())
+        assert table_names == {
+            "users",
+            "user_profiles",
+            "user_sessions",
+            "auth_tokens",
+            "saved_discoveries",
+            "saved_events",
+            "conversations",
+            "messages",
+            "user_preferences",
+            "privacy_requests",
+            "consent_records",
+            "security_audit_events",
+        }
+    finally:
+        engine.dispose()
