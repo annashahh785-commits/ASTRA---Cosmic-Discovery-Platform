@@ -18,6 +18,7 @@ from app.auth.dependencies import (
     require_csrf,
 )
 from app.auth.email import (
+    email_delivery_configured,
     send_password_reset_email,
     send_verification_email,
 )
@@ -131,6 +132,8 @@ def issue_csrf_token(response: Response):
 @router.post("/register", status_code=status.HTTP_202_ACCEPTED)
 def register(payload: RegisterRequest, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     require_csrf(request)
+    if not email_delivery_configured():
+        raise HTTPException(status_code=503, detail="Account email is not configured yet.")
     existing = db.scalar(select(User).where(User.email == payload.email))
     if existing is not None:
         if existing.account_status == "pending_verification" and verify_password(payload.password, existing.password_hash):
@@ -268,7 +271,7 @@ def password_reset_form(token: str):
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
 def request_password_reset(payload: PasswordResetRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == payload.email))
-    if user is not None and user.account_status == "active" and user.email_verified_at is not None:
+    if email_delivery_configured() and user is not None and user.account_status == "active" and user.email_verified_at is not None:
         raw_token = _issue_auth_token(db, user, "password_reset", RESET_LIFETIME)
         db.commit()
         background_tasks.add_task(_send_password_reset_safely, user.email, raw_token)
