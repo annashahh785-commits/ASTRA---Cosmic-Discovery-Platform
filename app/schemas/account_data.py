@@ -95,3 +95,8 @@ class MessageCreate(BaseModel):
         if len(json.dumps(metadata, ensure_ascii=False, default=str)) > 20000:
             raise ValueError("Message metadata is too large.")
         return self
+
+
+class AccountDeletionRequest(BaseModel):
+    password: str = Field(min_length=1, max_length=128)
+    confirmation: Literal["DELETE MY ACCOUNT"]
