@@ -1,0 +1,141 @@
+"""Integration tests for the browser account flow using isolated SQLite."""
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+import app.models  # noqa: F401
+from app.main import app
+
+
+@pytest.fixture
+def auth_client(monkeypatch):
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+
+    def override_get_db():
+        db = TestingSessionLocal()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    app.dependency_overrides[get_db] = override_get_db
+    monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://testserver")
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    monkeypatch.setenv("SESSION_COOKIE_SAMESITE", "lax")
+
+    with TestClient(app) as client:
+        csrf = client.get("/auth/csrf").json()["csrf_token"]
+        yield client, csrf
+
+    app.dependency_overrides.clear()
+    Base.metadata.drop_all(engine)
+    engine.dispose()
+
+
+def _csrf_headers(token):
+    return {"Origin": "http://testserver", "X-CSRF-Token": token}
+
+
+def test_register_verify_login_me_logout(auth_client, monkeypatch):
+    from app.api.routes import auth as auth_routes
+
+    client, csrf = auth_client
+    sent = {}
+    monkeypatch.setattr(
+        auth_routes,
+        "send_verification_email",
+        lambda recipient, token: sent.update(recipient=recipient, token=token),
+    )
+
+    response = client.post(
+        "/auth/register",
+        headers=_csrf_headers(csrf),
+        json={
+            "email": "Scientist@example.com",
+            "password": "a-very-long-unique-passphrase",
+            "display_name": "Scientist",
+        },
+    )
+    assert response.status_code == 202
+    assert sent["recipient"] == "scientist@example.com"
+
+    verify = client.post("/auth/verify-email", json={"token": sent["token"]})
+    assert verify.status_code == 200
+
+    login = client.post(
+        "/auth/login",
+        headers=_csrf_headers(csrf),
+        json={"email": "SCIENTIST@example.com", "password": "a-very-long-unique-passphrase"},
+    )
+    assert login.status_code == 200
+    assert login.json()["user"]["display_name"] == "Scientist"
+    assert "astra_session" in client.cookies
+
+    current = client.get("/auth/me")
+    assert current.status_code == 200
+    assert current.json()["user"]["email"] == "scientist@example.com"
+
+    logout = client.post("/auth/logout", headers=_csrf_headers(csrf))
+    assert logout.status_code == 200
+    assert client.get("/auth/me").status_code == 401
+
+
+def test_password_reset_revokes_existing_sessions(auth_client, monkeypatch):
+    from app.api.routes import auth as auth_routes
+
+    client, csrf = auth_client
+    verification = {}
+    monkeypatch.setattr(
+        auth_routes,
+        "send_verification_email",
+        lambda recipient, token: verification.update(token=token),
+    )
+    client.post(
+        "/auth/register",
+        headers=_csrf_headers(csrf),
+        json={"email": "reset@example.com", "password": "initial-long-passphrase-123"},
+    )
+    client.post("/auth/verify-email", json={"token": verification["token"]})
+    client.post(
+        "/auth/login",
+        headers=_csrf_headers(csrf),
+        json={"email": "reset@example.com", "password": "initial-long-passphrase-123"},
+    )
+    assert client.get("/auth/me").status_code == 200
+
+    reset = {}
+    monkeypatch.setattr(
+        auth_routes,
+        "send_password_reset_email",
+        lambda recipient, token: reset.update(token=token),
+    )
+    request = client.post(
+        "/auth/password-reset/request",
+        json={"email": "reset@example.com"},
+    )
+    assert request.status_code == 202
+    assert "If an eligible account exists" in request.json()["message"]
+
+    confirm = client.post(
+        "/auth/password-reset/confirm",
+        json={"token": reset["token"], "new_password": "replacement-long-passphrase-456"},
+    )
+    assert confirm.status_code == 200
+    assert client.get("/auth/me").status_code == 401
+
+    new_login = client.post(
+        "/auth/login",
+        headers=_csrf_headers(csrf),
+        json={"email": "reset@example.com", "password": "replacement-long-passphrase-456"},
+    )
+    assert new_login.status_code == 200
