@@ -1,0 +1,258 @@
+"""Cookie-based account authentication endpoints."""
+
+import logging
+import os
+import secrets
+from datetime import datetime, timedelta, timezone
+from html import escape
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import HTMLResponse
+from sqlalchemy import select, update
+from sqlalchemy.orm import Session
+
+from app.auth.dependencies import (
+    CSRF_COOKIE_NAME,
+    SESSION_COOKIE_NAME,
+    cookie_settings,
+    get_current_user,
+    require_csrf,
+)
+from app.auth.email import (
+    EmailDeliveryError,
+    send_password_reset_email,
+    send_verification_email,
+)
+from app.auth.security import hash_password, hash_token, new_token, verify_password
+from app.database import get_db
+from app.models.account import AuthToken, User, UserProfile, UserSession
+from app.schemas.auth import (
+    LoginRequest,
+    PasswordResetConfirmRequest,
+    PasswordResetRequest,
+    RegisterRequest,
+    TokenRequest,
+)
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/auth", tags=["authentication"])
+
+SESSION_LIFETIME = timedelta(days=14)
+VERIFICATION_LIFETIME = timedelta(hours=24)
+RESET_LIFETIME = timedelta(minutes=30)
+GENERIC_RESET_MESSAGE = "If an eligible account exists, password reset instructions will be sent."
+
+
+def _utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _issue_auth_token(db: Session, user: User, purpose: str, lifetime: timedelta) -> str:
+    now = _utcnow()
+    db.execute(
+        update(AuthToken)
+        .where(
+            AuthToken.user_id == user.id,
+            AuthToken.purpose == purpose,
+            AuthToken.consumed_at.is_(None),
+        )
+        .values(consumed_at=now)
+    )
+    raw_token = new_token()
+    db.add(AuthToken(
+        user_id=user.id,
+        purpose=purpose,
+        token_hash=hash_token(raw_token),
+        expires_at=now + lifetime,
+    ))
+    return raw_token
+
+
+def _set_session_cookie(response: Response, raw_token: str) -> None:
+    response.set_cookie(
+        key=SESSION_COOKIE_NAME,
+        value=raw_token,
+        max_age=int(SESSION_LIFETIME.total_seconds()),
+        **cookie_settings(),
+    )
+
+
+def _clear_auth_cookies(response: Response) -> None:
+    settings = cookie_settings()
+    response.delete_cookie(SESSION_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=True, samesite=settings["samesite"])
+    response.delete_cookie(CSRF_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=False, samesite=settings["samesite"])
+
+
+def _public_user(user: User) -> dict:
+    return {
+        "id": str(user.id),
+        "email": user.email,
+        "display_name": user.profile.display_name if user.profile else None,
+        "email_verified": user.email_verified_at is not None,
+        "created_at": user.created_at.isoformat(),
+    }
+
+
+@router.get("/csrf")
+def issue_csrf_token(response: Response):
+    """Issue a readable double-submit CSRF cookie for browser clients."""
+    token = secrets.token_urlsafe(32)
+    settings = cookie_settings()
+    response.set_cookie(
+        key=CSRF_COOKIE_NAME,
+        value=token,
+        max_age=60 * 60 * 12,
+        secure=settings["secure"],
+        httponly=False,
+        samesite=settings["samesite"],
+        path="/",
+        domain=settings.get("domain"),
+    )
+    return {"csrf_token": token}
+
+
+@router.post("/register", status_code=status.HTTP_202_ACCEPTED)
+def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+    require_csrf(request)
+    existing = db.scalar(select(User).where(User.email == payload.email))
+    if existing is not None:
+        return {"message": "If registration can proceed, verification instructions will be sent."}
+
+    user = User(
+        email=payload.email,
+        password_hash=hash_password(payload.password),
+        account_status="pending_verification",
+    )
+    db.add(user)
+    db.flush()
+    db.add(UserProfile(user_id=user.id, display_name=payload.display_name))
+    raw_token = _issue_auth_token(db, user, "email_verification", VERIFICATION_LIFETIME)
+    try:
+        send_verification_email(user.email, raw_token)
+    except EmailDeliveryError as exc:
+        db.rollback()
+        logger.warning("ASTRA registration email delivery is not configured or unavailable.")
+        raise HTTPException(status_code=503, detail="Account email delivery is temporarily unavailable.") from exc
+    db.commit()
+    return {"message": "If registration can proceed, verification instructions will be sent."}
+
+
+@router.get("/verify-email", response_class=HTMLResponse)
+def verification_form(token: str):
+    """Render a confirmation form; GET never consumes the one-time token."""
+    safe_token = escape(token, quote=True)
+    return HTMLResponse(
+        "<!doctype html><html><head><meta charset='utf-8'><title>Verify ASTRA email</title>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'></head>"
+        "<body><main><h1>Verify your ASTRA email</h1>"
+        "<p>Press the button below to activate your account.</p>"
+        f"<form method='post' action='/auth/verify-email'><input type='hidden' name='token' value='{safe_token}'>"
+        "<button type='submit'>Verify email</button></form></main></body></html>"
+    )
+
+
+@router.post("/verify-email")
+def verify_email(payload: TokenRequest, db: Session = Depends(get_db)):
+    token_record = db.scalar(select(AuthToken).where(
+        AuthToken.token_hash == hash_token(payload.token),
+        AuthToken.purpose == "email_verification",
+        AuthToken.consumed_at.is_(None),
+        AuthToken.expires_at > _utcnow(),
+    ))
+    if token_record is None:
+        raise HTTPException(status_code=400, detail="This verification link is invalid or has expired.")
+    user = db.get(User, token_record.user_id)
+    if user is None or user.account_status != "pending_verification":
+        raise HTTPException(status_code=400, detail="This verification link is invalid or has expired.")
+    now = _utcnow()
+    token_record.consumed_at = now
+    user.email_verified_at = now
+    user.account_status = "active"
+    db.commit()
+    return {"message": "Email verified. You can now sign in to ASTRA."}
+
+
+@router.post("/login")
+def login(payload: LoginRequest, request: Request, response: Response, db: Session = Depends(get_db)):
+    require_csrf(request)
+    user = db.scalar(select(User).where(User.email == payload.email))
+    # Run a password verification even for unknown addresses to reduce timing differences.
+    if user is None:
+        verify_password(payload.password, "$argon2id$v=19$m=65536,t=3,p=4$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    if not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="Email or password is incorrect.")
+    if user.account_status != "active" or user.email_verified_at is None:
+        raise HTTPException(status_code=403, detail="Verify your email before signing in.")
+
+    raw_token = new_token()
+    session_record = UserSession(
+        user_id=user.id,
+        token_hash=hash_token(raw_token),
+        expires_at=_utcnow() + SESSION_LIFETIME,
+    )
+    db.add(session_record)
+    db.commit()
+    _set_session_cookie(response, raw_token)
+    return {"user": _public_user(user)}
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response, db: Session = Depends(get_db)):
+    require_csrf(request)
+    raw_token = request.cookies.get(SESSION_COOKIE_NAME)
+    if raw_token:
+        session_record = db.scalar(select(UserSession).where(
+            UserSession.token_hash == hash_token(raw_token),
+            UserSession.revoked_at.is_(None),
+        ))
+        if session_record:
+            session_record.revoked_at = _utcnow()
+            db.commit()
+    _clear_auth_cookies(response)
+    return {"message": "Signed out."}
+
+
+@router.get("/me")
+def me(user: User = Depends(get_current_user)):
+    return {"user": _public_user(user)}
+
+
+@router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
+def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(get_db)):
+    user = db.scalar(select(User).where(User.email == payload.email))
+    if user is not None and user.account_status == "active" and user.email_verified_at is not None:
+        raw_token = _issue_auth_token(db, user, "password_reset", RESET_LIFETIME)
+        db.commit()
+        try:
+            send_password_reset_email(user.email, raw_token)
+        except EmailDeliveryError:
+            # Keep the public response indistinguishable from the successful path.
+            logger.warning("ASTRA password-reset email delivery is unavailable.")
+    return {"message": GENERIC_RESET_MESSAGE}
+
+
+@router.post("/password-reset/confirm")
+def confirm_password_reset(payload: PasswordResetConfirmRequest, db: Session = Depends(get_db)):
+    token_record = db.scalar(select(AuthToken).where(
+        AuthToken.token_hash == hash_token(payload.token),
+        AuthToken.purpose == "password_reset",
+        AuthToken.consumed_at.is_(None),
+        AuthToken.expires_at > _utcnow(),
+    ))
+    if token_record is None:
+        raise HTTPException(status_code=400, detail="This password reset link is invalid or has expired.")
+    user = db.get(User, token_record.user_id)
+    if user is None or user.account_status != "active":
+        raise HTTPException(status_code=400, detail="This password reset link is invalid or has expired.")
+    now = _utcnow()
+    token_record.consumed_at = now
+    user.password_hash = hash_password(payload.new_password)
+    db.execute(
+        update(UserSession)
+        .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))
+        .values(revoked_at=now)
+    )
+    db.commit()
+    return {"message": "Password updated. Please sign in again."}
