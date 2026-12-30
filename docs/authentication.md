@@ -4,7 +4,7 @@
 
 The feature branch contains a backend-first, cookie-based account flow:
 
-- Registration creates a pending account and sends a one-time email verification link.
+- Registration creates a pending account and queues a one-time email verification message after the database transaction commits.
 - Passwords are hashed with Argon2id through `pwdlib`; plaintext passwords are never stored.
 - Verification and password-reset tokens are random, time-limited, one-use values. Only SHA-256 token hashes are stored.
 - Login creates a server-side session. The browser receives an HttpOnly session cookie; logout revokes that session.
@@ -31,6 +31,7 @@ The feature branch contains a backend-first, cookie-based account flow:
 
 - `DATABASE_URL`: managed PostgreSQL connection string.
 - `ASTRA_API_PUBLIC_URL`: public base URL of the FastAPI API, without a trailing slash; verification/reset links are sent to this host.
+- `ASTRA_ENVIRONMENT`: set to `production` so localhost origins are not added to the allowlist.
 - `ASTRA_ALLOWED_ORIGINS`: comma-separated exact browser origins, e.g. `https://astra-cosmic-discovery.vercel.app`.
 - `SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`: SMTP delivery settings.
 - `SMTP_USE_SSL`: set to `true` for implicit TLS providers; otherwise STARTTLS is used.
