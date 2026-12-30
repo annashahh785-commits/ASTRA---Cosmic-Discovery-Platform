@@ -30,6 +30,9 @@ def auth_client(monkeypatch):
 
     app.dependency_overrides[get_db] = override_get_db
     monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://testserver")
+    monkeypatch.setenv("ASTRA_API_PUBLIC_URL", "https://api.example.test")
+    monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
+    monkeypatch.setenv("SMTP_FROM_EMAIL", "no-reply@example.test")
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
     monkeypatch.setenv("SESSION_COOKIE_SAMESITE", "lax")
 
