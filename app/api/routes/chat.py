@@ -94,6 +94,16 @@ def chat(
     elif payload.conversation_id is not None:
         raise HTTPException(status_code=401, detail="Authentication required.")
 
+    if user is not None and payload.conversation_id is not None:
+        owned = db.scalar(
+            select(Conversation.id).where(
+                Conversation.id == payload.conversation_id,
+                Conversation.user_id == user.id,
+            )
+        )
+        if owned is None:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+
     try:
         result = investigate(payload.question)
         response = ChatResponse(**result)
