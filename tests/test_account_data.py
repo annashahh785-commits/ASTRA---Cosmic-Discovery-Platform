@@ -235,6 +235,7 @@ def test_http_chat_persists_only_authenticated_owner_turns(account_clients, monk
     conversations = first.get("/account/conversations").json()["items"]
     assert len(conversations) == 1
     conversation_id = conversations[0]["id"]
+    assert saved_response.json()["conversation_id"] == conversation_id
     detail = first.get(f"/account/conversations/{conversation_id}").json()
     assert [item["role"] for item in detail["messages"]] == ["user", "assistant"]
     assert detail["messages"][0]["content"] == "Explain neutron stars"
