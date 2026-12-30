@@ -8,6 +8,7 @@ from html import escape
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.auth.dependencies import (
@@ -85,6 +86,31 @@ def _issue_auth_token(db: Session, user: User, purpose: str, lifetime: timedelta
     return raw_token
 
 
+def _consume_auth_token(db: Session, raw_token: str, purpose: str, now: datetime):
+    token_record = db.scalar(select(AuthToken).where(
+        AuthToken.token_hash == hash_token(raw_token),
+        AuthToken.purpose == purpose,
+        AuthToken.consumed_at.is_(None),
+        AuthToken.expires_at > now,
+    ))
+    if token_record is None:
+        return None
+    consumed_id = db.execute(
+        update(AuthToken)
+        .where(
+            AuthToken.id == token_record.id,
+            AuthToken.consumed_at.is_(None),
+            AuthToken.expires_at > now,
+        )
+        .values(consumed_at=now)
+        .returning(AuthToken.id)
+    ).scalar_one_or_none()
+    if consumed_id is None:
+        return None
+    token_record.consumed_at = now
+    return token_record
+
+
 def _set_session_cookie(response: Response, raw_token: str) -> None:
     response.set_cookie(
         key=SESSION_COOKIE_NAME,
@@ -152,7 +178,11 @@ def register(payload: RegisterRequest, request: Request, background_tasks: Backg
     db.add(UserProfile(user_id=user.id, display_name=payload.display_name))
     _record_security_event(db, user.id, "account_registered")
     raw_token = _issue_auth_token(db, user, "email_verification", VERIFICATION_LIFETIME)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        return {"message": "If registration can proceed, verification instructions will be sent."}
     background_tasks.add_task(_send_verification_safely, user.email, raw_token)
     return {"message": "If registration can proceed, verification instructions will be sent."}
 
@@ -179,18 +209,13 @@ def verification_form(token: str):
 
 @router.post("/verify-email")
 def verify_email(payload: TokenRequest, db: Session = Depends(get_db)):
-    token_record = db.scalar(select(AuthToken).where(
-        AuthToken.token_hash == hash_token(payload.token),
-        AuthToken.purpose == "email_verification",
-        AuthToken.consumed_at.is_(None),
-        AuthToken.expires_at > _utcnow(),
-    ))
+    now = _utcnow()
+    token_record = _consume_auth_token(db, payload.token, "email_verification", now)
     if token_record is None:
         raise HTTPException(status_code=400, detail="This verification link is invalid or has expired.")
     user = db.get(User, token_record.user_id)
     if user is None or user.account_status != "pending_verification":
         raise HTTPException(status_code=400, detail="This verification link is invalid or has expired.")
-    now = _utcnow()
     token_record.consumed_at = now
     user.email_verified_at = now
     user.account_status = "active"
@@ -280,18 +305,13 @@ def request_password_reset(payload: PasswordResetRequest, background_tasks: Back
 
 @router.post("/password-reset/confirm")
 def confirm_password_reset(payload: PasswordResetConfirmRequest, db: Session = Depends(get_db)):
-    token_record = db.scalar(select(AuthToken).where(
-        AuthToken.token_hash == hash_token(payload.token),
-        AuthToken.purpose == "password_reset",
-        AuthToken.consumed_at.is_(None),
-        AuthToken.expires_at > _utcnow(),
-    ))
+    now = _utcnow()
+    token_record = _consume_auth_token(db, payload.token, "password_reset", now)
     if token_record is None:
         raise HTTPException(status_code=400, detail="This password reset link is invalid or has expired.")
     user = db.get(User, token_record.user_id)
     if user is None or user.account_status != "active":
         raise HTTPException(status_code=400, detail="This password reset link is invalid or has expired.")
-    now = _utcnow()
     token_record.consumed_at = now
     user.password_hash = hash_password(payload.new_password)
     _record_security_event(db, user.id, "password_reset_completed")
