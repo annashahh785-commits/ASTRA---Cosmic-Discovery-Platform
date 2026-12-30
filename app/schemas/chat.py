@@ -24,3 +24,4 @@ class ChatResponse(BaseModel):
     answer: str
     sources: list[SourceSchema]
     evidence: list[EvidenceSchema]
+    conversation_id: UUID | None = None
