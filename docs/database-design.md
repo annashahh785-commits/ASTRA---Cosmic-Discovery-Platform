@@ -421,4 +421,4 @@ Do not choose a provider solely because it offers a convenient authentication SD
 - Define a privacy-reviewed policy for deletion evidence, consent records, and security logs.
 - Define how anonymous public chat is rate-limited without collecting more personal data than necessary.
 
-This document defines the logical design only. No tables or migrations are created by this Phase 1 document.
+This document describes the logical design and the feature-branch implementation. It does not imply that a managed production database has been provisioned or that migrations have been applied.
