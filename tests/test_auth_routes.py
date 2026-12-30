@@ -138,6 +138,7 @@ def test_password_reset_revokes_existing_sessions(auth_client, monkeypatch):
         json={"token": reset["token"], "new_password": "replacement-long-passphrase-456"},
     )
     assert confirm.status_code == 200
+    assert "astra_session" not in client.cookies
     replay = client.post(
         "/auth/password-reset/confirm",
         json={"token": reset["token"], "new_password": "another-long-password-789"},
