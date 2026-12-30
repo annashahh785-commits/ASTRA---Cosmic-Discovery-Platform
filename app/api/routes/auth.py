@@ -45,14 +45,14 @@ GENERIC_RESET_MESSAGE = "If an eligible account exists, password reset instructi
 def _send_verification_safely(recipient: str, token: str) -> None:
     try:
         send_verification_email(recipient, token)
-    except EmailDeliveryError:
+    except Exception:
         logger.warning("ASTRA verification email delivery is unavailable.")
 
 
 def _send_password_reset_safely(recipient: str, token: str) -> None:
     try:
         send_password_reset_email(recipient, token)
-    except EmailDeliveryError:
+    except Exception:
         logger.warning("ASTRA password-reset email delivery is unavailable.")
 
 
