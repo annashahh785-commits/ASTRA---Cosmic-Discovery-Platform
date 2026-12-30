@@ -22,7 +22,7 @@ A modular monolith remains the recommended architecture for the next stage. Auth
 
 Location: frontend-claude/ASTRA_NASA_frontend/
 
-The frontend currently renders the public experience, calls GET /discover and GET /events, and sends investigation questions through /ws/chat with an HTTP POST /chat fallback when the WebSocket handshake is unavailable. The inspected frontend adapter does not implement account login or database-backed conversation history.
+The frontend renders the public experience, calls GET /discover and GET /events, and retains the WebSocket chat path for public sessions. When the account CSRF cookie is present, the adapter uses HTTP /chat so authenticated turns can be persisted and the returned conversation ID reused. Account registration, login, history, saved-item, and preference screens are not yet implemented.
 
 No frontend redesign is part of this database foundation work unless separately approved.
 
@@ -93,7 +93,7 @@ Public visitors can browse discovery feeds, events, and public science content w
 
 Authentication is required for personal features such as saved items, persistent conversation history, and profile/preferences management. Every read or write of private records must be scoped to the authenticated owner on the server; a client-supplied user ID is never an authorization mechanism.
 
-For the first account-enabled release, conversations from authenticated users are planned to be saved automatically and users will be able to delete individual conversations. Anonymous conversations are not associated with an account or persisted as user history. This behavior must be reflected in the UI and privacy notice before release.
+Authenticated HTTP chat turns are now saved automatically to a conversation owned by the signed-in user; the first turn creates the conversation and returns its ID for subsequent turns. Anonymous chat is not associated with an account or persisted as user history. The WebSocket route remains the public real-time path and does not persist account data. This behavior must be reflected in the UI and privacy notice before release.
 
 ## 5. Data flows
 
@@ -158,8 +158,8 @@ See product-requirements.md and database-design.md for the requirements and prop
 ## 8. Known risks and audit findings
 
 1. Relational models, initial migration, authentication, account-owned saved content, preferences, conversation CRUD, JSON export, and account deletion now exist on the feature branch; no managed database has been provisioned or migrated.
-2. Chat endpoints still do not automatically persist authenticated conversations; the account conversation API is available but not yet integrated with HTTP/WebSocket chat or frontend.
-3. The frontend adapter does not yet implement authentication or account-scoped state.
+2. Authenticated HTTP chat persistence is implemented, but authenticated WebSocket persistence is intentionally not implemented; the browser adapter routes sessions with the account CSRF cookie through HTTP.
+3. The frontend adapter supports the persistence-aware HTTP chat path, but registration/login, account history, saved-content, and preference screens are not yet implemented.
 4. Public chat, WebSocket, and account endpoints need distributed rate limiting, connection limits, and abuse monitoring before broad launch.
 5. The chat error diagnostic currently redacts Hugging Face tokens only; other provider credentials, including Groq, are not covered by the current redaction list. Client-facing diagnostics should be replaced with safe generic errors and server-side correlation IDs.
 6. The events cache is in process memory and may differ between workers or restarts.
@@ -173,7 +173,7 @@ See product-requirements.md and database-design.md for the requirements and prop
 3. Add SQLAlchemy, Alembic, configuration, engine/session lifecycle, and health checks.
 4. Complete identity and secure-session testing and configure email delivery.
 5. Connect account screens and saved-content/preferences endpoints to the frontend.
-6. Integrate authenticated HTTP/WebSocket chat with conversation persistence.
+6. Build the account screens and connect saved-content, preferences, conversation history, export, and deletion controls to the existing APIs.
 7. Review export/deletion semantics, retention, correction, and applicable consent workflows.
 8. Complete distributed rate limiting, database provisioning, security testing, restore testing, monitoring, and launch review.
 
