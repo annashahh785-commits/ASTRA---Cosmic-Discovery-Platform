@@ -60,9 +60,7 @@ The database work must not alter the RAG retrieval implementation.
 
 ### Existing persistence
 
-The inspected app/database/__init__.py is empty. No SQLAlchemy models, Alembic migrations, relational database connection, user authentication, account tables, or conversation persistence were found in the audited branch.
-
-The astronomy events cache is process-local and is not durable storage.
+The feature branch now contains SQLAlchemy account models, an Alembic initial schema migration, lazy database engine/session lifecycle, cookie-based authentication, and owner-scoped account data endpoints. Managed PostgreSQL provisioning and migration execution remain pending. The astronomy events cache is still process-local and is not durable storage.
 
 ## 4. Target product architecture
 
@@ -159,10 +157,10 @@ See product-requirements.md and database-design.md for the requirements and prop
 
 ## 8. Known risks and audit findings
 
-1. Relational models and migration scaffolding now exist on the feature branch, but no managed database has been provisioned or migrated.
-2. Chat endpoints currently have no user identity or conversation persistence.
+1. Relational models, initial migration, authentication, account-owned saved content, preferences, conversation CRUD, JSON export, and account deletion now exist on the feature branch; no managed database has been provisioned or migrated.
+2. Chat endpoints still do not automatically persist authenticated conversations; the account conversation API is available but not yet integrated with HTTP/WebSocket chat or frontend.
 3. The frontend adapter does not yet implement authentication or account-scoped state.
-4. Public chat and WebSocket endpoints need rate limiting, connection limits, and abuse monitoring before broad launch.
+4. Public chat, WebSocket, and account endpoints need distributed rate limiting, connection limits, and abuse monitoring before broad launch.
 5. The chat error diagnostic currently redacts Hugging Face tokens only; other provider credentials, including Groq, are not covered by the current redaction list. Client-facing diagnostics should be replaced with safe generic errors and server-side correlation IDs.
 6. The events cache is in process memory and may differ between workers or restarts.
 7. The previous architecture document described several implemented features as pending and described the active RAG stack inaccurately; this document corrects those descriptions based on the audited code path.
@@ -173,10 +171,10 @@ See product-requirements.md and database-design.md for the requirements and prop
 1. Complete and approve product requirements, data dictionary, and ERD.
 2. Select a managed PostgreSQL provider after evaluating region, backups, connection pooling, access controls, pricing, and data-processing terms.
 3. Add SQLAlchemy, Alembic, configuration, engine/session lifecycle, and health checks.
-4. Implement identity and secure sessions.
-5. Implement profiles, saved content, and preferences.
-6. Persist authenticated conversations and messages.
-7. Implement export, correction, deletion, retention, and applicable consent workflows.
-8. Complete security testing, restore testing, operational monitoring, and launch review.
+4. Complete identity and secure-session testing and configure email delivery.
+5. Connect account screens and saved-content/preferences endpoints to the frontend.
+6. Integrate authenticated HTTP/WebSocket chat with conversation persistence.
+7. Review export/deletion semantics, retention, correction, and applicable consent workflows.
+8. Complete distributed rate limiting, database provisioning, security testing, restore testing, monitoring, and launch review.
 
 No production deployment, merge, frontend redesign, or provider selection is implied by this architecture document.
