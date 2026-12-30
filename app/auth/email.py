@@ -7,6 +7,13 @@ from email.message import EmailMessage
 from urllib.parse import quote
 
 
+def email_delivery_configured() -> bool:
+    return all(
+        os.getenv(name)
+        for name in ("SMTP_HOST", "SMTP_FROM_EMAIL", "ASTRA_API_PUBLIC_URL")
+    )
+
+
 class EmailDeliveryError(RuntimeError):
     """Raised when account email cannot be delivered."""
 
