@@ -84,11 +84,12 @@ def _clear_auth_cookies(response: Response) -> None:
     response.delete_cookie(CSRF_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=False, samesite=settings["samesite"])
 
 
-def _public_user(user: User) -> dict:
+def _public_user(user: User, db: Session) -> dict:
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
     return {
         "id": str(user.id),
         "email": user.email,
-        "display_name": user.profile.display_name if user.profile else None,
+        "display_name": profile.display_name if profile else None,
         "email_verified": user.email_verified_at is not None,
         "created_at": user.created_at.isoformat(),
     }
@@ -179,7 +180,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     user = db.scalar(select(User).where(User.email == payload.email))
     # Run a password verification even for unknown addresses to reduce timing differences.
     if user is None:
-        verify_password(payload.password, "$argon2id$v=19$m=65536,t=3,p=4$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
+        hash_password(payload.password)
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=401, detail="Email or password is incorrect.")
@@ -195,7 +196,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     db.add(session_record)
     db.commit()
     _set_session_cookie(response, raw_token)
-    return {"user": _public_user(user)}
+    return {"user": _public_user(user, db)}
 
 
 @router.post("/logout")
@@ -215,8 +216,8 @@ def logout(request: Request, response: Response, db: Session = Depends(get_db)):
 
 
 @router.get("/me")
-def me(user: User = Depends(get_current_user)):
-    return {"user": _public_user(user)}
+def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    return {"user": _public_user(user, db)}
 
 
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
