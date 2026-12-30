@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
@@ -42,6 +42,20 @@ SESSION_LIFETIME = timedelta(days=14)
 VERIFICATION_LIFETIME = timedelta(hours=24)
 RESET_LIFETIME = timedelta(minutes=30)
 GENERIC_RESET_MESSAGE = "If an eligible account exists, password reset instructions will be sent."
+
+
+def _send_verification_safely(recipient: str, token: str) -> None:
+    try:
+        send_verification_email(recipient, token)
+    except EmailDeliveryError:
+        logger.warning("ASTRA verification email delivery is unavailable.")
+
+
+def _send_password_reset_safely(recipient: str, token: str) -> None:
+    try:
+        send_password_reset_email(recipient, token)
+    except EmailDeliveryError:
+        logger.warning("ASTRA password-reset email delivery is unavailable.")
 
 
 def _utcnow() -> datetime:
@@ -114,19 +128,14 @@ def issue_csrf_token(response: Response):
 
 
 @router.post("/register", status_code=status.HTTP_202_ACCEPTED)
-def register(payload: RegisterRequest, request: Request, db: Session = Depends(get_db)):
+def register(payload: RegisterRequest, request: Request, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     require_csrf(request)
     existing = db.scalar(select(User).where(User.email == payload.email))
     if existing is not None:
         if existing.account_status == "pending_verification":
             raw_token = _issue_auth_token(db, existing, "email_verification", VERIFICATION_LIFETIME)
-            try:
-                send_verification_email(existing.email, raw_token)
-            except EmailDeliveryError as exc:
-                db.rollback()
-                logger.warning("ASTRA registration email delivery is not configured or unavailable.")
-                raise HTTPException(status_code=503, detail="Account email delivery is temporarily unavailable.") from exc
             db.commit()
+            background_tasks.add_task(_send_verification_safely, existing.email, raw_token)
         return {"message": "If registration can proceed, verification instructions will be sent."}
 
     user = User(
@@ -138,13 +147,8 @@ def register(payload: RegisterRequest, request: Request, db: Session = Depends(g
     db.flush()
     db.add(UserProfile(user_id=user.id, display_name=payload.display_name))
     raw_token = _issue_auth_token(db, user, "email_verification", VERIFICATION_LIFETIME)
-    try:
-        send_verification_email(user.email, raw_token)
-    except EmailDeliveryError as exc:
-        db.rollback()
-        logger.warning("ASTRA registration email delivery is not configured or unavailable.")
-        raise HTTPException(status_code=503, detail="Account email delivery is temporarily unavailable.") from exc
     db.commit()
+    background_tasks.add_task(_send_verification_safely, user.email, raw_token)
     return {"message": "If registration can proceed, verification instructions will be sent."}
 
 
@@ -249,16 +253,12 @@ def password_reset_form(token: str):
 
 
 @router.post("/password-reset/request", status_code=status.HTTP_202_ACCEPTED)
-def request_password_reset(payload: PasswordResetRequest, db: Session = Depends(get_db)):
+def request_password_reset(payload: PasswordResetRequest, background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
     user = db.scalar(select(User).where(User.email == payload.email))
     if user is not None and user.account_status == "active" and user.email_verified_at is not None:
         raw_token = _issue_auth_token(db, user, "password_reset", RESET_LIFETIME)
         db.commit()
-        try:
-            send_password_reset_email(user.email, raw_token)
-        except EmailDeliveryError:
-            # Keep the public response indistinguishable from the successful path.
-            logger.warning("ASTRA password-reset email delivery is unavailable.")
+        background_tasks.add_task(_send_password_reset_safely, user.email, raw_token)
     return {"message": GENERIC_RESET_MESSAGE}
 
 
