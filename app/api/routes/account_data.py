@@ -9,7 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.auth.dependencies import get_current_user, require_csrf
+from app.auth.dependencies import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, cookie_settings, get_current_user, require_csrf
 from app.database import get_db
 from app.models.account import (
     AuthToken,
@@ -358,6 +358,7 @@ def delete_account(
     db.delete(user)
     db.commit()
 
-    response.delete_cookie("astra_session", path="/", httponly=True)
-    response.delete_cookie("astra_csrf", path="/", httponly=False)
+    settings = cookie_settings()
+    response.delete_cookie(SESSION_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=True, samesite=settings["samesite"])
+    response.delete_cookie(CSRF_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=False, samesite=settings["samesite"])
     return None
