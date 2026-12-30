@@ -9,7 +9,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.auth.security import hash_token
+from app.auth.security import hash_password, hash_token
 from app.database import Base, get_db
 import app.models  # noqa: F401
 from app.main import app
@@ -46,7 +46,7 @@ def account_clients(monkeypatch):
         ]:
             user = User(
                 email=email,
-                password_hash="test-only-hash",
+                password_hash=hash_password("test-account-password-123"),
                 account_status="active",
                 email_verified_at=datetime.now(timezone.utc),
             )
@@ -160,3 +160,45 @@ def test_mutations_reject_untrusted_origin(account_clients):
         json={"title": "Blocked"},
     )
     assert response.status_code == 403
+
+
+
+def test_privacy_export_contains_user_data_but_not_credentials(account_clients):
+    first, _ = account_clients
+    first.post(
+        "/account/discoveries",
+        json={
+            "source": "NASA",
+            "source_url": "https://apod.nasa.gov/apod/ap260101.html",
+            "title": "A nebula",
+        },
+    )
+    exported = first.get("/account/privacy/export")
+    assert exported.status_code == 200
+    assert exported.headers["cache-control"] == "no-store"
+    payload = exported.json()
+    assert payload["account"]["email"] == "first@example.com"
+    assert payload["saved_discoveries"][0]["title"] == "A nebula"
+    assert "password_hash" not in str(payload)
+    assert "astra_session" not in str(payload)
+
+
+def test_account_deletion_requires_reauthentication_and_removes_access(account_clients):
+    first, second = account_clients
+    denied = first.post(
+        "/account/delete",
+        json={"password": "wrong-password", "confirmation": "DELETE MY ACCOUNT"},
+    )
+    assert denied.status_code == 403
+    assert first.get("/auth/me").status_code == 200
+
+    deleted = first.post(
+        "/account/delete",
+        json={
+            "password": "test-account-password-123",
+            "confirmation": "DELETE MY ACCOUNT",
+        },
+    )
+    assert deleted.status_code == 204
+    assert first.get("/auth/me").status_code == 401
+    assert second.get("/auth/me").status_code == 200
