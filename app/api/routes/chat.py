@@ -1,9 +1,15 @@
 import logging
+from datetime import datetime, timezone
 
-from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.auth.dependencies import get_optional_current_user, require_csrf
+from app.database import get_db
+from app.models.account import Conversation, Message, User
 from app.schemas.chat import ChatRequest, ChatResponse
 
 from app.modules.mystery.service import (
@@ -20,11 +26,80 @@ def _safe_error_detail(exc: Exception) -> str:
     """Return a stable public diagnostic without exposing provider internals."""
     return "The upstream AI service could not complete the request."
 
-@router.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest):
+
+def _persist_chat_turn(
+    db: Session,
+    user: User,
+    request: ChatRequest,
+    response: ChatResponse,
+) -> str:
+    """Persist one successful user/assistant turn in an owned conversation."""
+    conversation = None
+    if request.conversation_id is not None:
+        conversation = db.scalar(
+            select(Conversation).where(
+                Conversation.id == request.conversation_id,
+                Conversation.user_id == user.id,
+            )
+        )
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Conversation not found.")
+    else:
+        title = request.question.strip()
+        conversation = Conversation(
+            user_id=user.id,
+            title=title[:157] + ("..." if len(title) > 160 else ""),
+        )
+        db.add(conversation)
+        db.flush()
+
+    db.add_all([
+        Message(
+            conversation_id=conversation.id,
+            role="user",
+            content=request.question,
+        ),
+        Message(
+            conversation_id=conversation.id,
+            role="assistant",
+            content=response.answer,
+            sources=[item.model_dump(mode="json") for item in response.sources],
+            evidence=[item.model_dump(mode="json") for item in response.evidence],
+        ),
+    ])
+    conversation.updated_at = datetime.now(timezone.utc)
     try:
-        result = investigate(request.question)
-        return ChatResponse(**result)
+        db.commit()
+    except Exception:
+        db.rollback()
+        logger.exception("ASTRA chat persistence failed")
+        raise HTTPException(
+            status_code=503,
+            detail="Your response was generated, but ASTRA could not save this conversation. Please try again.",
+        )
+    return str(conversation.id)
+
+
+@router.post("/chat", response_model=ChatResponse)
+def chat(
+    payload: ChatRequest,
+    http_request: Request,
+    user: User | None = Depends(get_optional_current_user),
+    db: Session = Depends(get_db),
+):
+    # Anonymous public chat remains available. Cookie-authenticated chat is
+    # state-changing because it creates or updates private account data.
+    if user is not None:
+        require_csrf(http_request)
+    elif payload.conversation_id is not None:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    try:
+        result = investigate(payload.question)
+        response = ChatResponse(**result)
+        if user is not None:
+            _persist_chat_turn(db, user, payload, response)
+        return response
 
     except InvestigationServiceError as exc:
         logger.exception("ASTRA investigation failed")
