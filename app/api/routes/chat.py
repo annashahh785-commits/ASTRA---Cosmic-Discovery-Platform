@@ -8,7 +8,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from app.auth.dependencies import get_optional_current_user, get_optional_db, require_csrf
+from app.auth.dependencies import SESSION_COOKIE_NAME, allowed_origins, get_optional_current_user, get_optional_db, require_csrf
 from app.models.account import Conversation, Message, User
 from app.schemas.chat import ChatRequest, ChatResponse
 
@@ -133,6 +133,14 @@ def chat(
 @router.websocket("/ws/chat")
 async def websocket_chat(websocket: WebSocket):
     """Keep a chat connection open and handle multiple questions per session."""
+    # Browsers attach cookies to WebSocket handshakes automatically. If a
+    # session cookie is present, require the exact configured frontend origin
+    # to prevent cross-site WebSocket hijacking.
+    if websocket.cookies.get(SESSION_COOKIE_NAME):
+        origin = websocket.headers.get("origin", "").rstrip("/")
+        if not origin or origin not in allowed_origins():
+            await websocket.close(code=4403, reason="WebSocket origin is not allowed.")
+            return
     await websocket.accept()
 
     try:
