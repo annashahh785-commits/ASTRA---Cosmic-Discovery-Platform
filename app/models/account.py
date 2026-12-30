@@ -22,7 +22,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 
 from app.database.base import Base
 
-JSON_DOCUMENT = JSON().with_variant(JSONB, "postgresql")
+JSON_DOCUMENT = JSON().with_variant(JSONB(), "postgresql")
 
 
 class User(Base):
