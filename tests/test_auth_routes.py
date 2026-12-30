@@ -146,9 +146,10 @@ def test_password_reset_revokes_existing_sessions(auth_client, monkeypatch):
     assert replay.status_code == 400
     assert client.get("/auth/me").status_code == 401
 
+    refreshed_csrf = client.get("/auth/csrf").json()["csrf_token"]
     new_login = client.post(
         "/auth/login",
-        headers=_csrf_headers(csrf),
+        headers=_csrf_headers(refreshed_csrf),
         json={"email": "reset@example.com", "password": "replacement-long-passphrase-456"},
     )
     assert new_login.status_code == 200
