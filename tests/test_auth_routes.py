@@ -170,3 +170,38 @@ def test_password_reset_request_is_generic_for_unknown_email(auth_client):
     )
     assert response.status_code == 202
     assert response.json()["message"] == "If an eligible account exists, password reset instructions will be sent."
+
+
+
+def test_pending_account_verification_resend_requires_password(auth_client, monkeypatch):
+    from app.api.routes import auth as auth_routes
+
+    client, csrf = auth_client
+    sent = []
+    monkeypatch.setattr(
+        auth_routes,
+        "send_verification_email",
+        lambda recipient, token: sent.append((recipient, token)),
+    )
+    headers = _csrf_headers(csrf)
+    client.post(
+        "/auth/register",
+        headers=headers,
+        json={"email": "pending@example.com", "password": "correct-long-passphrase-123"},
+    )
+    assert len(sent) == 1
+
+    client.post(
+        "/auth/register",
+        headers=headers,
+        json={"email": "pending@example.com", "password": "incorrect-long-passphrase-456"},
+    )
+    assert len(sent) == 1
+
+    client.post(
+        "/auth/register",
+        headers=headers,
+        json={"email": "pending@example.com", "password": "correct-long-passphrase-123"},
+    )
+    assert len(sent) == 2
+    assert sent[0][1] != sent[1][1]
