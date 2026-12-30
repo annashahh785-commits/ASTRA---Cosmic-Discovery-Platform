@@ -71,6 +71,9 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User:
     if db is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
 
+    if db is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required.")
+
     session_record = db.scalar(
         select(UserSession).where(
             UserSession.token_hash == hash_token(raw_token),
