@@ -6,6 +6,7 @@ from functools import lru_cache
 
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 
 def get_database_url() -> str:
@@ -25,10 +26,10 @@ def build_engine(database_url: str) -> Engine:
     """Create an engine with safe defaults for the long-running FastAPI API."""
     if database_url.startswith("sqlite"):
         # SQLite is used only for isolated unit tests, not production hosting.
-        return create_engine(
-            database_url,
-            connect_args={"check_same_thread": False},
-        )
+        engine_options = {"connect_args": {"check_same_thread": False}}
+        if database_url in {"sqlite://", "sqlite:///:memory:"}:
+            engine_options["poolclass"] = StaticPool
+        return create_engine(database_url, **engine_options)
     return create_engine(
         database_url,
         pool_pre_ping=True,
