@@ -52,6 +52,18 @@ class SavedEventCreate(BaseModel):
             raise ValueError("Event snapshot is too large.")
         return value
 
+    @field_validator("event_key", "event_name")
+    @classmethod
+    def trim_event_text(cls, value):
+        return value.strip()
+
+    @field_validator("snapshot")
+    @classmethod
+    def limit_snapshot(cls, value):
+        if value is not None and len(json.dumps(value, ensure_ascii=False)) > 20000:
+            raise ValueError("Event snapshot is too large.")
+        return value
+
 
 class PreferencesUpdate(BaseModel):
     settings: dict[str, Any] = Field(default_factory=dict)
