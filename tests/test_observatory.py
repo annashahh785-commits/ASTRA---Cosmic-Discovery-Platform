@@ -1,7 +1,10 @@
 from fastapi.testclient import TestClient
 
+import ephem
+import requests
+
 from app.main import app
-from app.modules.observatory.astronomy import moon_snapshot
+from app.modules.observatory.astronomy import _moonset_after_sunset
 from app.api.routes import observatory as observatory_routes
 
 client = TestClient(app)
@@ -19,7 +22,6 @@ def test_moon_endpoint_returns_scientific_fields():
     assert "not a formal" in payload["tonight"]["method"]
 
 
-
 def test_moon_calculation_is_cached_for_same_minute(monkeypatch):
     calls = []
     monkeypatch.setattr(
@@ -35,6 +37,7 @@ def test_moon_calculation_is_cached_for_same_minute(monkeypatch):
     assert len(calls) == 1
     observatory_routes._cached_moon_snapshot.cache_clear()
 
+
 def test_moon_rejects_invalid_coordinates():
     assert client.get("/observatory/moon?latitude=91").status_code == 422
     assert client.get("/observatory/moon?longitude=181").status_code == 422
@@ -46,9 +49,25 @@ def test_moon_rejects_unknown_timezone():
     assert response.status_code == 422
 
 
+def test_moonset_is_not_reported_when_moon_is_below_horizon_at_sunset(monkeypatch):
+    class Observer:
+        called = False
+
+        def next_setting(self, *args, **kwargs):
+            self.called = True
+            return ephem.Date("2027/01/02 12:00")
+
+    observer = Observer()
+    moon = type("Moon", (), {"alt": -0.01})()
+    assert _moonset_after_sunset(observer, moon) is None
+    assert observer.called is False
+
+
 def test_iss_returns_provider_data_and_caches(monkeypatch):
     class Response:
-        def raise_for_status(self): pass
+        def raise_for_status(self):
+            pass
+
         def json(self):
             return {"latitude": 1.2, "longitude": 3.4, "altitude": 420, "velocity": 27600, "timestamp": 123}
 
@@ -69,8 +88,23 @@ def test_iss_provider_failure_returns_stale_cache(monkeypatch):
         "expires": 0,
         "payload": {"latitude": 1, "longitude": 2, "altitude_km": 400, "velocity_kmh": 27000}
     })
-    monkeypatch.setattr(observatory_routes.requests, "get", lambda *a, **k: (_ for _ in ()).throw(__import__("requests").Timeout()))
+    monkeypatch.setattr(
+        observatory_routes.requests,
+        "get",
+        lambda *a, **k: (_ for _ in ()).throw(requests.Timeout()),
+    )
     response = client.get("/observatory/iss")
     assert response.status_code == 200
     assert response.json()["stale"] is True
     observatory_routes._iss_cache.update({"expires": 0, "payload": None})
+
+
+def test_iss_provider_failure_without_cache_returns_503(monkeypatch):
+    observatory_routes._iss_cache.update({"expires": 0, "payload": None})
+    monkeypatch.setattr(
+        observatory_routes.requests,
+        "get",
+        lambda *a, **k: (_ for _ in ()).throw(requests.Timeout()),
+    )
+    response = client.get("/observatory/iss")
+    assert response.status_code == 503
