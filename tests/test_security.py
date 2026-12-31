@@ -85,3 +85,18 @@ def test_cors_rejects_wildcard_and_untrusted_origins(monkeypatch):
     )
     assert response.status_code == 400
     assert "access-control-allow-origin" not in response.headers
+
+
+def test_vercel_allows_only_the_exact_deployment_origin(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_URL", "astra-preview-123.vercel.app")
+    monkeypatch.delenv("ASTRA_ALLOWED_ORIGINS", raising=False)
+    response = client.options(
+        "/chat",
+        headers={
+            "Origin": "https://astra-preview-123.vercel.app",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "https://astra-preview-123.vercel.app"
