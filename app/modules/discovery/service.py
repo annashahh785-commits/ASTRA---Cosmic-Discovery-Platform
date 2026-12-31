@@ -78,7 +78,7 @@ def get_discoveries(limit: int = 5, source: str = "all"):
         )
 
     except RuntimeError as exc:
-        logger.warning("NASA discovery retrieval failed: %s", exc)
+        logger.warning("NASA discovery retrieval failed; error_type=%s", type(exc).__name__)
 
     # Retrieve ESA data independently
     try:
@@ -90,7 +90,7 @@ def get_discoveries(limit: int = 5, source: str = "all"):
         )
 
     except RuntimeError as exc:
-        logger.warning("ESA discovery retrieval failed: %s", exc)
+        logger.warning("ESA discovery retrieval failed; error_type=%s", type(exc).__name__)
 
     if source == "NASA":
        discoveries = [

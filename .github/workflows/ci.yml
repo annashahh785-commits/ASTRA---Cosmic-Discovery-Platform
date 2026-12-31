@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, chore/repository-professionalization]
   push:
     branches: [main]
   workflow_dispatch:
@@ -53,3 +53,4 @@ jobs:
           node --check frontend-claude/ASTRA_NASA_frontend/api.js
           node --check frontend-claude/ASTRA_NASA_frontend/app.js
           node --check frontend-claude/ASTRA_NASA_frontend/astra-scene.js
+          node --check frontend-claude/ASTRA_NASA_frontend/game.mjs
