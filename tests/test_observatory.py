@@ -1,6 +1,3 @@
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
-
 from fastapi.testclient import TestClient
 
 from app.main import app
