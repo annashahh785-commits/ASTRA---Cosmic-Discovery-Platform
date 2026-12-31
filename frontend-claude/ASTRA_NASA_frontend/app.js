@@ -60,7 +60,7 @@
       description: item.description || item.summary || "Explore this observation and its scientific context.",
       source: item.source || item.organization || "ASTRA",
       date: item.date || item.published || "",
-      image_url: imageFor(item, index),
+      image_url: item.image_url || "",
       source_url: item.source_url || item.url || item.link || "",
       category: item.category || "general",
       publisher_type: item.publisher_type || "official",
@@ -161,6 +161,14 @@ function discoveryCard(item) {
       Object.assign(discoveryState, filters);
       const result = await window.ASTRA_API.discoveries({ ...filters, offset: discoveryState.offset, limit: discoveryState.limit, refresh });
       if (requestId !== discoveryState.requestId) return;
+      const sourceSelect = $("#discover-source");
+      if (sourceSelect && Array.isArray(result.sources)) {
+        const selectedSource = filters.source;
+        const options = result.sources.map(source => '<option value="' + safe(source) + '">' + safe(source) + '</option>').join("");
+        sourceSelect.innerHTML = '<option value="all">All publishers</option>' + options;
+        sourceSelect.value = result.sources.includes(selectedSource) ? selectedSource : "all";
+        discoveryState.source = sourceSelect.value;
+      }
       const items = normalize(result);
       const html = items.map(discoveryCard).join("");
       if (reset) main.innerHTML = html || '<div class="loading-state">No discoveries match these filters. Try broadening your search.</div>';
