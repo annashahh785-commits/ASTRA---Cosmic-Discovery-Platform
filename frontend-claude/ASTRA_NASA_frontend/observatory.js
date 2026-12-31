@@ -138,7 +138,12 @@
       setText("#moon-phase", moon.phase_name || "Moon phase");
       setText("#moon-illumination", Number(moon.phase_illumination_percent).toFixed(1) + "% illuminated");
       setText("#moon-age", Number(moon.age_since_new_moon_hours).toFixed(1) + " hours since New Moon");
-      setText("#moon-position", "Altitude " + Number(moon.altitude_degrees).toFixed(1) + "° · Azimuth " + Number(moon.azimuth_degrees).toFixed(1) + "°");
+      const altitude = Number(moon.altitude_degrees);
+      const azimuth = ((Number(moon.azimuth_degrees) % 360) + 360) % 360;
+      const directions = ["North", "North-east", "East", "South-east", "South", "South-west", "West", "North-west"];
+      const direction = directions[Math.round(azimuth / 45) % 8];
+      setText("#moon-position", "Altitude " + altitude.toFixed(1) + "° · Look " + direction +
+        " · " + (altitude > 0 ? "Above" : "Below") + " the horizon");
       setText("#moon-next-new", format(moon.next_new_moon_utc));
       setText("#moonrise", format(moon.moonrise_local));
       setText("#current-moonset", format(moon.moonset_local));
