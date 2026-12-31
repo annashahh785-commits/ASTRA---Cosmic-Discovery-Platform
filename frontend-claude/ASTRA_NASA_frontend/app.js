@@ -55,7 +55,7 @@
   const imageFor = (item, index) => {
   const image = item.image_url;
 
-  if (image && /^https?:\/\//i.test(image)) {
+  if (image && /^https:\/\//i.test(image)) {
     return image;
   }
 
