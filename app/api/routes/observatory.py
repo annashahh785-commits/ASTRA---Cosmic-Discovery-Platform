@@ -3,6 +3,7 @@ import logging
 import math
 import time
 from threading import Lock
+from functools import lru_cache
 
 import requests
 from fastapi import APIRouter, HTTPException, Query
@@ -15,14 +16,21 @@ _iss_lock = Lock()
 _iss_cache = {"expires": 0.0, "payload": None}
 
 
+@lru_cache(maxsize=128)
+def _cached_moon_snapshot(latitude: float, longitude: float, timezone_name: str, minute_bucket: int):
+    return moon_snapshot(latitude, longitude, timezone_name)
+
+
 @router.get("/moon")
 def moon(
     latitude: float = Query(default=34.0151, ge=-90, le=90),
     longitude: float = Query(default=71.5249, ge=-180, le=180),
     timezone_name: str = Query(default="Asia/Karachi", alias="timezone", min_length=1, max_length=64),
 ):
+    if not all(math.isfinite(value) for value in (latitude, longitude)):
+        raise HTTPException(status_code=422, detail="Coordinates must be finite numbers.")
     try:
-        return moon_snapshot(latitude, longitude, timezone_name)
+        return _cached_moon_snapshot(round(latitude, 4), round(longitude, 4), timezone_name, int(time.time() // 60))
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
