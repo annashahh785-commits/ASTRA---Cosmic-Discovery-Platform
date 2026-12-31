@@ -1,6 +1,8 @@
 from pathlib import Path
 import os
 
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -12,6 +14,21 @@ from app.api.routes.chat import router as chat_router
 
 
 app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error_handler(request, exc):
+    """Never echo submitted field values (especially passwords) in 422 responses."""
+    safe_errors = [
+        {
+            "loc": list(error.get("loc", ())),
+            "msg": error.get("msg", "Invalid request value."),
+            "type": error.get("type", "value_error"),
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": safe_errors})
+
+
 
 # Keep local development origins available. In production the frontend
 # and API are served from the same origin, so browser CORS is not required.
