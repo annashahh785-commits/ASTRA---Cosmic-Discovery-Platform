@@ -61,7 +61,10 @@
       source: item.source || item.organization || "ASTRA",
       date: item.date || item.published || "",
       image_url: imageFor(item, index),
-      source_url: item.source_url || item.url || item.link || ""
+      source_url: item.source_url || item.url || item.link || "",
+      category: item.category || "general",
+      publisher_type: item.publisher_type || "official",
+      content_type: item.content_type || "news"
     }));
   }
   
