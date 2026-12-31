@@ -65,7 +65,22 @@
 
     <section id="discover" class="page">
       <div class="page-hero page-hero-discover"><div class="page-hero-inner"><span class="eyebrow">ASTRONOMICAL OBSERVATIONS / 01</span><h1>Cosmic<br><em>discoveries.</em></h1><p>Explore imagery and discoveries from scientific institutions and space observatories.</p></div></div>
-      <section class="section-wrap"><div class="filter-row"><div><span class="eyebrow">OBSERVATION ARCHIVE</span><h2>Latest discoveries</h2></div><div class="filters"><button class="filter active" data-source="all">All sources</button><button class="filter" data-source="NASA">NASA</button><button class="filter" data-source="ESA">ESA</button><button class="filter" data-refresh-feed type="button" aria-label="Refresh discoveries">↻ Refresh</button></div></div><div id="discoveries" class="discovery-grid discovery-grid-large"><div class="loading-state">Loading discovery archive…</div></div><p id="discover-status" class="status-line" aria-live="polite"></p></section>
+      <section class="section-wrap discovery-archive">
+        <div class="filter-row"><div><span class="eyebrow">GLOBAL SPACE INTELLIGENCE</span><h2>Latest discoveries</h2><p class="discovery-intro">A continuously refreshed collection from space agencies, observatories and trusted space publishers.</p></div></div>
+        <form id="discover-filters" class="discovery-filters" role="search" aria-label="Filter the discovery feed">
+          <div class="discovery-search"><label for="discover-search">Search the feed</label><input id="discover-search" name="q" type="search" maxlength="120" placeholder="Try Mars, Artemis, exoplanets…" autocomplete="off"><button type="submit" class="filter">Search</button></div>
+          <div class="discovery-filter-grid">
+            <div><label for="discover-source">Publisher</label><select id="discover-source" name="source"><option value="all">All publishers</option><option value="NASA">NASA</option><option value="NASA JPL">NASA JPL</option><option value="NASA CNEOS">NASA CNEOS</option><option value="ESA">ESA</option><option value="Spaceflight News">Spaceflight News</option></select></div>
+            <div><label for="discover-category">Topic</label><select id="discover-category" name="category"><option value="all">All topics</option><option value="launches">Launches &amp; rockets</option><option value="human-spaceflight">Human spaceflight</option><option value="solar-system">Solar system</option><option value="exoplanets">Exoplanets</option><option value="cosmology">Cosmology</option><option value="research">Research &amp; observatories</option><option value="missions">Missions</option></select></div>
+            <div><label for="discover-type">Content</label><select id="discover-type" name="type"><option value="all">All content</option><option value="news">News &amp; updates</option><option value="image">Images &amp; observations</option></select></div>
+            <div><label for="discover-sort">Order</label><select id="discover-sort" name="sort"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div>
+          </div>
+          <div class="discovery-filter-actions"><button type="button" class="filter" id="discover-clear">Clear filters</button><button type="button" class="filter" data-refresh-feed>↻ Refresh feed</button></div>
+        </form>
+        <div id="discoveries" class="discovery-grid discovery-grid-large" aria-live="polite"><div class="loading-state">Loading global discovery feed…</div></div>
+        <div class="discovery-load-more"><button id="discover-load-more" class="filter" type="button">Load more discoveries</button></div>
+        <p id="discover-status" class="status-line" role="status" aria-live="polite">Loading the latest available sources…</p>
+      </section>
     </section>
 
     <section id="science" class="page">

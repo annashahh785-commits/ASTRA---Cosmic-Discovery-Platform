@@ -54,14 +54,17 @@
   return fallbackImages[index % fallbackImages.length];
 };
   function normalize(items) {
-    const list = Array.isArray(items) ? items : (items.results || items.discoveries || items.data || []);
+    const list = Array.isArray(items) ? items : (items.items || items.results || items.discoveries || items.data || []);
     return list.map((item, index) => ({
       title: item.title || item.name || "Astronomical observation",
       description: item.description || item.summary || "Explore this observation and its scientific context.",
       source: item.source || item.organization || "ASTRA",
       date: item.date || item.published || "",
-      image_url: imageFor(item, index),
-      source_url: item.source_url || item.url || item.link || ""
+      image_url: item.image_url || "",
+      source_url: item.source_url || item.url || item.link || "",
+      category: item.category || "general",
+      publisher_type: item.publisher_type || "official",
+      content_type: item.content_type || "news"
     }));
   }
   
@@ -111,22 +114,105 @@ function discoveryCard(item) {
     `;
 }
 
-  async function loadDiscoveries(source = "all") {
+  const discoveryState = { source: "all", category: "all", type: "all", q: "", sort: "newest", offset: 0, limit: 12, hasMore: true, loading: false, requestId: 0 };
+  let discoveryObserver = null;
+  function currentDiscoveryFilters() {
+    return {
+      source: $("#discover-source")?.value || discoveryState.source,
+      category: $("#discover-category")?.value || discoveryState.category,
+      type: $("#discover-type")?.value || discoveryState.type,
+      q: $("#discover-search")?.value.trim() || "",
+      sort: $("#discover-sort")?.value || discoveryState.sort
+    };
+  }
+  function discoveryCard(item) {
+    const description = String(item.description || "");
+    const image = item.image_url && /^https:\/\//i.test(item.image_url) ? item.image_url : "";
+    const link = item.source_url && /^https:\/\//i.test(item.source_url) ? item.source_url : "";
+    const preview = description.slice(0, 220);
+    return `
+      <article class="discovery-card">
+        ${image ? `<img class="discovery-image" src="${safe(image)}" alt="" loading="lazy" decoding="async">` : '<div class="discovery-image discovery-image-placeholder" aria-hidden="true"></div>'}
+        <div class="discovery-copy">
+          <div class="discovery-meta"><span>${safe(item.source || "ASTRA")}</span><span>${safe(item.date || "Date unavailable")}</span></div>
+          <span class="discovery-category">${safe(String(item.category || "general").replace(/-/g, " "))} · ${safe(item.publisher_type || "publisher")}</span>
+          <h3>${safe(item.title)}</h3>
+          <p>${safe(preview)}${description.length > 220 ? "…" : ""}</p>
+          ${description.length > 220 ? `<details class="discovery-details"><summary>Read full summary</summary><p>${safe(description)}</p></details>` : ""}
+          ${link ? `<a href="${safe(link)}" target="_blank" rel="noopener noreferrer">READ ORIGINAL SOURCE ↗</a>` : '<span class="tag">SOURCE LINK UNAVAILABLE</span>'}
+        </div>
+      </article>`;
+  }
+  async function loadDiscoveries({ reset = true, refresh = false } = {}) {
     const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
-    if (main) main.innerHTML = '<div class="loading-state">Retrieving observations from the ASTRA backend…</div>';
-    if (home) home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
+    if (!main || discoveryState.loading) return;
+    if (reset) {
+      discoveryState.offset = 0;
+      discoveryState.hasMore = true;
+      discoveryState.requestId += 1;
+      main.innerHTML = '<div class="loading-state">Retrieving discoveries from connected space sources…</div>';
+    }
+    const requestId = discoveryState.requestId;
+    discoveryState.loading = true;
+    const loadButton = $("#discover-load-more");
+    if (loadButton) loadButton.disabled = true;
     try {
-      const raw = await window.ASTRA_API.discoveries(source, 12);
-      const items = normalize(raw);
-      const html = items.length ? items.map(discoveryCard).join("") : '<div class="loading-state">No discoveries were returned by the backend.</div>';
-      if (main) main.innerHTML = html;
-      if (home) home.innerHTML = items.slice(0,3).map(discoveryCard).join("") || html;
-      if (status) status.textContent = `${items.length} observations returned by the connected discovery service.`;
+      const filters = currentDiscoveryFilters();
+      Object.assign(discoveryState, filters);
+      const result = await window.ASTRA_API.discoveries({ ...filters, offset: discoveryState.offset, limit: discoveryState.limit, refresh });
+      if (requestId !== discoveryState.requestId) return;
+      const sourceSelect = $("#discover-source");
+      if (sourceSelect && Array.isArray(result.sources)) {
+        const selectedSource = filters.source;
+        const options = result.sources.map(source => '<option value="' + safe(source) + '">' + safe(source) + '</option>').join("");
+        sourceSelect.innerHTML = '<option value="all">All publishers</option>' + options;
+        sourceSelect.value = result.sources.includes(selectedSource) ? selectedSource : "all";
+        discoveryState.source = sourceSelect.value;
+      }
+      const items = normalize(result);
+      const html = items.map(discoveryCard).join("");
+      if (reset) main.innerHTML = html || '<div class="loading-state">No discoveries match these filters. Try broadening your search.</div>';
+      else if (html) main.insertAdjacentHTML("beforeend", html);
+      discoveryState.offset = Number(result.offset || 0) + items.length;
+      discoveryState.hasMore = Boolean(result.has_more);
+      if (loadButton) {
+        loadButton.hidden = !discoveryState.hasMore;
+        loadButton.disabled = false;
+      }
+      if (status) status.textContent = `${result.total ?? items.length} matching items · ${items.length} loaded in this request · Feed refreshes from available publishers periodically.`;
+      if (home && reset) home.innerHTML = items.slice(0, 3).map(discoveryCard).join("") || '<div class="loading-state">No featured discoveries are available right now.</div>';
     } catch (error) {
-      const message = `<div class="loading-state">${safe(error.message)}<br><br>Start the FastAPI backend, then refresh this page.</div>`;
-      if (main) main.innerHTML = message;
-      if (home) home.innerHTML = message;
-      if (status) status.textContent = "Discovery service unavailable.";
+      if (requestId !== discoveryState.requestId) return;
+      if (reset) main.innerHTML = `<div class="loading-state">${safe(error.message)}. Please try refreshing the feed.</div>`;
+      if (status) status.textContent = "The discovery service is temporarily unavailable.";
+      if (loadButton) loadButton.hidden = true;
+    } finally {
+      if (requestId === discoveryState.requestId) {
+        discoveryState.loading = false;
+        if (loadButton) loadButton.disabled = false;
+      }
+    }
+  }
+  function setupDiscoveryFeed() {
+    const form = $("#discover-filters");
+    form?.addEventListener("submit", event => { event.preventDefault(); loadDiscoveries({ reset: true }); });
+    ["#discover-source", "#discover-category", "#discover-type", "#discover-sort"].forEach(selector => {
+      $(selector)?.addEventListener("change", () => loadDiscoveries({ reset: true }));
+    });
+    $("#discover-clear")?.addEventListener("click", () => {
+      ["#discover-source", "#discover-category", "#discover-type", "#discover-sort"].forEach(selector => { if ($(selector)) $(selector).selectedIndex = 0; });
+      if ($("#discover-search")) $("#discover-search").value = "";
+      loadDiscoveries({ reset: true });
+    });
+    $("#discover-load-more")?.addEventListener("click", () => loadDiscoveries({ reset: false }));
+    if ("IntersectionObserver" in window && $("#discover-load-more")) {
+      discoveryObserver?.disconnect();
+      discoveryObserver = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting) && discoveryState.hasMore && !discoveryState.loading) {
+          loadDiscoveries({ reset: false });
+        }
+      }, { rootMargin: "500px 0px" });
+      discoveryObserver.observe($("#discover-load-more"));
     }
   }
   function showPage(id) {
@@ -137,18 +223,16 @@ function discoveryCard(item) {
     $(".main-nav").classList.remove("open");
     $(".menu-toggle").setAttribute("aria-expanded","false");
     window.scrollTo({top:0,behavior:"instant"});
-    if (target === "discover") loadDiscoveries(currentSource);
+    if (target === "discover") loadDiscoveries({ reset: true });
   }
-  let currentSource = "all";
+  setupDiscoveryFeed();
   document.addEventListener("click", event => {
     const nav = event.target.closest('a[href^="#"]');
     if (nav) { const id = nav.getAttribute("href").slice(1); if (document.getElementById(id)) { event.preventDefault(); history.replaceState(null,"",`#${id}`); showPage(id); } }
     const refresh = event.target.closest("[data-refresh-feed]");
-    if (refresh) { loadDiscoveries(currentSource); return; }
+    if (refresh) { loadDiscoveries({ reset: true, refresh: true }); return; }
     const refreshEvents = event.target.closest("[data-refresh-events]");
     if (refreshEvents) { loadEvents(true); return; }
-    const filter = event.target.closest("[data-source]");
-    if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
     const prompt = event.target.closest("[data-prompt], [data-question]");
     if (prompt) { const q = prompt.dataset.prompt || prompt.dataset.question; $("#chat-input").value=q; history.replaceState(null,"","#investigate"); showPage("investigate"); $("#chat-input").focus(); }
   });
@@ -266,7 +350,7 @@ loadEvents();
   $("#lab-topics")?.querySelectorAll("[data-topic]").forEach(b=>b.addEventListener("click",()=>beginLab(b.dataset.topic)));
   $("#quiz-area")?.addEventListener("click",e=>{if(e.target.closest("#quiz-restart"))beginLab(activeTopic)});
   beginLab();
-  loadDiscoveries("all");
+  loadDiscoveries({ reset: true });
   const initial=location.hash.slice(1); if(initial)showPage(initial);
 
   // Subtle entrance reveals for editorial sections and content cards.

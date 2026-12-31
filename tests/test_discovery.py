@@ -1,8 +1,19 @@
 
 from fastapi.testclient import TestClient
+import pytest
 from app.main import app
+from app.modules.discovery import service
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def isolate_external_discovery_sources(monkeypatch):
+    monkeypatch.setattr(service, "fetch_rss_source", lambda source: [])
+    monkeypatch.setattr(service, "fetch_spaceflight_news", lambda: [])
+    service.clear_discovery_cache()
+    yield
+    service.clear_discovery_cache()
 
 
 def test_discovery_success(monkeypatch):
@@ -227,3 +238,27 @@ def test_discoveries_sorted_newest_first(monkeypatch):
     assert discoveries[0]["title"] == "Newer Discovery"
     assert discoveries[1]["title"] == "Older Discovery"
 
+
+
+
+def test_paginated_discovery_response_and_search(monkeypatch):
+    monkeypatch.setattr("app.modules.discovery.service.get_apod_data", lambda: [
+        {"title": "Artemis lunar mission", "explanation": "NASA mission update.", "date": "2026-12-20", "url": "https://example.com/artemis"}
+    ])
+    monkeypatch.setattr("app.modules.discovery.service.get_esa_data", lambda: [])
+    response = client.get("/discover?offset=0&limit=1&q=Artemis")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["total"] == 1
+    assert payload["has_more"] is False
+    assert payload["items"][0]["title"] == "Artemis lunar mission"
+
+
+def test_discovery_category_filter(monkeypatch):
+    monkeypatch.setattr("app.modules.discovery.service.get_apod_data", lambda: [
+        {"title": "Artemis lunar mission", "explanation": "NASA mission update.", "date": "2026-12-20", "url": "https://example.com/artemis"}
+    ])
+    monkeypatch.setattr("app.modules.discovery.service.get_esa_data", lambda: [])
+    response = client.get("/discover?offset=0&category=solar-system")
+    assert response.status_code == 200
+    assert response.json()["items"][0]["category"] == "solar-system"
