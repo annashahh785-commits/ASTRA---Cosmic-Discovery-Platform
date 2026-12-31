@@ -1,0 +1,33 @@
+/* ASTRA Space & Lunar Observatory */
+#observatory .observatory-hero { position:relative; overflow:hidden; min-height:330px; display:flex; align-items:end; padding:70px clamp(24px,8vw,120px) 48px; background:radial-gradient(ellipse at 72% 30%,rgba(62,104,144,.34),transparent 38%),linear-gradient(120deg,#07111e,#0b1a2b 55%,#050b14); border-bottom:1px solid rgba(155,190,220,.13); }
+#observatory .observatory-hero:after { content:""; position:absolute; width:300px; height:300px; right:12%; top:5%; border-radius:50%; background:radial-gradient(circle at 32% 30%,#e4e8e9,#8b9aa7 45%,#1b2937 72%,transparent 73%); opacity:.72; box-shadow:0 0 100px rgba(137,181,213,.16); }
+#observatory .observatory-hero-inner { position:relative; z-index:1; max-width:690px; }
+#observatory .observatory-hero h1 { margin:15px 0; font:400 clamp(42px,6vw,72px)/.98 var(--display); letter-spacing:-.055em; color:#edf5fb; }
+#observatory .observatory-hero h1 em { color:#9dc6e3; font-style:normal; }
+#observatory .observatory-hero p { max-width:540px; color:#a1b5c7; line-height:1.8; font-size:13px; }
+#observatory .observatory-layout { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(270px,.7fr); gap:18px; align-items:stretch; }
+#observatory .observatory-panel { padding:24px; border:1px solid rgba(145,177,205,.2); border-radius:7px; background:linear-gradient(145deg,rgba(12,27,43,.9),rgba(5,13,23,.88)); min-width:0; }
+#observatory .observatory-panel h3 { margin:8px 0 10px; color:#eaf3fb; font:500 23px var(--display); }
+#observatory .observatory-panel p { color:#9aafc2; font-size:12px; line-height:1.75; }
+#observatory .moon-stage { display:flex; align-items:center; justify-content:center; min-height:285px; background:radial-gradient(ellipse at center,rgba(72,107,135,.14),transparent 65%); }
+#observatory #moon-render { width:min(240px,65vw); height:auto; filter:drop-shadow(0 0 28px rgba(153,194,223,.16)); }
+#observatory .moon-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:15px; }
+#observatory .moon-metric { padding:13px; border:1px solid rgba(137,178,210,.14); background:rgba(4,12,21,.48); }
+#observatory .moon-metric small { display:block; color:#7f9ab2; font:8px var(--mono); letter-spacing:.1em; text-transform:uppercase; }
+#observatory .moon-metric strong { display:block; margin-top:7px; color:#e0edf7; font:500 14px var(--display); overflow-wrap:anywhere; }
+#observatory .observatory-select { min-height:40px; padding:9px 12px; border:1px solid rgba(143,181,211,.3); border-radius:4px; background:#091626; color:#e4eff8; font:12px var(--sans); }
+#observatory .crescent-status { display:inline-flex; margin:8px 0 12px; padding:7px 10px; border:1px solid rgba(145,190,220,.3); border-radius:3px; color:#d9ecfa; background:rgba(45,83,111,.25); font:10px var(--mono); text-transform:uppercase; letter-spacing:.08em; }
+#observatory .observatory-note { margin-top:16px; padding:13px 15px; border-left:2px solid #83b8dc; background:rgba(55,91,119,.12); color:#9fb5c8; font-size:11px; line-height:1.7; }
+#observatory .iss-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:17px 0; }
+#observatory .iss-value { padding:15px; background:rgba(4,12,21,.48); border:1px solid rgba(137,178,210,.14); }
+#observatory .iss-value small { display:block; color:#7f9ab2; font:8px var(--mono); letter-spacing:.1em; }
+#observatory .iss-value strong { display:block; margin-top:7px; color:#e0edf7; font:500 19px var(--display); }
+#observatory .observatory-links { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:18px; }
+#observatory .observatory-link { padding:17px; border:1px solid rgba(145,177,205,.18); background:rgba(7,17,29,.52); text-decoration:none; color:#d8e8f5; transition:border-color .2s,transform .2s; }
+#observatory .observatory-link:hover { border-color:#91c1e2; transform:translateY(-2px); }
+#observatory .observatory-link small { display:block; margin-bottom:9px; color:#7fa8c7; font:8px var(--mono); letter-spacing:.12em; }
+#observatory .observatory-link strong { font:500 14px var(--display); }
+#observatory .observatory-status { min-height:18px; color:#7f9bb3!important; font:9px var(--mono)!important; }
+#observatory .observatory-refresh { min-height:39px; padding:9px 14px; border:1px solid rgba(144,190,222,.32); border-radius:4px; background:rgba(20,48,72,.55); color:#d5e9f8; font:9px var(--mono); letter-spacing:.08em; cursor:pointer; }
+@media(max-width:760px) { #observatory .observatory-hero { min-height:290px; padding:54px 22px 34px; } #observatory .observatory-hero:after { width:190px;height:190px;right:-28px;top:12px;opacity:.42; } #observatory .observatory-layout { grid-template-columns:1fr; } #observatory .observatory-links { grid-template-columns:1fr; } #observatory .observatory-panel { padding:18px; } }
+@media(prefers-reduced-motion:reduce) { #observatory * { transition:none!important; } }
