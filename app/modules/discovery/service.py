@@ -136,6 +136,14 @@ def _load_items(force_refresh=False):
     return list(unique)
 
 
+def clear_discovery_cache():
+    """Clear the process-local cache (used by tests and controlled refreshes)."""
+    global _cache_items, _cache_expires_at
+    with _cache_lock:
+        _cache_items = []
+        _cache_expires_at = 0.0
+
+
 def get_discoveries(limit=5, source="all"):
     """Backward-compatible list interface retained for existing callers."""
     return get_discovery_page(limit=limit, source=source)["items"]
