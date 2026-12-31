@@ -72,6 +72,41 @@
       setText("#moon-status",error.message || "Moon data is temporarily unavailable.");
     } finally { moonBusy = false; }
   }
+  async function loadMissionUpdates() {
+    const target = $("#observatory-missions");
+    if (!target) return;
+    try {
+      const data = await window.ASTRA_API.discoveries({ limit: 4, category: "launches" });
+      const items = Array.isArray(data.items) ? data.items : [];
+      target.replaceChildren();
+      if (!items.length) {
+        target.textContent = "No mission updates are available from the current discovery sources.";
+        return;
+      }
+      items.forEach(item => {
+        const article = document.createElement("article");
+        article.className = "observatory-mission";
+        const source = document.createElement("small");
+        source.textContent = item.source || "Space publisher";
+        const heading = document.createElement("h3");
+        heading.textContent = item.title || "Space mission update";
+        const summary = document.createElement("p");
+        summary.textContent = item.description || "Open the original source for the mission update.";
+        article.append(source, heading, summary);
+        if (typeof item.source_url === "string" && item.source_url.startsWith("https://")) {
+          const link = document.createElement("a");
+          link.href = item.source_url;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = "READ ORIGINAL SOURCE ↗";
+          article.appendChild(link);
+        }
+        target.appendChild(article);
+      });
+    } catch (error) {
+      target.textContent = "Mission updates are temporarily unavailable. Try again later.";
+    }
+  }
   async function loadISS() {
     if (issBusy) return;
     issBusy = true;
@@ -93,7 +128,7 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && location.hash === "#observatory") { loadMoon(); loadISS(); }
   });
-  loadMoon(); loadISS();
+  loadMoon(); loadISS(); loadMissionUpdates();
   moonTimer = window.setInterval(() => { if (!document.hidden) loadMoon(); }, 60000);
   issTimer = window.setInterval(() => { if (!document.hidden) loadISS(); }, 15000);
   window.addEventListener("pagehide", () => { clearInterval(moonTimer); clearInterval(issTimer); }, { once:true });
