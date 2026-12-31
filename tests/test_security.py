@@ -69,3 +69,19 @@ def test_validation_errors_do_not_echo_submitted_values():
     response = client.post("/chat", json={"question": sensitive_value})
     assert response.status_code == 422
     assert sensitive_value not in response.text
+
+
+def test_cors_rejects_wildcard_and_untrusted_origins(monkeypatch):
+    monkeypatch.setenv(
+        "ASTRA_ALLOWED_ORIGINS",
+        "*,http://untrusted.example",
+    )
+    response = client.options(
+        "/chat",
+        headers={
+            "Origin": "https://untrusted.example",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert response.status_code == 400
+    assert "access-control-allow-origin" not in response.headers
