@@ -66,7 +66,8 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
         sunset_sun = ephem.Sun(sunset_observer)
         moon_altitude = math.degrees(float(sunset_moon.alt))
         moon_elongation = math.degrees(float(ephem.separation(sunset_moon, sunset_sun)))
-        moon_age_at_sunset = (ephem.Date(sunset) - previous_new) * 24.0
+        sunset_new_moon = ephem.previous_new_moon(sunset)
+        moon_age_at_sunset = (ephem.Date(sunset) - sunset_new_moon) * 24.0
         try:
             moonset = sunset_observer.next_setting(ephem.Moon(), use_center=True)
         except (ephem.AlwaysUpError, ephem.NeverUpError):
