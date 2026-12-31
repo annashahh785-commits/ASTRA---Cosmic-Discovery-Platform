@@ -1,0 +1,62 @@
+from datetime import datetime, timezone
+from zoneinfo import ZoneInfo
+
+from fastapi.testclient import TestClient
+
+from app.main import app
+from app.modules.observatory.astronomy import moon_snapshot
+from app.api.routes import observatory as observatory_routes
+
+client = TestClient(app)
+
+
+def test_moon_endpoint_returns_scientific_fields():
+    response = client.get("/observatory/moon")
+    assert response.status_code == 200
+    payload = response.json()
+    assert 0 <= payload["moon"]["phase_illumination_percent"] <= 100
+    assert payload["moon"]["phase_name"]
+    assert payload["tonight"]["visibility_screening"] in {
+        "unlikely", "challenging", "possible", "favourable", "unavailable"
+    }
+    assert "not a formal" in payload["tonight"]["method"]
+
+
+def test_moon_rejects_invalid_coordinates():
+    assert client.get("/observatory/moon?latitude=91").status_code == 422
+    assert client.get("/observatory/moon?longitude=181").status_code == 422
+
+
+def test_moon_rejects_unknown_timezone():
+    response = client.get("/observatory/moon?timezone=Not/A_Real_Zone")
+    assert response.status_code == 422
+
+
+def test_iss_returns_provider_data_and_caches(monkeypatch):
+    class Response:
+        def raise_for_status(self): pass
+        def json(self):
+            return {"latitude": 1.2, "longitude": 3.4, "altitude": 420, "velocity": 27600, "timestamp": 123}
+
+    calls = []
+    monkeypatch.setattr(observatory_routes.requests, "get", lambda *a, **k: calls.append(1) or Response())
+    observatory_routes._iss_cache.update({"expires": 0, "payload": None})
+    first = client.get("/observatory/iss")
+    second = client.get("/observatory/iss")
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert first.json()["latitude"] == 1.2
+    assert second.json()["cached"] is True
+    assert len(calls) == 1
+
+
+def test_iss_provider_failure_returns_stale_cache(monkeypatch):
+    observatory_routes._iss_cache.update({
+        "expires": 0,
+        "payload": {"latitude": 1, "longitude": 2, "altitude_km": 400, "velocity_kmh": 27000}
+    })
+    monkeypatch.setattr(observatory_routes.requests, "get", lambda *a, **k: (_ for _ in ()).throw(__import__("requests").Timeout()))
+    response = client.get("/observatory/iss")
+    assert response.status_code == 200
+    assert response.json()["stale"] is True
+    observatory_routes._iss_cache.update({"expires": 0, "payload": None})
