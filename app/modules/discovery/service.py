@@ -5,8 +5,9 @@ from email.utils import parsedate_to_datetime
 import logging
 import threading
 import time
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
+import requests
 from bs4 import BeautifulSoup
 
 from app.modules.discovery.nasa_client import get_apod_data
@@ -17,6 +18,8 @@ from app.schemas.discovery import DiscoverySchema
 
 logger = logging.getLogger(__name__)
 _CACHE_TTL_SECONDS = 300
+_IMAGE_LOOKUP_LIMIT = 24
+_IMAGE_LOOKUP_TIMEOUT = (2, 4)
 _cache_lock = threading.Lock()
 _cache_items = []
 _cache_expires_at = 0.0
@@ -78,6 +81,50 @@ def _normalize(item):
         content_type=item.get("content_type") or ("image" if image and not description else "news"),
         publisher_type=item.get("publisher_type") or "official",
     )
+
+
+def _article_image_url(article_url):
+    """Resolve a publisher-provided social/preview image without guessing imagery."""
+    try:
+        response = requests.get(
+            article_url,
+            headers={"User-Agent": "ASTRA-Discovery/1.0"},
+            timeout=_IMAGE_LOOKUP_TIMEOUT,
+            allow_redirects=True,
+        )
+        response.raise_for_status()
+        if urlsplit(response.url).scheme != "https":
+            return None
+        soup = BeautifulSoup(response.text[:500_000], "html.parser")
+        for key in ("og:image", "twitter:image", "twitter:image:src"):
+            node = soup.find("meta", attrs={"property": key}) or soup.find("meta", attrs={"name": key})
+            candidate = node.get("content", "").strip() if node else ""
+            if candidate:
+                image_url = urljoin(response.url, candidate)
+                parts = urlsplit(image_url)
+                if parts.scheme == "https" and parts.netloc:
+                    return image_url
+    except (requests.RequestException, ValueError) as exc:
+        logger.debug("Article image lookup skipped (%s)", type(exc).__name__)
+    return None
+
+
+def _enrich_missing_images(items):
+    """Resolve only the first feed window concurrently; cache results with feed data."""
+    candidates = [item for item in items if not item.image_url and item.source_url][:_IMAGE_LOOKUP_LIMIT]
+    if not candidates:
+        return items
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        future_map = {executor.submit(_article_image_url, item.source_url): item for item in candidates}
+        for future in as_completed(future_map):
+            item = future_map[future]
+            try:
+                image_url = future.result()
+                if image_url:
+                    item.image_url = image_url
+            except Exception as exc:
+                logger.debug("Image metadata lookup failed (%s)", type(exc).__name__)
+    return items
 
 
 def _collect_provider_results():
@@ -142,6 +189,7 @@ def _load_items(force_refresh=False):
         seen_titles.add(title_key)
         unique.append(item)
     unique.sort(key=lambda item: item.date or date.min, reverse=True)
+    _enrich_missing_images(unique)
     with _cache_lock:
         _cache_items = unique
         _cache_expires_at = time.monotonic() + _CACHE_TTL_SECONDS
