@@ -111,7 +111,7 @@
       const selector = $("#observatory-city");
       if (selector) selector.value = "current";
       setText("#observatory-location-status", "Using your device location · " +
-        latitude.toFixed(3) + "°, " + longitude.toFixed(3) + "°. Coordinates stay in this browser session.");
+        latitude.toFixed(3) + "°, " + longitude.toFixed(3) + "°. Used for local calculations; not saved to a profile.");
       loadMoon();
       loadISS();
       loadMissionUpdates();
@@ -220,7 +220,7 @@
       if (detectedLocation) {
         activeLocation = detectedLocation; locationResolved = true;
         setText("#observatory-location-status", "Using your device location · " +
-          detectedLocation.lat.toFixed(3) + "°, " + detectedLocation.lon.toFixed(3) + "°.");
+          detectedLocation.lat.toFixed(3) + "°, " + detectedLocation.lon.toFixed(3) + "°. Used for local calculations; not saved to a profile.");
         loadMoon();
       } else { locationResolved = false; requestVisitorLocation(); }
       return;
