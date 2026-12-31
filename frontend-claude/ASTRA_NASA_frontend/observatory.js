@@ -125,11 +125,17 @@
     if (cities[event.target.value]) { activeCity=event.target.value; loadMoon(); }
   });
   $("#observatory-refresh")?.addEventListener("click", () => { loadMoon(); loadISS(); });
-  document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && location.hash === "#observatory") { loadMoon(); loadISS(); }
+  const isActive = () => root.classList.contains("active-page");
+  document.addEventListener("click", event => {
+    if (event.target.closest('a[href="#observatory"]')) {
+      window.setTimeout(() => { if (isActive()) { loadMoon(); loadISS(); loadMissionUpdates(); } }, 0);
+    }
   });
-  loadMoon(); loadISS(); loadMissionUpdates();
-  moonTimer = window.setInterval(() => { if (!document.hidden) loadMoon(); }, 60000);
-  issTimer = window.setInterval(() => { if (!document.hidden) loadISS(); }, 15000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && isActive()) { loadMoon(); loadISS(); }
+  });
+  if (isActive()) { loadMoon(); loadISS(); loadMissionUpdates(); }
+  moonTimer = window.setInterval(() => { if (!document.hidden && isActive()) loadMoon(); }, 60000);
+  issTimer = window.setInterval(() => { if (!document.hidden && isActive()) loadISS(); }, 15000);
   window.addEventListener("pagehide", () => { clearInterval(moonTimer); clearInterval(issTimer); }, { once:true });
 })();
