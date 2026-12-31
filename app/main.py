@@ -33,6 +33,30 @@ async def safe_validation_error_handler(request, exc):
 
 # Keep local development origins available. In production the frontend
 # and API are served from the same origin, so browser CORS is not required.
+def _validated_cors_origin(value: str) -> str | None:
+    origin = value.strip().rstrip("/")
+    if not origin or origin == "*":
+        return None
+    try:
+        parsed = urlsplit(origin)
+        if (
+            parsed.username
+            or parsed.password
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+            or not parsed.hostname
+        ):
+            return None
+        if parsed.scheme == "https":
+            return f"https://{parsed.netloc}".lower()
+        if parsed.scheme == "http" and parsed.hostname.lower() in {"localhost", "127.0.0.1"}:
+            return f"http://{parsed.netloc}".lower()
+    except ValueError:
+        return None
+    return None
+
+
 def get_allowed_origins() -> list[str]:
     """Build a strict CORS allowlist from configured and Vercel deployment origins."""
     local_origins = [] if os.getenv("VERCEL") else [
