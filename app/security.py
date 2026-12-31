@@ -89,6 +89,8 @@ class SecurityHeadersMiddleware:
                     ),
                     b"strict-transport-security": b"max-age=31536000; includeSubDomains",
                 }
+                if scope.get("path", "").startswith(("/auth/", "/account/")):
+                    security_headers[b"cache-control"] = b"no-store"
                 for key, value in security_headers.items():
                     if key not in existing:
                         headers.append((key, value))
