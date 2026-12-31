@@ -10,7 +10,8 @@
 #observatory .observatory-panel h3 { margin:8px 0 10px; color:#eaf3fb; font:500 23px var(--display); }
 #observatory .observatory-panel p { color:#9aafc2; font-size:12px; line-height:1.75; }
 #observatory .moon-stage { display:flex; align-items:center; justify-content:center; min-height:285px; background:radial-gradient(ellipse at center,rgba(72,107,135,.14),transparent 65%); }
-#observatory #moon-render { width:min(240px,65vw); height:auto; filter:drop-shadow(0 0 28px rgba(153,194,223,.16)); }
+#observatory #moon-render { width:min(240px,65vw); aspect-ratio:1; display:grid; place-items:center; filter:drop-shadow(0 0 28px rgba(153,194,223,.16)); }
+#observatory #moon-render canvas { display:block; width:100%; height:100%; }
 #observatory .moon-metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-top:15px; }
 #observatory .moon-metric { padding:13px; border:1px solid rgba(137,178,210,.14); background:rgba(4,12,21,.48); }
 #observatory .moon-metric small { display:block; color:#7f9ab2; font:8px var(--mono); letter-spacing:.1em; text-transform:uppercase; }
