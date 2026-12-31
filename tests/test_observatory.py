@@ -120,3 +120,13 @@ def test_iss_provider_failure_without_cache_returns_503(monkeypatch):
     )
     response = client.get("/observatory/iss")
     assert response.status_code == 503
+
+
+def test_moon_endpoint_includes_next_local_moonrise_and_moonset():
+    response = client.get("/observatory/moon?latitude=34.0151&longitude=71.5249&timezone=Asia%2FKarachi")
+    assert response.status_code == 200
+    moon = response.json()["moon"]
+    assert "moonrise_local" in moon
+    assert "moonset_local" in moon
+    assert moon["moonrise_local"] is None or moon["moonrise_local"].endswith("+05:00")
+    assert moon["moonset_local"] is None or moon["moonset_local"].endswith("+05:00")
