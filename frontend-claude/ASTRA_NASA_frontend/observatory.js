@@ -83,6 +83,8 @@
     if (selector) selector.value = "peshawar";
     setText("#observatory-location-status", message || "Location permission was not granted. Showing Peshawar, Pakistan.");
     loadMoon();
+    loadISS();
+    loadMissionUpdates();
   }
   function requestVisitorLocation() {
     if (locationRequestInProgress || locationResolved) return;
@@ -109,6 +111,8 @@
       setText("#observatory-location-status", "Using your device location · " +
         latitude.toFixed(3) + "°, " + longitude.toFixed(3) + "°. Coordinates stay in this browser session.");
       loadMoon();
+      loadISS();
+      loadMissionUpdates();
     }, error => {
       locationRequestInProgress = false;
       const message = error && error.code === 1 ? "Location permission denied." :
