@@ -10,10 +10,6 @@ import math
 import ephem
 
 
-class AstronomyCalculationError(Exception):
-    """Raised when an observing calculation cannot be completed."""
-
-
 def _observer(latitude: float, longitude: float, elevation_m: float = 0.0) -> ephem.Observer:
     observer = ephem.Observer()
     observer.lat = str(latitude)
