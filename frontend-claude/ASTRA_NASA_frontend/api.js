@@ -35,6 +35,8 @@
     async investigate(question) {
       return request("/chat", { method: "POST", body: JSON.stringify({ question }) });
     },
+    async observatoryMoon(params) { return request(`/observatory/moon?${params.toString()}`); },
+    async iss() { return request("/observatory/iss"); },
     async events(forceRefresh = false) {
       return request(`/events${forceRefresh ? "?refresh=true" : ""}`);
     }

@@ -6,6 +6,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes.discovery import router as discovery_router
 from app.api.routes.chat import router as chat_router
+from app.api.routes.observatory import router as observatory_router
 
 
 app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
@@ -27,6 +28,7 @@ app.add_middleware(
 
 app.include_router(discovery_router)
 app.include_router(chat_router)
+app.include_router(observatory_router)
 
 
 @app.get("/health")
