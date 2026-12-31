@@ -7,6 +7,14 @@
     "https://images-assets.nasa.gov/image/PIA15017/PIA15017~orig.jpg"
   ];
   const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const safeUrl = value => {
+    try {
+      const url = new URL(String(value || ""), window.location.origin);
+      return url.protocol === "https:" ? safe(url.href) : "";
+    } catch {
+      return "";
+    }
+  };
   function renderAssistantMarkdown(markdown) {
     const lines = safe(markdown).replace(/\r\n?/g, "\n").split("\n");
     const inline = value => value
@@ -99,7 +107,7 @@ function discoveryCard(item) {
                 ${fullDescription}
 
                 ${item.source_url
-                    ? `<a href="${safe(item.source_url)}"
+                    ? `<a href="${safeUrl(item.source_url)}"
                          target="_blank"
                          rel="noopener noreferrer">
                          READ ORIGINAL SOURCE ↗
@@ -203,7 +211,7 @@ async function loadEvents(forceRefresh = false) {
           <div>
             <h3>${safe(event.name)}</h3>
             <p>${safe(event.description)}</p>
-            <a href="${safe(event.url)}" target="_blank" rel="noopener noreferrer">EVENT DETAILS ↗</a>
+            <a href="${safeUrl(event.url)}" target="_blank" rel="noopener noreferrer">EVENT DETAILS ↗</a>
           </div>
           <span class="event-type">${safe(event.type)}</span>
         </article>
