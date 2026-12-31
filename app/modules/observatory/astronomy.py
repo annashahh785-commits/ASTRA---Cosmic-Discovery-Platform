@@ -25,6 +25,18 @@ def _local_iso(value, tz: ZoneInfo) -> str | None:
     return ephem.Date(value).datetime().replace(tzinfo=timezone.utc).astimezone(tz).isoformat()
 
 
+def _next_relevant_sunset(
+    observer: ephem.Observer,
+    now: datetime,
+    previous_new: ephem.Date,
+    next_new: ephem.Date,
+) -> ephem.Date:
+    """Choose the next sunset in the current crescent window or after the next New Moon."""
+    current_age_hours = (ephem.Date(now) - previous_new) * 24.0
+    observer.date = now if current_age_hours <= 72 else next_new
+    return observer.next_setting(ephem.Sun(), use_center=True)
+
+
 def _moonset_after_sunset(observer: ephem.Observer, sunset_moon: ephem.Moon) -> ephem.Date | None:
     """Return the next moonset only when the Moon is above the horizon at sunset."""
     if float(sunset_moon.alt) <= 0:
@@ -64,8 +76,7 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
     visibility_reason = "A local sunset calculation is not available for this date."
 
     try:
-        observer.date = now
-        sunset = observer.next_setting(ephem.Sun(), use_center=True)
+        sunset = _next_relevant_sunset(observer, now, previous_new, next_new)
         sunset_observer = _observer(latitude, longitude)
         sunset_observer.date = sunset
         sunset_moon = ephem.Moon(sunset_observer)
