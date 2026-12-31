@@ -25,5 +25,5 @@ def discover(
         )
         raise HTTPException(
             status_code=503,
-            detail="The discovery service is temporarily unavailable.",
+            detail="Astronomical discoveries are temporarily unavailable.",
         ) from exc
