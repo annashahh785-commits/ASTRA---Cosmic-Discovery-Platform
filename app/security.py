@@ -85,7 +85,7 @@ class SecurityHeadersMiddleware:
                         b"style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                         b"font-src 'self' https://fonts.gstatic.com data:; "
                         b"img-src 'self' https: data: blob:; connect-src 'self' https:; "
-                        b"upgrade-insecure-requests"
+                        b""
                     ),
                     b"strict-transport-security": b"max-age=31536000; includeSubDomains",
                 }
