@@ -2,7 +2,7 @@ name: Security analysis
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, chore/repository-professionalization]
   push:
     branches: [main]
   schedule:
