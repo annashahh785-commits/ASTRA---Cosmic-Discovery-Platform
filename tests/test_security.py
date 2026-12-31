@@ -18,7 +18,7 @@ def test_security_headers_are_present():
 
 def test_chat_rejects_oversized_content_length():
     response = client.post(
-        "/chat", content=b"x" * 17000,
+        "/chat", content=b"x" * 66000,
         headers={"content-type": "application/json"},
     )
     assert response.status_code == 413
