@@ -1,0 +1,47 @@
+name: Bug report
+description: Report a reproducible problem in ASTRA.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Search existing issues first. Do not include API keys, passwords, personal data, or other secrets."
+  - type: input
+    id: area
+    attributes:
+      label: Affected area
+      description: "For example: discovery feed, investigation API, frontend, deployment."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: "Browser, OS, deployment or commit SHA, as relevant."
+    validations:
+      required: false
+  - type: textarea
+    id: logs
+    attributes:
+      label: Sanitized logs or screenshots
+      description: "Remove secrets and personal information before sharing."
+    validations:
+      required: false

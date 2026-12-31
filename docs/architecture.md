@@ -1,109 +1,69 @@
-# ASTRA — System Architecture
+# Architecture
 
-## 1. Project Overview
+## Architectural style
 
-ASTRA (Cosmic Mystery Lab) is an AI-powered astronomy discovery and investigation platform. It combines scientific discovery feeds, evidence-based AI responses, astronomy resources and interactive learning experiences.
+ASTRA is a **modular monolith**. One FastAPI application owns the HTTP interface, application orchestration, and static frontend delivery. Domain responsibilities are separated into Python modules rather than deployed as independent services.
 
-## 2. Architectural Approach
+## Runtime components
 
-ASTRA uses a **Modular Monolith Architecture**.
+- **FastAPI application:** app/main.py registers API routers, exposes health and events endpoints, and mounts the static frontend.
+- **API layer:** app/api/routes/ contains discovery and chat handlers. Pydantic request and response models live under app/schemas/.
+- **Discovery:** app/modules/discovery/ contains NASA and ESA/Hubble clients and normalization. Providers are retrieved independently so one upstream failure does not automatically discard the other's results.
+- **Knowledge:** app/modules/knowledge/ contains document loading, splitting, retrieval, and language-model chain components.
+- **Investigation:** app/modules/mystery/ coordinates retrieval and answer generation.
+- **Frontend:** frontend-claude/ASTRA_NASA_frontend/ contains index.html, styles.css, api.js, app.js, and astra-scene.js.
 
-The application runs as one FastAPI backend, organized into independent modules with clearly defined responsibilities.
+## Retrieval and investigation
 
-This approach was selected because it:
-- Keeps development and deployment manageable.
-- Separates responsibilities between modules.
-- Makes individual components easier to maintain and test.
-- Avoids the operational complexity of microservices for a student prototype.
+The current request path uses a local BM25 retriever over curated text files in data/knowledge_base/astronomy/. Query expansion maps common astronomy terms to related vocabulary. Low-scoring results are rejected so unrelated passages are not presented as evidence.
 
-## 3. Main Components
+The knowledge module also contains a Chroma vector-store utility. Its presence should not be interpreted as proof that the production request path currently uses a hosted vector database.
 
-### API Layer
-Responsible for receiving HTTP requests, validating inputs and returning responses.
+The investigation flow is:
 
-Current routes:
-- `GET /discover` — retrieves astronomy discoveries.
-- `POST /chat` — accepts scientific investigation questions.
+1. The browser sends a question to POST /chat.
+2. The investigation service loads the configured scientific knowledge documents and constructs a retriever.
+3. BM25 ranks documents against an expanded query.
+4. If no sufficiently relevant document is found, the chain returns an insufficient-evidence response.
+5. Otherwise, retrieved passages and source metadata are passed to the configured language model.
+6. The API returns the answer, sources, and evidence.
 
-### Discovery Module
-Responsible for retrieving and normalizing astronomy content from NASA and ESA.
+## Discovery and events
 
-### Knowledge Module
-Responsible for:
-- Loading scientific documents.
-- Splitting documents into chunks.
-- Generating embeddings.
-- Storing vectors in ChromaDB.
-- Retrieving relevant evidence.
-- Preparing context for the AI model.
+The /discover endpoint retrieves NASA and ESA/Hubble data, normalizes provider records, sorts by publication date, and returns the requested number of items.
 
-### Mystery Module
-Coordinates the investigation workflow and connects retrieval with the AI response chain.
+The /events endpoint reads an external iCalendar feed, normalizes upcoming entries, and caches successful results in process memory. This cache is per runtime instance, not a shared distributed cache.
 
-### Schemas
-Pydantic models define and validate the structure of API requests and responses.
+## External dependencies
 
-### Frontend
-The frontend is planned as a responsive HTML, CSS and JavaScript application.
+- NASA Science content endpoint
+- ESA/Hubble image feed
+- Astrovents calendar feed
+- Groq-compatible inference API or local Ollama
+- Python packages listed in requirements.txt
 
-## 4. AI Investigation Workflow
+External services can fail or change response formats. Treat upstream availability as an operational dependency, not a guarantee.
 
-1. The user submits a scientific question.
-2. The retriever searches the scientific knowledge base.
-3. Relevant evidence is selected using a relevance threshold.
-4. The evidence is passed into the investigation prompt.
-5. The language model generates an evidence-based explanation.
-6. ASTRA returns the answer, sources and supporting evidence.
+## Testing
 
-If sufficient evidence is unavailable, ASTRA returns a fallback response instead of presenting an unsupported answer.
+The tests/ directory contains automated tests for discovery, retrieval, investigation orchestration, and vector-store synchronization. CI performs Python dependency installation, Python compilation, automated tests, and JavaScript syntax checks.
 
-## 5. External Dependencies
+These checks do not replace live-provider testing, production database verification, real email delivery, or a full browser journey.
 
-- NASA Science discovery feed.
-- ESA/Hubble image feed.
-- OpenAI embeddings.
-- OpenAI language model.
-- LangChain orchestration.
-- ChromaDB vector storage.
-- FastAPI and Pydantic.
+## Current constraints
 
-## 6. Error Handling and Reliability
+- The curated astronomy corpus is limited and does not cover all space-science topics.
+- BM25 is lexical retrieval, not semantic embedding search.
+- Scientific claims should be checked against original sources.
+- The events cache is process-local and may be cold or inconsistent across serverless instances.
+- The application has no dedicated metrics, tracing, or centralized structured-log pipeline.
+- Account, database, and email capabilities must not be described as released until integrated, configured, and verified end to end.
 
-The discovery service handles NASA and ESA failures independently, allowing partial results when one source is unavailable.
+## Engineering priorities
 
-The chat service exposes a controlled HTTP error response when an investigation fails.
-
-## 7. Current Implementation Status
-
-Implemented:
-- FastAPI application.
-- NASA and ESA discovery integration.
-- Discovery normalization and filtering.
-- RAG pipeline architecture.
-- AI investigation chain.
-- Evidence and source response schemas.
-- Automated regression tests.
-
-Pending:
-- Live AI and vector indexing verification with API credits.
-- Broader scientific knowledge-base coverage.
-- Frontend implementation.
-- Astronomy events functionality.
-- Educational challenges functionality.
-- Full frontend/backend integration.
-
-## 8. Current Limitations
-
-The current knowledge base contains a limited astronomy sample, including a dark matter document. It does not yet provide comprehensive coverage of astronomy.
-
-Live AI functionality requires a valid OpenAI API key and available API credits.
-
-The events and challenges modules are placeholders awaiting implementation.
-
-## 9. Future Improvements
-
-- Expand the scientific knowledge base with reliable sources.
-- Improve retrieval relevance through evaluation.
-- Add astronomy events and interactive challenges.
-- Improve monitoring, logging and fault tolerance.
-- Optimize performance and frontend responsiveness
+1. Establish reproducible automated tests and clear CI gates.
+2. Add retrieval evaluation data and measure relevance before changing retrieval strategy.
+3. Improve structured logging, error classification, and upstream timeouts.
+4. Define durable storage and migration procedures before adding persistent user data.
+5. Add browser-level tests for critical user journeys.
+6. Document deployment, rollback, and operational ownership.
