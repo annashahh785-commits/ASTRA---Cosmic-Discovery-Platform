@@ -1,0 +1,365 @@
+"""Authenticated CRUD endpoints for user-owned ASTRA data."""
+
+import uuid
+from datetime import datetime, timezone
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi.responses import JSONResponse
+from sqlalchemy import delete, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.auth.dependencies import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, cookie_settings, get_current_user, require_csrf
+from app.database import get_db
+from app.models.account import (
+    AuthToken,
+    ConsentRecord,
+    Conversation,
+    Message,
+    PrivacyRequest,
+    SecurityAuditEvent,
+    SavedDiscovery,
+    SavedEvent,
+    User,
+    UserProfile,
+    UserSession,
+    UserPreference,
+)
+from app.schemas.account_data import (
+    ConversationCreate,
+    MessageCreate,
+    PreferencesUpdate,
+    SavedDiscoveryCreate,
+    SavedEventCreate,
+    AccountDeletionRequest,
+)
+
+router = APIRouter(prefix="/account", tags=["account data"])
+
+
+def _owned_or_404(db: Session, model, record_id: uuid.UUID, user_id: uuid.UUID):
+    record = db.scalar(select(model).where(model.id == record_id, model.user_id == user_id))
+    if record is None:
+        raise HTTPException(status_code=404, detail="Resource not found.")
+    return record
+
+
+def _discovery_dict(item: SavedDiscovery) -> dict:
+    return {
+        "id": str(item.id), "source": item.source, "source_url": item.source_url,
+        "title": item.title, "snapshot": item.snapshot, "saved_at": item.saved_at.isoformat(),
+    }
+
+
+def _event_dict(item: SavedEvent) -> dict:
+    return {
+        "id": str(item.id), "source": item.source, "event_key": item.event_key,
+        "event_name": item.event_name,
+        "starts_at": item.starts_at.isoformat() if item.starts_at else None,
+        "snapshot": item.snapshot, "saved_at": item.saved_at.isoformat(),
+    }
+
+
+def _message_dict(item: Message) -> dict:
+    return {
+        "id": str(item.id), "role": item.role, "content": item.content,
+        "sources": item.sources, "evidence": item.evidence,
+        "created_at": item.created_at.isoformat(),
+    }
+
+
+@router.get("/discoveries")
+def list_saved_discoveries(
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(
+        select(SavedDiscovery).where(SavedDiscovery.user_id == user.id)
+        .order_by(SavedDiscovery.saved_at.desc()).limit(limit)
+    ).all()
+    return {"items": [_discovery_dict(row) for row in rows]}
+
+
+@router.post("/discoveries", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
+def save_discovery(
+    payload: SavedDiscoveryCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    existing = db.scalar(select(SavedDiscovery).where(
+        SavedDiscovery.user_id == user.id,
+        SavedDiscovery.source == payload.source,
+        SavedDiscovery.source_url == payload.source_url,
+    ))
+    if existing:
+        return {"item": _discovery_dict(existing), "already_saved": True}
+    item = SavedDiscovery(user_id=user.id, **payload.model_dump())
+    db.add(item)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(select(SavedDiscovery).where(
+            SavedDiscovery.user_id == user.id,
+            SavedDiscovery.source == payload.source,
+            SavedDiscovery.source_url == payload.source_url,
+        ))
+        if existing is None:
+            raise
+        return {"item": _discovery_dict(existing), "already_saved": True}
+    db.refresh(item)
+    return {"item": _discovery_dict(item), "already_saved": False}
+
+
+@router.delete("/discoveries/{discovery_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def delete_saved_discovery(
+    discovery_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _owned_or_404(db, SavedDiscovery, discovery_id, user.id)
+    db.delete(item)
+    db.commit()
+    return None
+
+
+@router.get("/events")
+def list_saved_events(
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(
+        select(SavedEvent).where(SavedEvent.user_id == user.id)
+        .order_by(SavedEvent.saved_at.desc()).limit(limit)
+    ).all()
+    return {"items": [_event_dict(row) for row in rows]}
+
+
+@router.post("/events", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
+def save_event(
+    payload: SavedEventCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    existing = db.scalar(select(SavedEvent).where(
+        SavedEvent.user_id == user.id,
+        SavedEvent.source == payload.source,
+        SavedEvent.event_key == payload.event_key,
+    ))
+    if existing:
+        return {"item": _event_dict(existing), "already_saved": True}
+    item = SavedEvent(user_id=user.id, **payload.model_dump())
+    db.add(item)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        existing = db.scalar(select(SavedEvent).where(
+            SavedEvent.user_id == user.id,
+            SavedEvent.source == payload.source,
+            SavedEvent.event_key == payload.event_key,
+        ))
+        if existing is None:
+            raise
+        return {"item": _event_dict(existing), "already_saved": True}
+    db.refresh(item)
+    return {"item": _event_dict(item), "already_saved": False}
+
+
+@router.delete("/events/{event_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def delete_saved_event(
+    event_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    item = _owned_or_404(db, SavedEvent, event_id, user.id)
+    db.delete(item)
+    db.commit()
+    return None
+
+
+@router.get("/preferences")
+def get_preferences(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    record = db.scalar(select(UserPreference).where(UserPreference.user_id == user.id))
+    return {"settings": record.settings if record else {}, "schema_version": record.schema_version if record else 1}
+
+
+@router.put("/preferences", dependencies=[Depends(require_csrf)])
+def update_preferences(
+    payload: PreferencesUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    record = db.scalar(select(UserPreference).where(UserPreference.user_id == user.id))
+    if record is None:
+        record = UserPreference(user_id=user.id, settings=payload.settings, schema_version=1)
+        db.add(record)
+    else:
+        record.settings = payload.settings
+        record.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return {"settings": record.settings, "schema_version": record.schema_version}
+
+
+@router.get("/conversations")
+def list_conversations(
+    limit: int = Query(default=30, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    rows = db.scalars(
+        select(Conversation).where(Conversation.user_id == user.id)
+        .order_by(Conversation.updated_at.desc(), Conversation.id.desc()).limit(limit)
+    ).all()
+    return {"items": [{
+        "id": str(row.id), "title": row.title,
+        "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
+    } for row in rows]}
+
+
+@router.post("/conversations", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
+def create_conversation(
+    payload: ConversationCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    conversation = Conversation(user_id=user.id, title=payload.title)
+    db.add(conversation)
+    db.commit()
+    db.refresh(conversation)
+    return {"id": str(conversation.id), "title": conversation.title}
+
+
+@router.get("/conversations/{conversation_id}")
+def get_conversation(
+    conversation_id: uuid.UUID,
+    limit: int = Query(default=100, ge=1, le=200),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    conversation = _owned_or_404(db, Conversation, conversation_id, user.id)
+    messages = db.scalars(
+        select(Message).where(Message.conversation_id == conversation.id)
+        .order_by(Message.created_at.asc(), Message.id.asc()).limit(limit)
+    ).all()
+    return {
+        "id": str(conversation.id), "title": conversation.title,
+        "messages": [_message_dict(item) for item in messages],
+    }
+
+
+@router.post("/conversations/{conversation_id}/messages", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
+def add_conversation_message(
+    conversation_id: uuid.UUID,
+    payload: MessageCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    conversation = _owned_or_404(db, Conversation, conversation_id, user.id)
+    message = Message(conversation_id=conversation.id, **payload.model_dump())
+    db.add(message)
+    conversation.updated_at = datetime.now(timezone.utc)
+    if payload.role == "user" and not conversation.title:
+        conversation.title = payload.content[:157] + ("..." if len(payload.content) > 160 else "")
+    db.commit()
+    db.refresh(message)
+    return {"message": _message_dict(message)}
+
+
+@router.delete("/conversations/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def delete_conversation(
+    conversation_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    conversation = _owned_or_404(db, Conversation, conversation_id, user.id)
+    db.delete(conversation)
+    db.commit()
+    return None
+
+
+
+@router.get("/privacy/export")
+def export_personal_data(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Return a portable JSON copy of account-owned data without credentials."""
+    profile = db.scalar(select(UserProfile).where(UserProfile.user_id == user.id))
+    preferences = db.scalar(select(UserPreference).where(UserPreference.user_id == user.id))
+    discoveries = db.scalars(select(SavedDiscovery).where(SavedDiscovery.user_id == user.id)).all()
+    events = db.scalars(select(SavedEvent).where(SavedEvent.user_id == user.id)).all()
+    conversations = db.scalars(
+        select(Conversation).where(Conversation.user_id == user.id)
+        .order_by(Conversation.created_at.asc())
+    ).all()
+    conversation_ids = [item.id for item in conversations]
+    messages = db.scalars(
+        select(Message).where(Message.conversation_id.in_(conversation_ids))
+        .order_by(Message.created_at.asc(), Message.id.asc())
+    ).all() if conversation_ids else []
+
+    export = {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "format_version": 1,
+        "account": {
+            "id": str(user.id),
+            "email": user.email,
+            "email_verified_at": user.email_verified_at.isoformat() if user.email_verified_at else None,
+            "created_at": user.created_at.isoformat(),
+            "display_name": profile.display_name if profile else None,
+        },
+        "preferences": preferences.settings if preferences else {},
+        "saved_discoveries": [_discovery_dict(item) for item in discoveries],
+        "saved_events": [_event_dict(item) for item in events],
+        "conversations": [{
+            "id": str(item.id),
+            "title": item.title,
+            "created_at": item.created_at.isoformat(),
+            "updated_at": item.updated_at.isoformat(),
+            "messages": [_message_dict(message) for message in messages if message.conversation_id == item.id],
+        } for item in conversations],
+    }
+    return JSONResponse(
+        content=export,
+        headers={"Cache-Control": "no-store", "Content-Disposition": 'attachment; filename="astra-personal-data.json"'},
+    )
+
+
+@router.post("/delete", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def delete_account(
+    payload: AccountDeletionRequest,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    """Permanently remove an account after password re-authentication."""
+    from app.auth.security import verify_password
+
+    if payload.confirmation != "DELETE MY ACCOUNT" or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=403, detail="Account deletion confirmation failed.")
+
+    conversation_ids = select(Conversation.id).where(Conversation.user_id == user.id)
+    db.execute(delete(Message).where(Message.conversation_id.in_(conversation_ids)))
+    for model in (
+        UserSession,
+        AuthToken,
+        SavedDiscovery,
+        SavedEvent,
+        Conversation,
+        UserPreference,
+        UserProfile,
+        PrivacyRequest,
+        ConsentRecord,
+        SecurityAuditEvent,
+    ):
+        db.execute(delete(model).where(model.user_id == user.id))
+    db.delete(user)
+    db.commit()
+
+    settings = cookie_settings()
+    response.delete_cookie(SESSION_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=True, samesite=settings["samesite"])
+    response.delete_cookie(CSRF_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=False, samesite=settings["samesite"])
+    return None
