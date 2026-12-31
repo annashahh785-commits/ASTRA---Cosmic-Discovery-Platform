@@ -11,7 +11,7 @@ router = APIRouter()
 
 @router.get("/discover")
 def discover(
-    limit: int = Query(default=12, ge=1, le=50),
+    limit: int = Query(default=12, ge=1, le=25),
     source: str = Query(default="all", min_length=1, max_length=80),
     category: str = Query(default="all", min_length=1, max_length=40),
     content_type: str = Query(default="all", alias="type", pattern="^(all|news|image|research)$"),
