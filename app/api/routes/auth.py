@@ -104,6 +104,7 @@ def _consume_auth_token(db: Session, raw_token: str, purpose: str, now: datetime
         )
         .values(consumed_at=now)
         .returning(AuthToken.id)
+        .execution_options(synchronize_session=False)
     ).scalar_one_or_none()
     if consumed_id is None:
         return None
