@@ -12,8 +12,8 @@
     newyork: { label: "New York, USA", lat: 40.7128, lon: -74.0060, tz: "America/New_York" }
   };
   let activeLocation = { ...cities.peshawar, source: "fallback" };
-  let detectedLocation = null, locationResolved = false, locationRequestInProgress = false;
-  let moonTimer = null, issTimer = null, moonBusy = false, issBusy = false;
+  let detectedLocation = null, locationResolved = false, locationRequestInProgress = false, locationChoiceRevision = 0;
+  let moonTimer = null, issTimer = null, moonBusy = false, moonReloadRequested = false, issBusy = false;
   const safe = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
   const format = (value) => value ? new Date(value).toLocaleString([], { dateStyle:"medium", timeStyle:"short" }) : "Not available";
   const setText = (selector, value) => { const node = $(selector); if (node) node.textContent = value; };
@@ -93,9 +93,11 @@
       return;
     }
     locationRequestInProgress = true;
+    const requestRevision = locationChoiceRevision;
     setText("#observatory-location-status", "Requesting your location permission…");
     navigator.geolocation.getCurrentPosition(position => {
       locationRequestInProgress = false;
+      if (requestRevision !== locationChoiceRevision) return;
       const latitude = Number(position.coords.latitude), longitude = Number(position.coords.longitude);
       if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
           latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
@@ -115,6 +117,7 @@
       loadMissionUpdates();
     }, error => {
       locationRequestInProgress = false;
+      if (requestRevision !== locationChoiceRevision) return;
       const message = error && error.code === 1 ? "Location permission denied." :
         error && error.code === 3 ? "Location request timed out." : "Your location could not be determined.";
       selectFallback(message + " Showing Peshawar, Pakistan.");
@@ -125,7 +128,7 @@
     else { loadMoon(); loadISS(); loadMissionUpdates(); }
   }
   async function loadMoon() {
-    if (moonBusy) return;
+    if (moonBusy) { moonReloadRequested = true; return; }
     moonBusy = true; setText("#moon-status","Updating lunar ephemeris…");
     const location = activeLocation;
     try {
@@ -151,7 +154,10 @@
       setText("#moon-status","Astronomical data updated.");
     } catch (error) {
       setText("#moon-status",error.message || "Moon data is temporarily unavailable.");
-    } finally { moonBusy = false; }
+    } finally {
+      moonBusy = false;
+      if (moonReloadRequested) { moonReloadRequested = false; loadMoon(); }
+    }
   }
   async function loadMissionUpdates() {
     const target = $("#observatory-missions");
@@ -205,6 +211,7 @@
   $("#observatory-city")?.addEventListener("change", event => {
     const value = event.target.value;
     if (value === "current") {
+      locationChoiceRevision += 1;
       if (detectedLocation) {
         activeLocation = detectedLocation; locationResolved = true;
         setText("#observatory-location-status", "Using your device location · " +
@@ -214,6 +221,7 @@
       return;
     }
     if (cities[value]) {
+      locationChoiceRevision += 1;
       activeLocation = { ...cities[value], source: "manual" }; locationResolved = true;
       setText("#observatory-location-status", "Manual observing location · " + activeLocation.label);
       loadMoon();
