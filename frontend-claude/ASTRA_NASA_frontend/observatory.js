@@ -11,7 +11,9 @@
     london: { label: "London, UK", lat: 51.5072, lon: -0.1276, tz: "Europe/London" },
     newyork: { label: "New York, USA", lat: 40.7128, lon: -74.0060, tz: "America/New_York" }
   };
-  let activeCity = "peshawar", moonTimer = null, issTimer = null, moonBusy = false, issBusy = false;
+  let activeLocation = { ...cities.peshawar, source: "fallback" };
+  let detectedLocation = null, locationResolved = false, locationRequestInProgress = false;
+  let moonTimer = null, issTimer = null, moonBusy = false, issBusy = false;
   const safe = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
   const format = (value) => value ? new Date(value).toLocaleString([], { dateStyle:"medium", timeStyle:"short" }) : "Not available";
   const setText = (selector, value) => { const node = $(selector); if (node) node.textContent = value; };
@@ -70,12 +72,60 @@
     moonLight.position.set(sine * (waxing ? 1 : -1), 0.12, cosine);
     moonLight.position.normalize();
   }
+  function localTimezone() {
+    try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "Asia/Karachi"; }
+    catch (_) { return "Asia/Karachi"; }
+  }
+  function selectFallback(message) {
+    activeLocation = { ...cities.peshawar, source: "fallback" };
+    locationResolved = true;
+    const selector = $("#observatory-city");
+    if (selector) selector.value = "peshawar";
+    setText("#observatory-location-status", message || "Location permission was not granted. Showing Peshawar, Pakistan.");
+    loadMoon();
+  }
+  function requestVisitorLocation() {
+    if (locationRequestInProgress || locationResolved) return;
+    if (!window.isSecureContext || !navigator.geolocation) {
+      selectFallback("Location access requires a secure connection or is unavailable. Showing Peshawar, Pakistan.");
+      return;
+    }
+    locationRequestInProgress = true;
+    setText("#observatory-location-status", "Requesting your location permission…");
+    navigator.geolocation.getCurrentPosition(position => {
+      locationRequestInProgress = false;
+      const latitude = Number(position.coords.latitude), longitude = Number(position.coords.longitude);
+      if (!Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+          latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
+        selectFallback("Your device returned invalid coordinates. Showing Peshawar, Pakistan.");
+        return;
+      }
+      detectedLocation = { label: "Your current location", lat: Number(latitude.toFixed(5)),
+        lon: Number(longitude.toFixed(5)), tz: localTimezone(), source: "device" };
+      activeLocation = detectedLocation;
+      locationResolved = true;
+      const selector = $("#observatory-city");
+      if (selector) selector.value = "current";
+      setText("#observatory-location-status", "Using your device location · " +
+        latitude.toFixed(3) + "°, " + longitude.toFixed(3) + "°. Coordinates stay in this browser session.");
+      loadMoon();
+    }, error => {
+      locationRequestInProgress = false;
+      const message = error && error.code === 1 ? "Location permission denied." :
+        error && error.code === 3 ? "Location request timed out." : "Your location could not be determined.";
+      selectFallback(message + " Showing Peshawar, Pakistan.");
+    }, { enableHighAccuracy: false, maximumAge: 900000, timeout: 10000 });
+  }
+  function activateObservatory() {
+    if (!locationResolved) requestVisitorLocation();
+    else { loadMoon(); loadISS(); loadMissionUpdates(); }
+  }
   async function loadMoon() {
     if (moonBusy) return;
     moonBusy = true; setText("#moon-status","Updating lunar ephemeris…");
-    const city = cities[activeCity];
+    const location = activeLocation;
     try {
-      const params = new URLSearchParams({ latitude:String(city.lat), longitude:String(city.lon), timezone:city.tz });
+      const params = new URLSearchParams({ latitude:String(location.lat), longitude:String(location.lon), timezone:location.tz });
       const data = await window.ASTRA_API.observatoryMoon(params);
       const moon = data.moon || {}, tonight = data.tonight || {};
       setText("#moon-phase", moon.phase_name || "Moon phase");
@@ -83,6 +133,8 @@
       setText("#moon-age", Number(moon.age_since_new_moon_hours).toFixed(1) + " hours since New Moon");
       setText("#moon-position", "Altitude " + Number(moon.altitude_degrees).toFixed(1) + "° · Azimuth " + Number(moon.azimuth_degrees).toFixed(1) + "°");
       setText("#moon-next-new", format(moon.next_new_moon_utc));
+      setText("#moonrise", format(moon.moonrise_local));
+      setText("#current-moonset", format(moon.moonset_local));
       setText("#moon-sunset", format(tonight.sunset_local));
       setText("#moonset", format(tonight.moonset_local));
       setText("#crescent-result", (tonight.visibility_screening || "unavailable").replace(/^./, c=>c.toUpperCase()));
@@ -91,7 +143,7 @@
         "Moon altitude " + Number(tonight.moon_altitude_at_sunset_degrees).toFixed(1) + "° · Elongation " + Number(tonight.elongation_at_sunset_degrees).toFixed(1) + "°");
       const waxing = Boolean(moon.waxing);
       drawMoon(Number(moon.phase_illumination_percent || 0), waxing);
-      setText("#moon-updated","Calculated " + format(data.observed_at) + " · " + city.label);
+      setText("#moon-updated","Calculated " + format(data.observed_at) + " · " + location.label);
       setText("#moon-status","Astronomical data updated.");
     } catch (error) {
       setText("#moon-status",error.message || "Moon data is temporarily unavailable.");
@@ -147,20 +199,34 @@
     finally { issBusy = false; }
   }
   $("#observatory-city")?.addEventListener("change", event => {
-    if (cities[event.target.value]) { activeCity=event.target.value; loadMoon(); }
+    const value = event.target.value;
+    if (value === "current") {
+      if (detectedLocation) {
+        activeLocation = detectedLocation; locationResolved = true;
+        setText("#observatory-location-status", "Using your device location · " +
+          detectedLocation.lat.toFixed(3) + "°, " + detectedLocation.lon.toFixed(3) + "°.");
+        loadMoon();
+      } else { locationResolved = false; requestVisitorLocation(); }
+      return;
+    }
+    if (cities[value]) {
+      activeLocation = { ...cities[value], source: "manual" }; locationResolved = true;
+      setText("#observatory-location-status", "Manual observing location · " + activeLocation.label);
+      loadMoon();
+    }
   });
   $("#observatory-refresh")?.addEventListener("click", () => { loadMoon(); loadISS(); });
   const isActive = () => root.classList.contains("active-page");
   document.addEventListener("click", event => {
     if (event.target.closest('a[href="#observatory"]')) {
-      window.setTimeout(() => { if (isActive()) { loadMoon(); loadISS(); loadMissionUpdates(); } }, 0);
+      window.setTimeout(() => { if (isActive()) activateObservatory(); }, 0);
     }
   });
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden && isActive()) { loadMoon(); loadISS(); }
+    if (!document.hidden && isActive()) { if (!locationResolved) activateObservatory(); else { loadMoon(); loadISS(); } }
   });
-  if (isActive()) { loadMoon(); loadISS(); loadMissionUpdates(); }
-  moonTimer = window.setInterval(() => { if (!document.hidden && isActive()) loadMoon(); }, 60000);
+  if (isActive()) activateObservatory();
+  moonTimer = window.setInterval(() => { if (!document.hidden && isActive() && locationResolved) loadMoon(); }, 60000);
   issTimer = window.setInterval(() => { if (!document.hidden && isActive()) loadISS(); }, 15000);
   window.addEventListener("pagehide", () => { clearInterval(moonTimer); clearInterval(issTimer); if (moonRenderer) moonRenderer.setAnimationLoop(null); }, { once:true });
 })();
