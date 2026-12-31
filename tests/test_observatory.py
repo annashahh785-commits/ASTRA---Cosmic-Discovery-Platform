@@ -17,7 +17,7 @@ def test_moon_endpoint_returns_scientific_fields():
     assert 0 <= payload["moon"]["phase_illumination_percent"] <= 100
     assert payload["moon"]["phase_name"]
     assert payload["tonight"]["visibility_screening"] in {
-        "unlikely", "challenging", "possible", "favourable", "unavailable"
+        "unlikely", "challenging", "possible", "favourable", "not a crescent window", "unavailable"
     }
     assert "not a formal" in payload["tonight"]["method"]
 
