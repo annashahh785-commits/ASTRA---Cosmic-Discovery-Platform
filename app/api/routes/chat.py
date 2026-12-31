@@ -1,45 +1,36 @@
 import logging
-import os
+import uuid
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
 from app.schemas.chat import ChatRequest, ChatResponse
 
 from app.modules.mystery.service import (
     investigate,
-    InvestigationServiceError
+    InvestigationServiceError,
 )
 
 logger = logging.getLogger(__name__)
-
 router = APIRouter()
 
 
-def _safe_error_detail(exc: Exception) -> str:
-    """Expose a redacted diagnostic to Swagger without exposing credentials."""
-    cause = exc.__cause__ or exc
-    message = str(cause)
-    for env_name in ("HUGGINGFACEHUB_API_TOKEN", "HF_TOKEN"):
-        secret = os.getenv(env_name)
-        if secret:
-            message = message.replace(secret, "[REDACTED]")
-    return f"{type(cause).__name__}: {message[:500]}"
-
-
 @router.post("/chat", response_model=ChatResponse)
-def chat(request: ChatRequest):
+def chat(request: ChatRequest, http_request: Request):
+    request_id = http_request.headers.get("x-request-id") or str(uuid.uuid4())
     try:
         result = investigate(request.question)
         return ChatResponse(**result)
-
     except InvestigationServiceError as exc:
-        logger.exception("ASTRA investigation failed")
-
-        # Temporary actionable diagnostic: the public error no longer hides
-        # the underlying provider/runtime failure behind a generic 503.
+        # Never return provider exception text, stack traces, or credentials.
+        # Keep only a non-sensitive exception class and correlation ID in logs.
+        logger.error(
+            "ASTRA investigation failed; request_id=%s error_type=%s",
+            request_id,
+            type(exc.__cause__ or exc).__name__,
+        )
         raise HTTPException(
             status_code=503,
             detail={
                 "message": "The AI investigation service is temporarily unavailable.",
-                "diagnostic": _safe_error_detail(exc),
+                "request_id": request_id,
             },
         ) from exc
