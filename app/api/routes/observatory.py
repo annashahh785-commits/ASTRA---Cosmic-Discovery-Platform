@@ -1,6 +1,7 @@
 """Public, rate-bounded astronomy endpoints for the observatory."""
 from functools import lru_cache
 import logging
+import math
 import time
 from threading import Lock
 
@@ -49,6 +50,8 @@ def iss_position():
         longitude = float(data["longitude"])
         altitude = float(data["altitude"])
         velocity = float(data["velocity"])
+        if not all(math.isfinite(value) for value in (latitude, longitude, altitude, velocity)):
+            raise ValueError("ISS provider returned non-finite coordinates.")
         if not (-90 <= latitude <= 90 and -180 <= longitude <= 180):
             raise ValueError("ISS coordinates are outside valid ranges.")
         payload = {
