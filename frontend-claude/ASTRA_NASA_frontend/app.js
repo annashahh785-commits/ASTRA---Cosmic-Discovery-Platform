@@ -145,13 +145,15 @@ function discoveryCard(item) {
   }
   async function loadDiscoveries({ reset = true, refresh = false } = {}) {
     const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
-    if (!main || discoveryState.loading) return;
+    if (!main) return;
     if (reset) {
       discoveryState.offset = 0;
       discoveryState.hasMore = true;
       discoveryState.requestId += 1;
+      discoveryState.loading = false;
       main.innerHTML = '<div class="loading-state">Retrieving discoveries from connected space sources…</div>';
     }
+    if (discoveryState.loading) return;
     const requestId = discoveryState.requestId;
     discoveryState.loading = true;
     const loadButton = $("#discover-load-more");
