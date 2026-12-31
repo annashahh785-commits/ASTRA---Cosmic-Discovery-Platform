@@ -33,7 +33,7 @@ async def safe_validation_error_handler(request, exc):
 
 # Keep local development origins available. In production the frontend
 # and API are served from the same origin, so browser CORS is not required.
-_default_origins = [
+_default_origins = [] if os.getenv("VERCEL") else [
     "http://127.0.0.1:5501",
     "http://localhost:5501",
     "http://127.0.0.1:8765",
