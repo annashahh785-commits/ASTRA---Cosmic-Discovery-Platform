@@ -75,7 +75,10 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
         # Transparent geometric screening only. It is not a formal visibility
         # model and cannot account for local haze, clouds, horizon obstruction,
         # observer acuity, or optical conditions.
-        if moon_altitude <= 0 or moon_age_at_sunset < 15 or moon_elongation < 7:
+        if moon_age_at_sunset > 72:
+            visibility = "not a crescent window"
+            visibility_reason = "The Moon is outside the first-crescent observing window after astronomical New Moon."
+        elif moon_altitude <= 0 or moon_age_at_sunset < 15 or moon_elongation < 7:
             visibility = "unlikely"
             visibility_reason = "The Moon's geometry is unfavourable for a first-crescent sighting."
         elif moon_altitude < 5 or moon_elongation < 10:
