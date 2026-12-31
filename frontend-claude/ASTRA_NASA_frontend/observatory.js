@@ -15,35 +15,60 @@
   const safe = (value) => String(value ?? "").replace(/[&<>"']/g, ch => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[ch]));
   const format = (value) => value ? new Date(value).toLocaleString([], { dateStyle:"medium", timeStyle:"short" }) : "Not available";
   const setText = (selector, value) => { const node = $(selector); if (node) node.textContent = value; };
-  function drawMoon(illumination, waxing) {
-    const canvas = $("#moon-render");
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2), size = 240;
-    canvas.width = size * dpr; canvas.height = size * dpr; ctx.scale(dpr, dpr);
-    const c = size / 2, r = 91, fraction = Math.max(0, Math.min(1, illumination / 100));
-    ctx.clearRect(0, 0, size, size);
-    ctx.beginPath(); ctx.arc(c,c,r,0,Math.PI*2); ctx.fillStyle="#080d16"; ctx.fill();
-    ctx.save(); ctx.beginPath(); ctx.arc(c,c,r,0,Math.PI*2); ctx.clip();
-    const glow = ctx.createRadialGradient(c-25,c-32,8,c,c,r);
-    glow.addColorStop(0,"#f2f0e9"); glow.addColorStop(.72,"#b9c2ca"); glow.addColorStop(1,"#697784");
-    ctx.fillStyle=glow; ctx.fillRect(c-r,c-r,r*2,r*2);
-    ctx.globalCompositeOperation="source-over";
-    const terminator = Math.abs(1 - 2*fraction) * r;
-    ctx.fillStyle="#080d16";
-    ctx.beginPath();
-    if (fraction <= .5) {
-      ctx.arc(c,c,r,-Math.PI/2,Math.PI/2,false);
-      ctx.ellipse(c,c,Math.max(1,terminator),r,0,Math.PI/2,-Math.PI/2,waxing);
-    } else {
-      ctx.arc(c,c,r,Math.PI/2,-Math.PI/2,false);
-      ctx.ellipse(c,c,Math.max(1,terminator),r,0,-Math.PI/2,Math.PI/2,!waxing);
+  let moonRenderer = null, moonScene = null, moonCamera = null, moonLight = null, moonMaterial = null;
+  const NASA_LUNAR_TEXTURE = "https://assets.science.nasa.gov/content/dam/science/cds/svs/a000000/a004700/a004720/lroc_color_2k.jpg";
+  function setupMoonModel() {
+    const host = $("#moon-render");
+    if (!host || moonRenderer) return;
+    if (!window.THREE || !window.THREE.WebGLRenderer) {
+      host.textContent = "3D lunar model is unavailable in this browser.";
+      return;
     }
-    ctx.fill();
-    // Fine surface texture is deliberately subtle and decorative, not a live camera feed.
-    ctx.restore();
-    ctx.beginPath(); ctx.arc(c,c,r,0,Math.PI*2); ctx.strokeStyle="rgba(220,235,246,.25)"; ctx.lineWidth=1; ctx.stroke();
+    try {
+      const THREE = window.THREE;
+      moonScene = new THREE.Scene();
+      moonCamera = new THREE.PerspectiveCamera(38, 1, 0.1, 20);
+      moonCamera.position.set(0, 0, 3.15);
+      moonRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+      moonRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      moonRenderer.setSize(240, 240, false);
+      moonRenderer.outputColorSpace = THREE.SRGBColorSpace;
+      moonRenderer.domElement.setAttribute("aria-hidden", "true");
+      host.replaceChildren(moonRenderer.domElement);
+      const geometry = new THREE.SphereGeometry(1, 48, 32);
+      moonMaterial = new THREE.MeshPhongMaterial({ color: 0xb8bec4, shininess: 2 });
+      const sphere = new THREE.Mesh(geometry, moonMaterial);
+      moonScene.add(sphere);
+      moonScene.add(new THREE.AmbientLight(0xffffff, 0.18));
+      moonLight = new THREE.DirectionalLight(0xffffff, 2.1);
+      moonScene.add(moonLight);
+      const loader = new THREE.TextureLoader();
+      loader.setCrossOrigin("anonymous");
+      loader.load(NASA_LUNAR_TEXTURE, texture => {
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = Math.min(moonRenderer.capabilities.getMaxAnisotropy(), 4);
+        moonMaterial.map = texture;
+        moonMaterial.color.setHex(0xffffff);
+        moonMaterial.needsUpdate = true;
+      }, undefined, () => {
+        setText("#moon-status", "NASA lunar surface texture could not load; using the shaded lunar model.");
+      });
+      moonRenderer.setAnimationLoop(() => {
+        if (!document.hidden && root.classList.contains("active-page")) moonRenderer.render(moonScene, moonCamera);
+      });
+    } catch (error) {
+      host.textContent = "The 3D lunar model could not be initialized on this device.";
+      moonRenderer = null;
+    }
+  }
+  function drawMoon(illumination, waxing) {
+    setupMoonModel();
+    if (!moonLight) return;
+    const fraction = Math.max(0, Math.min(1, illumination / 100));
+    const cosine = (2 * fraction) - 1;
+    const sine = Math.sqrt(Math.max(0, 1 - (cosine * cosine)));
+    moonLight.position.set(sine * (waxing ? 1 : -1), 0.12, cosine);
+    moonLight.position.normalize();
   }
   async function loadMoon() {
     if (moonBusy) return;
@@ -137,5 +162,5 @@
   if (isActive()) { loadMoon(); loadISS(); loadMissionUpdates(); }
   moonTimer = window.setInterval(() => { if (!document.hidden && isActive()) loadMoon(); }, 60000);
   issTimer = window.setInterval(() => { if (!document.hidden && isActive()) loadISS(); }, 15000);
-  window.addEventListener("pagehide", () => { clearInterval(moonTimer); clearInterval(issTimer); }, { once:true });
+  window.addEventListener("pagehide", () => { clearInterval(moonTimer); clearInterval(issTimer); if (moonRenderer) moonRenderer.setAnimationLoop(null); }, { once:true });
 })();
