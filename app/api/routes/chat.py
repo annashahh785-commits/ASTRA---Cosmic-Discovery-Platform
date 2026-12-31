@@ -15,7 +15,7 @@ router = APIRouter()
 
 @router.post("/chat", response_model=ChatResponse)
 def chat(request: ChatRequest, http_request: Request):
-    request_id = http_request.headers.get("x-request-id") or str(uuid.uuid4())
+    request_id = str(uuid.uuid4())
     try:
         result = investigate(request.question)
         return ChatResponse(**result)
