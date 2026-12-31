@@ -1,5 +1,6 @@
 from pathlib import Path
 import os
+from urllib.parse import urlsplit
 
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -38,10 +39,34 @@ _default_origins = [
     "http://127.0.0.1:8765",
     "http://localhost:8765",
 ]
+def _validated_cors_origin(value: str) -> str | None:
+    origin = value.strip().rstrip("/")
+    if not origin or origin == "*":
+        return None
+    try:
+        parsed = urlsplit(origin)
+        if (
+            parsed.username
+            or parsed.password
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+            or not parsed.hostname
+        ):
+            return None
+        if parsed.scheme == "https":
+            return f"https://{parsed.netloc}".lower()
+        if parsed.scheme == "http" and parsed.hostname.lower() in {"localhost", "127.0.0.1"}:
+            return f"http://{parsed.netloc}".lower()
+    except ValueError:
+        return None
+    return None
+
+
 _allowed_origins = [
-    origin.strip()
+    validated
     for origin in os.getenv("ASTRA_ALLOWED_ORIGINS", ",".join(_default_origins)).split(",")
-    if origin.strip()
+    if (validated := _validated_cors_origin(origin)) is not None
 ]
 app.add_middleware(
     CORSMiddleware,
