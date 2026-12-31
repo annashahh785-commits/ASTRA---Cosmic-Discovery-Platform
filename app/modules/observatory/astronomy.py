@@ -65,6 +65,14 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
     age_hours = (ephem.Date(observer.date) - previous_new) * 24.0
     phase = float(moon.phase)
     elongation = math.degrees(float(ephem.separation(moon, sun)))
+    try:
+        moonrise = observer.next_rising(ephem.Moon(), use_center=True)
+    except (ephem.AlwaysUpError, ephem.NeverUpError):
+        moonrise = None
+    try:
+        moonset = observer.next_setting(ephem.Moon(), use_center=True)
+    except (ephem.AlwaysUpError, ephem.NeverUpError):
+        moonset = None
     waxing = (float(moon.ra) - float(sun.ra)) % (2 * math.pi) < math.pi
 
     sunset = None
@@ -120,6 +128,8 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
             "altitude_degrees": round(math.degrees(float(moon.alt)), 2),
             "azimuth_degrees": round(math.degrees(float(moon.az)), 2),
             "next_new_moon_utc": ephem.Date(next_new).datetime().replace(tzinfo=timezone.utc).isoformat(),
+            "moonrise_local": _local_iso(moonrise, tz),
+            "moonset_local": _local_iso(moonset, tz),
         },
         "tonight": {
             "sunset_local": _local_iso(sunset, tz),
