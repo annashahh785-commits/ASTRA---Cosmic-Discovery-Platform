@@ -31,3 +31,12 @@
 #observatory .observatory-refresh { min-height:39px; padding:9px 14px; border:1px solid rgba(144,190,222,.32); border-radius:4px; background:rgba(20,48,72,.55); color:#d5e9f8; font:9px var(--mono); letter-spacing:.08em; cursor:pointer; }
 @media(max-width:760px) { #observatory .observatory-hero { min-height:290px; padding:54px 22px 34px; } #observatory .observatory-hero:after { width:190px;height:190px;right:-28px;top:12px;opacity:.42; } #observatory .observatory-layout { grid-template-columns:1fr; } #observatory .observatory-links { grid-template-columns:1fr; } #observatory .observatory-panel { padding:18px; } }
 @media(prefers-reduced-motion:reduce) { #observatory * { transition:none!important; } }
+
+#observatory .observatory-missions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+#observatory .observatory-mission { padding:18px; border:1px solid rgba(145,177,205,.18); background:rgba(7,17,29,.52); }
+#observatory .observatory-mission small { color:#7fa8c7; font:8px var(--mono); letter-spacing:.12em; text-transform:uppercase; }
+#observatory .observatory-mission h3 { margin:9px 0; color:#e0edf7; font:500 16px var(--display); }
+#observatory .observatory-mission p { color:#9aafc2; font-size:11px; line-height:1.7; }
+#observatory .observatory-mission a { display:inline-block; margin-top:8px; color:#a8d4f1; font:8px var(--mono); letter-spacing:.08em; text-decoration:none; }
+#observatory .observatory-note a { color:#c4e4f7; }
+@media(max-width:760px) { #observatory .observatory-missions { grid-template-columns:1fr; } }
