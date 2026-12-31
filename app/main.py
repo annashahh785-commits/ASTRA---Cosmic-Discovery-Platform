@@ -58,6 +58,7 @@ FRONTEND_DIR = (
 # this endpoint caches successful responses briefly to avoid repeated requests.
 import re
 import time
+from urllib.parse import urlsplit
 from datetime import date, datetime, timezone
 
 import requests
@@ -122,7 +123,15 @@ def upcoming_events(refresh: bool = False):
             description = fields.get("DESCRIPTION", "")
             description = description.replace("\\n", " ").replace("\\,", ",").replace("\\;", ";")
             description = re.sub(r"<[^>]+>", "", description).strip()
-            event_url = fields.get("URL", "https://astrovents.com/en/calendar?filter=featured&when=upcoming")
+            candidate_url = fields.get("URL", "https://astrovents.com/en/calendar?filter=featured&when=upcoming")
+            parsed_url = urlsplit(candidate_url)
+            event_url = (
+                candidate_url
+                if parsed_url.scheme == "https"
+                and parsed_url.hostname
+                and (parsed_url.hostname == "astrovents.com" or parsed_url.hostname.endswith(".astrovents.com"))
+                else "https://astrovents.com/en/calendar?filter=featured&when=upcoming"
+            )
             categories = fields.get("CATEGORIES", "").replace("\\,", ",")
             event_type = categories.split(",", 1)[0] if categories else "Sky event"
             display_date = starts.strftime("%d %B %Y")
