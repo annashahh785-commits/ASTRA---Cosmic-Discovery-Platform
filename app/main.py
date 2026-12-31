@@ -1,8 +1,11 @@
 from pathlib import Path
+import os
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+
+from app.security import RequestSizeLimitMiddleware, SecurityHeadersMiddleware
 
 from app.api.routes.discovery import router as discovery_router
 from app.api.routes.chat import router as chat_router
@@ -12,18 +15,27 @@ app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
 
 # Keep local development origins available. In production the frontend
 # and API are served from the same origin, so browser CORS is not required.
+_default_origins = [
+    "http://127.0.0.1:5501",
+    "http://localhost:5501",
+    "http://127.0.0.1:8765",
+    "http://localhost:8765",
+]
+_allowed_origins = [
+    origin.strip()
+    for origin in os.getenv("ASTRA_ALLOWED_ORIGINS", ",".join(_default_origins)).split(",")
+    if origin.strip()
+]
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://127.0.0.1:5501",
-        "http://localhost:5501",
-        "http://127.0.0.1:8765",
-        "http://localhost:8765",
-    ],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=_allowed_origins,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+    max_age=600,
 )
+app.add_middleware(RequestSizeLimitMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 app.include_router(discovery_router)
 app.include_router(chat_router)
