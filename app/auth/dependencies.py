@@ -2,6 +2,7 @@
 
 import hmac
 import os
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 
 from fastapi import Depends, HTTPException, Request, status
@@ -17,10 +18,43 @@ CSRF_COOKIE_NAME = "astra_csrf"
 CSRF_HEADER_NAME = "x-csrf-token"
 
 
+def _validated_origin(value: str) -> str | None:
+    origin = value.strip().rstrip("/")
+    if not origin or origin == "*":
+        return None
+    try:
+        parsed = urlsplit(origin)
+        if (
+            parsed.username
+            or parsed.password
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+            or not parsed.hostname
+        ):
+            return None
+        if parsed.scheme == "https":
+            return f"https://{parsed.netloc}".lower()
+        if parsed.scheme == "http" and parsed.hostname.lower() in {"localhost", "127.0.0.1"}:
+            return f"http://{parsed.netloc}".lower()
+    except ValueError:
+        return None
+    return None
+
+
 def allowed_origins() -> set[str]:
     configured = os.getenv("ASTRA_ALLOWED_ORIGINS", "")
-    origins = {item.strip().rstrip("/") for item in configured.split(",") if item.strip()}
-    if os.getenv("ASTRA_ENVIRONMENT", "development").lower() != "production":
+    origins = {
+        validated
+        for item in configured.split(",")
+        if (validated := _validated_origin(item)) is not None
+    }
+    vercel_url = os.getenv("VERCEL_URL", "").strip()
+    if vercel_url:
+        preview_origin = _validated_origin(f"https://{vercel_url}")
+        if preview_origin:
+            origins.add(preview_origin)
+    if os.getenv("ASTRA_ENVIRONMENT", "production" if os.getenv("VERCEL") else "development").lower() != "production":
         origins.update({
             "http://localhost:5501",
             "http://127.0.0.1:5501",
@@ -49,7 +83,7 @@ def cookie_settings() -> dict:
     if same_site not in {"lax", "strict", "none"}:
         same_site = "lax"
     secure = os.getenv("SESSION_COOKIE_SECURE", "true").lower() == "true"
-    if same_site == "none":
+    if same_site == "none" or os.getenv("ASTRA_ENVIRONMENT", "production" if os.getenv("VERCEL") else "development").lower() == "production":
         secure = True
     settings = {
         "secure": secure,

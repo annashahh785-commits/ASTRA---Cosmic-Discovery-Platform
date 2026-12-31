@@ -56,7 +56,6 @@ def test_websocket_chat_rejects_invalid_payload_and_stays_connected(monkeypatch)
     assert response["data"]["answer"] == "ASTRA response"
 
 
-
 def test_provider_diagnostics_are_not_exposed_to_http_or_websocket_clients(monkeypatch):
     from app.modules.mystery.service import InvestigationServiceError
 
@@ -73,9 +72,10 @@ def test_provider_diagnostics_are_not_exposed_to_http_or_websocket_clients(monke
 
     assert http_response.status_code == 503
     assert "provider-secret-value" not in str(http_response.json())
-    assert http_response.json()["detail"]["diagnostic"] == "The upstream AI service could not complete the request."
+    assert http_response.json()["detail"] == "The AI investigation service is temporarily unavailable."
     assert ws_response["type"] == "error"
     assert "provider-secret-value" not in str(ws_response)
+
 
 def test_websocket_rejects_untrusted_origin_when_session_cookie_is_present():
     from fastapi import WebSocketDisconnect
@@ -90,3 +90,39 @@ def test_websocket_rejects_untrusted_origin_when_session_cookie_is_present():
                 raise AssertionError("Untrusted cookie-bearing WebSocket was accepted.")
         except WebSocketDisconnect as exc:
             assert exc.code == 4403
+
+
+def test_websocket_rejects_oversized_message():
+    from fastapi import WebSocketDisconnect
+
+    with TestClient(app) as client:
+        try:
+            with client.websocket_connect("/ws/chat") as websocket:
+                websocket.send_text("x" * (64 * 1024 + 1))
+                websocket.receive_text()
+        except WebSocketDisconnect as exc:
+            assert exc.code == 1009
+
+
+def test_websocket_closes_after_connection_message_limit(monkeypatch):
+    from fastapi import WebSocketDisconnect
+
+    monkeypatch.setattr(
+        chat_route,
+        "investigate",
+        lambda question: {
+            "answer": "ASTRA response",
+            "sources": [],
+            "evidence": [],
+        },
+    )
+    with TestClient(app) as client:
+        try:
+            with client.websocket_connect("/ws/chat") as websocket:
+                for index in range(30):
+                    websocket.send_json({"question": f"Explain cosmic topic {index}"})
+                    assert websocket.receive_json()["type"] == "response"
+                websocket.send_json({"question": "One extra question"})
+                websocket.receive_text()
+        except WebSocketDisconnect as exc:
+            assert exc.code == 1008

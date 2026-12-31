@@ -1,10 +1,13 @@
 import os
 import re
 import time
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -14,9 +17,25 @@ from app.api.routes.discovery import router as discovery_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.account_data import router as account_data_router
 from app.auth.dependencies import allowed_origins
+from app.security import RequestSizeLimitMiddleware, SecurityHeadersMiddleware
 
 
 app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
+
+@app.exception_handler(RequestValidationError)
+async def safe_validation_error_handler(request, exc):
+    """Never echo submitted field values (especially passwords) in 422 responses."""
+    safe_errors = [
+        {
+            "loc": list(error.get("loc", ())),
+            "msg": error.get("msg", "Invalid request value."),
+            "type": error.get("type", "value_error"),
+        }
+        for error in exc.errors()
+    ]
+    return JSONResponse(status_code=422, content={"detail": safe_errors})
+
+
 
 # Allow local development and explicitly configured production frontend origins.
 app.add_middleware(
@@ -33,17 +52,8 @@ app.include_router(auth_router)
 app.include_router(account_data_router)
 
 
-@app.middleware("http")
-async def add_security_headers(request, call_next):
-    response = await call_next(request)
-    response.headers.setdefault("X-Content-Type-Options", "nosniff")
-    response.headers.setdefault("X-Frame-Options", "DENY")
-    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
-    if request.url.path.startswith("/auth/"):
-        response.headers.setdefault("Cache-Control", "no-store")
-    if os.getenv("ASTRA_ENVIRONMENT", "development").lower() == "production":
-        response.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
-    return response
+app.add_middleware(RequestSizeLimitMiddleware)
+app.add_middleware(SecurityHeadersMiddleware)
 
 
 @app.get("/health")
@@ -133,9 +143,17 @@ def upcoming_events(refresh: bool = False):
             description = description.replace("\\n", " ")
             description = description.replace("\\,", ",").replace("\\;", ";")
             description = re.sub(r"<[^>]+>", "", description).strip()
-            event_url = fields.get(
+            candidate_url = fields.get(
                 "URL",
                 "https://astrovents.com/en/calendar?filter=featured&when=upcoming",
+            )
+            parsed_url = urlsplit(candidate_url)
+            event_url = (
+                candidate_url
+                if parsed_url.scheme == "https"
+                and parsed_url.hostname
+                and (parsed_url.hostname == "astrovents.com" or parsed_url.hostname.endswith(".astrovents.com"))
+                else "https://astrovents.com/en/calendar?filter=featured&when=upcoming"
             )
             categories = fields.get("CATEGORIES", "").replace("\\,", ",")
             event_type = categories.split(",", 1)[0] if categories else "Sky event"

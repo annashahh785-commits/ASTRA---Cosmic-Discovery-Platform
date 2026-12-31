@@ -704,3 +704,14 @@ body.investigation-mode #investigate.active-page {
   .welcome-prompts button { min-height:62px; }
 }
 @media(prefers-reduced-motion:reduce) { .intelligence-welcome { animation:none; } .welcome-prompts button,.composer-send { transition:none; } }
+
+/* Account library actions */
+.save-item-button {
+  display:inline-flex; align-items:center; margin-top:12px; padding:9px 11px;
+  border:1px solid rgba(139,190,222,.35); background:rgba(11,27,43,.72);
+  color:#a9d5ee; font:8px var(--mono); letter-spacing:.12em; cursor:pointer;
+}
+.save-item-button:hover,.save-item-button.is-saved {
+  border-color:rgba(139,210,190,.55); color:#b9e7d7; background:rgba(17,48,48,.55);
+}
+.save-item-button:disabled { opacity:.55; cursor:wait; }

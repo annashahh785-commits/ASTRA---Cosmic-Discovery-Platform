@@ -106,6 +106,7 @@ function discoveryCard(item) {
                        </a>`
                     : `<span class="tag">SOURCE LINK NOT PROVIDED</span>`
                 }
+                ${["NASA","ESA"].includes(String(item.source).toUpperCase()) && item.source_url ? `<button type="button" class="save-item-button" data-save-discovery data-source="${safe(String(item.source).toUpperCase())}" data-source-url="${safe(item.source_url)}" data-title="${safe(item.title)}" data-description="${safe(description)}">SAVE TO MY ASTRA LIBRARY +</button>` : ""}
             </div>
         </article>
     `;
@@ -140,13 +141,35 @@ function discoveryCard(item) {
     if (target === "discover") loadDiscoveries(currentSource);
   }
   let currentSource = "all";
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     const nav = event.target.closest('a[href^="#"]');
     if (nav) { const id = nav.getAttribute("href").slice(1); if (document.getElementById(id)) { event.preventDefault(); history.replaceState(null,"",`#${id}`); showPage(id); } }
     const refresh = event.target.closest("[data-refresh-feed]");
     if (refresh) { loadDiscoveries(currentSource); return; }
     const refreshEvents = event.target.closest("[data-refresh-events]");
     if (refreshEvents) { loadEvents(true); return; }
+    const saveDiscovery = event.target.closest("[data-save-discovery]");
+    if (saveDiscovery) {
+      if (!document.cookie.split("; ").some(cookie => cookie.startsWith("astra_session="))) { window.location.href = "account.html"; return; }
+      saveDiscovery.disabled = true;
+      try {
+        await window.ASTRA_API.saveDiscovery({source:saveDiscovery.dataset.source,source_url:saveDiscovery.dataset.sourceUrl,title:saveDiscovery.dataset.title,snapshot:{description:saveDiscovery.dataset.description}});
+        saveDiscovery.textContent = "SAVED TO YOUR LIBRARY ✓";
+        saveDiscovery.classList.add("is-saved");
+      } catch (error) { saveDiscovery.disabled = false; if (error.status === 401) window.location.href = "account.html"; else window.alert(error.message); }
+      return;
+    }
+    const saveEvent = event.target.closest("[data-save-event]");
+    if (saveEvent) {
+      if (!document.cookie.split("; ").some(cookie => cookie.startsWith("astra_session="))) { window.location.href = "account.html"; return; }
+      saveEvent.disabled = true;
+      const parsedDate = Date.parse(saveEvent.dataset.startsAt || "");
+      try {
+        await window.ASTRA_API.saveEvent({event_key:saveEvent.dataset.eventKey,event_name:saveEvent.dataset.eventName,starts_at:Number.isNaN(parsedDate)?null:new Date(parsedDate).toISOString(),snapshot:{description:saveEvent.dataset.eventDescription,url:saveEvent.dataset.eventUrl}});
+        saveEvent.textContent = "SAVED TO YOUR LIST ✓"; saveEvent.classList.add("is-saved");
+      } catch (error) { saveEvent.disabled = false; if (error.status === 401) window.location.href = "account.html"; else window.alert(error.message); }
+      return;
+    }
     const filter = event.target.closest("[data-source]");
     if (filter) { currentSource = filter.dataset.source; $(".filter[data-source]").forEach(b=>b.classList.toggle("active",b===filter)); loadDiscoveries(currentSource); }
     const prompt = event.target.closest("[data-prompt], [data-question]");
@@ -204,6 +227,7 @@ async function loadEvents(forceRefresh = false) {
             <h3>${safe(event.name)}</h3>
             <p>${safe(event.description)}</p>
             <a href="${safe(event.url)}" target="_blank" rel="noopener noreferrer">EVENT DETAILS ↗</a>
+            <button type="button" class="save-item-button" data-save-event data-event-key="${safe(String(event.name).slice(0,180) + "|" + String(event.starts_at || event.date).slice(0,50))}" data-event-name="${safe(event.name)}" data-starts-at="${safe(event.starts_at || event.date)}" data-event-description="${safe(event.description)}" data-event-url="${safe(event.url)}">SAVE EVENT TO MY LIST +</button>
           </div>
           <span class="event-type">${safe(event.type)}</span>
         </article>

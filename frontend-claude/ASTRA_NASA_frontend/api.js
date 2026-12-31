@@ -1,6 +1,15 @@
 /* ASTRA API adapter — the website and API share one origin in production. */
 (() => {
-  const API_BASE = window.ASTRA_API_BASE || "";
+  const API_BASE = (() => {
+    const configured = window.ASTRA_API_BASE;
+    if (!configured) return "";
+    try {
+      const candidate = new URL(configured, window.location.origin);
+      return candidate.origin === window.location.origin ? candidate.origin : "";
+    } catch {
+      return "";
+    }
+  })();
   let chatSocket = null;
   let chatSocketPromise = null;
   let pendingChatResponse = null;
@@ -144,6 +153,13 @@
 
   let currentConversationId = null;
 
+  async function withCsrf(path, method = "POST", body) {
+    const csrfToken = readCookie("astra_csrf") || (await request("/auth/csrf")).csrf_token;
+    const options = { method, headers: { "X-CSRF-Token": csrfToken } };
+    if (body !== undefined) options.body = JSON.stringify(body);
+    return request(path, options);
+  }
+
   window.ASTRA_API = {
     startNewConversation() {
       currentConversationId = null;
@@ -192,6 +208,65 @@
         }
         throw error;
       }
+    },
+    async csrf() {
+      const existing = readCookie("astra_csrf");
+      if (existing) return { csrf_token: existing };
+      return request("/auth/csrf");
+    },
+    async register(payload) {
+      return withCsrf("/auth/register", "POST", payload);
+    },
+    async login(payload) {
+      return withCsrf("/auth/login", "POST", payload);
+    },
+    async me() {
+      return request("/auth/me");
+    },
+    async logout() {
+      return withCsrf("/auth/logout", "POST");
+    },
+    async requestPasswordReset(email) {
+      return withCsrf("/auth/password-reset/request", "POST", { email });
+    },
+    async saveDiscovery(payload) {
+      return withCsrf("/account/discoveries", "POST", payload);
+    },
+    async saveEvent(payload) {
+      return withCsrf("/account/events", "POST", payload);
+    },
+    async savedDiscoveries() {
+      return request("/account/discoveries");
+    },
+    async savedEvents() {
+      return request("/account/events");
+    },
+    async conversations() {
+      return request("/account/conversations");
+    },
+    async conversation(id) {
+      return request(`/account/conversations/${encodeURIComponent(id)}`);
+    },
+    async removeSavedDiscovery(id) {
+      return withCsrf(`/account/discoveries/${encodeURIComponent(id)}`, "DELETE");
+    },
+    async removeSavedEvent(id) {
+      return withCsrf(`/account/events/${encodeURIComponent(id)}`, "DELETE");
+    },
+    async removeConversation(id) {
+      return withCsrf(`/account/conversations/${encodeURIComponent(id)}`, "DELETE");
+    },
+    async preferences() {
+      return request("/account/preferences");
+    },
+    async updatePreferences(settings) {
+      return withCsrf("/account/preferences", "PUT", { settings });
+    },
+    async exportAccount() {
+      return request("/account/privacy/export");
+    },
+    async deleteAccount(payload) {
+      return withCsrf("/account/delete", "POST", payload);
     },
     async events(forceRefresh = false) {
       return request(`/events${forceRefresh ? "?refresh=true" : ""}`);

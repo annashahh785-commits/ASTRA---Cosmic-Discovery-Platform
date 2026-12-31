@@ -19,6 +19,20 @@ def get_database_url() -> str:
         )
     if url.startswith("postgresql://"):
         url = url.replace("postgresql://", "postgresql+psycopg://", 1)
+
+    # Require TLS for hosted PostgreSQL unless the operator supplied a
+    # stricter explicit sslmode such as verify-full.
+    from sqlalchemy.engine import make_url
+
+    parsed = make_url(url)
+    if (
+        parsed.get_backend_name() == "postgresql"
+        and os.getenv("ASTRA_ENVIRONMENT", "development").lower() == "production"
+    ):
+        query = dict(parsed.query)
+        if query.get("sslmode") in {None, "allow", "prefer", "disable"}:
+            query["sslmode"] = "require"
+        url = str(parsed.set(query=query))
     return url
 
 

@@ -29,14 +29,15 @@ def auth_client(monkeypatch):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
-    monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://testserver")
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "development")
+    monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://localhost")
     monkeypatch.setenv("ASTRA_API_PUBLIC_URL", "https://api.example.test")
     monkeypatch.setenv("SMTP_HOST", "smtp.example.test")
     monkeypatch.setenv("SMTP_FROM_EMAIL", "no-reply@example.test")
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
     monkeypatch.setenv("SESSION_COOKIE_SAMESITE", "lax")
 
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         csrf = client.get("/auth/csrf").json()["csrf_token"]
         yield client, csrf
 
@@ -46,7 +47,7 @@ def auth_client(monkeypatch):
 
 
 def _csrf_headers(token):
-    return {"Origin": "http://testserver", "X-CSRF-Token": token}
+    return {"Origin": "http://localhost", "X-CSRF-Token": token}
 
 
 def test_register_verify_login_me_logout(auth_client, monkeypatch):
@@ -72,9 +73,12 @@ def test_register_verify_login_me_logout(auth_client, monkeypatch):
     assert response.status_code == 202
     assert sent["recipient"] == "scientist@example.com"
 
-    verify_page = client.get("/auth/verify-email", params={"token": sent["token"]})
+    verify_page = client.get("/auth/verify-email")
     assert verify_page.status_code == 200
     assert verify_page.headers["cache-control"] == "no-store"
+    assert "<script src='/auth-flow.js' defer></script>" in verify_page.text
+    assert sent["token"] not in verify_page.text
+    assert "<script>" not in verify_page.text
 
     verify = client.post("/auth/verify-email", json={"token": sent["token"]})
     assert verify.status_code == 200
@@ -212,3 +216,144 @@ def test_pending_account_verification_resend_requires_password(auth_client, monk
     )
     assert len(sent) == 2
     assert sent[0][1] != sent[1][1]
+
+
+def test_account_data_is_isolated_between_users(auth_client, monkeypatch):
+    from app.api.routes import auth as auth_routes
+
+    owner_client, owner_csrf = auth_client
+    issued_tokens = {}
+    monkeypatch.setattr(
+        auth_routes,
+        "send_verification_email",
+        lambda recipient, token: issued_tokens.update({recipient: token}),
+    )
+    owner_headers = _csrf_headers(owner_csrf)
+    owner_client.post(
+        "/auth/register",
+        headers=owner_headers,
+        json={"email": "owner@example.com", "password": "owner-long-password-123"},
+    )
+    owner_client.post(
+        "/auth/verify-email",
+        json={"token": issued_tokens["owner@example.com"]},
+    )
+    owner_client.post(
+        "/auth/login",
+        headers=owner_headers,
+        json={"email": "owner@example.com", "password": "owner-long-password-123"},
+    )
+    saved = owner_client.post(
+        "/account/discoveries",
+        headers=owner_headers,
+        json={
+            "source": "NASA",
+            "source_url": "https://science.nasa.gov/exoplanets/",
+            "title": "Private owner discovery",
+            "snapshot": {"note": "owner-only"},
+        },
+    )
+    assert saved.status_code == 201
+    discovery_id = saved.json()["item"]["id"]
+    conversation = owner_client.post(
+        "/account/conversations",
+        headers=owner_headers,
+        json={"title": "Private owner conversation"},
+    )
+    assert conversation.status_code == 201
+    conversation_id = conversation.json()["id"]
+
+    with TestClient(app, base_url="http://localhost") as other_client:
+        other_csrf = other_client.get("/auth/csrf").json()["csrf_token"]
+        other_headers = _csrf_headers(other_csrf)
+        other_client.post(
+            "/auth/register",
+            headers=other_headers,
+            json={"email": "other@example.com", "password": "other-long-password-456"},
+        )
+        other_client.post(
+            "/auth/verify-email",
+            json={"token": issued_tokens["other@example.com"]},
+        )
+        other_client.post(
+            "/auth/login",
+            headers=other_headers,
+            json={"email": "other@example.com", "password": "other-long-password-456"},
+        )
+
+        assert other_client.get("/account/discoveries").json()["items"] == []
+        assert other_client.delete(
+            f"/account/discoveries/{discovery_id}", headers=other_headers
+        ).status_code == 404
+        assert other_client.get(
+            f"/account/conversations/{conversation_id}"
+        ).status_code == 404
+
+
+def test_security_headers_and_request_size_limit(auth_client):
+    client, _ = auth_client
+    response = client.get("/health")
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert "frame-ancestors 'none'" in response.headers["content-security-policy"]
+    private_response = client.get("/auth/me")
+    assert private_response.status_code == 401
+    assert private_response.headers["cache-control"] == "no-store"
+
+    oversized = client.post(
+        "/auth/login",
+        content=b"x" * 66000,
+        headers={"content-type": "application/json"},
+    )
+    assert oversized.status_code == 413
+
+
+def test_invalid_auth_payload_does_not_echo_password(auth_client):
+    client, _ = auth_client
+    submitted_password = "private-password-value"
+    response = client.post(
+        "/auth/login",
+        json={"email": "not-an-email", "password": submitted_password},
+    )
+    assert response.status_code == 422
+    assert submitted_password not in response.text
+
+
+def test_production_origin_allowlist_rejects_wildcards_and_plain_http(monkeypatch):
+    from app.auth.dependencies import allowed_origins
+
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "production")
+    monkeypatch.setenv(
+        "ASTRA_ALLOWED_ORIGINS",
+        "*,http://untrusted.example,https://astra.example",
+    )
+    assert allowed_origins() == {"https://astra.example"}
+
+
+def test_production_session_cookie_cannot_be_configured_insecure(monkeypatch):
+    from app.auth.dependencies import cookie_settings
+
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "production")
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    assert cookie_settings()["secure"] is True
+
+
+def test_vercel_defaults_to_production_auth_policy(monkeypatch):
+    from app.auth.dependencies import allowed_origins, cookie_settings
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.delenv("ASTRA_ENVIRONMENT", raising=False)
+    monkeypatch.delenv("ASTRA_ALLOWED_ORIGINS", raising=False)
+    monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
+    assert allowed_origins() == set()
+    assert cookie_settings()["secure"] is True
+
+
+def test_vercel_preview_origin_is_added_exactly(monkeypatch):
+    from app.auth.dependencies import allowed_origins
+
+    monkeypatch.setenv("VERCEL", "1")
+    monkeypatch.setenv("VERCEL_URL", "astra-preview-123.vercel.app")
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "production")
+    monkeypatch.delenv("ASTRA_ALLOWED_ORIGINS", raising=False)
+    assert allowed_origins() == {"https://astra-preview-123.vercel.app"}
