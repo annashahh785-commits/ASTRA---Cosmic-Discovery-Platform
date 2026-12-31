@@ -1,5 +1,4 @@
 """Public, rate-bounded astronomy endpoints for the observatory."""
-from functools import lru_cache
 import logging
 import math
 import time
@@ -8,7 +7,7 @@ from threading import Lock
 import requests
 from fastapi import APIRouter, HTTPException, Query
 
-from app.modules.observatory.astronomy import AstronomyCalculationError, moon_snapshot
+from app.modules.observatory.astronomy import moon_snapshot
 
 router = APIRouter(prefix="/observatory", tags=["observatory"])
 logger = logging.getLogger(__name__)
