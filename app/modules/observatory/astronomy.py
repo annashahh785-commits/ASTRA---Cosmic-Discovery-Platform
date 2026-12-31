@@ -25,6 +25,16 @@ def _local_iso(value, tz: ZoneInfo) -> str | None:
     return ephem.Date(value).datetime().replace(tzinfo=timezone.utc).astimezone(tz).isoformat()
 
 
+def _moonset_after_sunset(observer: ephem.Observer, sunset_moon: ephem.Moon) -> ephem.Date | None:
+    """Return the next moonset only when the Moon is above the horizon at sunset."""
+    if float(sunset_moon.alt) <= 0:
+        return None
+    try:
+        return observer.next_setting(ephem.Moon(), use_center=True)
+    except (ephem.AlwaysUpError, ephem.NeverUpError):
+        return None
+
+
 def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/Karachi") -> dict:
     """Return current lunar state and next local sunset crescent indicators."""
     try:
@@ -64,10 +74,7 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
         moon_elongation = math.degrees(float(ephem.separation(sunset_moon, sunset_sun)))
         sunset_new_moon = ephem.previous_new_moon(sunset)
         moon_age_at_sunset = (ephem.Date(sunset) - sunset_new_moon) * 24.0
-        try:
-            moonset = sunset_observer.next_setting(ephem.Moon(), use_center=True)
-        except (ephem.AlwaysUpError, ephem.NeverUpError):
-            moonset = None
+        moonset = _moonset_after_sunset(sunset_observer, sunset_moon)
 
         # Transparent geometric screening only. It is not a formal visibility
         # model and cannot account for local haze, clouds, horizon obstruction,
