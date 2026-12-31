@@ -159,6 +159,7 @@ def get_discovery_page(limit=12, offset=0, source="all", category="all", content
     items = _load_items(force_refresh=force_refresh)
     if not items:
         raise DiscoveryUnavailableError("Astronomical discoveries are temporarily unavailable.")
+    available_sources = sorted({item.source for item in items}, key=str.casefold)
     if source.lower() != "all":
         items = [item for item in items if item.source.lower() == source.lower()]
     if category.lower() != "all":
@@ -175,6 +176,7 @@ def get_discovery_page(limit=12, offset=0, source="all", category="all", content
     return {
         "items": [item.model_dump(mode="json") for item in page],
         "total": total,
+        "sources": available_sources,
         "offset": offset,
         "limit": limit,
         "has_more": offset + len(page) < total,
