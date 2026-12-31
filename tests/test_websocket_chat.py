@@ -90,4 +90,3 @@ def test_websocket_rejects_untrusted_origin_when_session_cookie_is_present():
                 raise AssertionError("Untrusted cookie-bearing WebSocket was accepted.")
         except WebSocketDisconnect as exc:
             assert exc.code == 4403
-\n
