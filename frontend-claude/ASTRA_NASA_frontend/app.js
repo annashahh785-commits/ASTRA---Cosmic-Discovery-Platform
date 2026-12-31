@@ -106,7 +106,7 @@ function discoveryCard(item) {
 
                 ${fullDescription}
 
-                ${item.source_url
+                ${safeUrl(item.source_url)
                     ? `<a href="${safeUrl(item.source_url)}"
                          target="_blank"
                          rel="noopener noreferrer">
