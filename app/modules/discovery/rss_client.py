@@ -71,7 +71,7 @@ def fetch_rss_source(source):
         if not link:
             link_node = entry.find("{*}link")
             link = link_node.attrib.get("href", "") if link_node is not None else ""
-        description = _text(entry, ["description", "summary", "content:encoded", "{*}summary", "{*}content"])
+        description = _text(entry, ["description", "summary", "{*}encoded", "{*}summary", "{*}content"])
         published = _text(entry, ["pubDate", "published", "updated", "{*}published", "{*}updated"])
         if not title or not link.startswith("https://"):
             continue
