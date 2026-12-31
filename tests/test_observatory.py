@@ -19,9 +19,26 @@ def test_moon_endpoint_returns_scientific_fields():
     assert "not a formal" in payload["tonight"]["method"]
 
 
+
+def test_moon_calculation_is_cached_for_same_minute(monkeypatch):
+    calls = []
+    monkeypatch.setattr(
+        observatory_routes,
+        "moon_snapshot",
+        lambda latitude, longitude, timezone_name: calls.append(1) or {"moon": {"phase_name": "Test"}}
+    )
+    observatory_routes._cached_moon_snapshot.cache_clear()
+    first = client.get("/observatory/moon")
+    second = client.get("/observatory/moon")
+    assert first.status_code == 200
+    assert second.status_code == 200
+    assert len(calls) == 1
+    observatory_routes._cached_moon_snapshot.cache_clear()
+
 def test_moon_rejects_invalid_coordinates():
     assert client.get("/observatory/moon?latitude=91").status_code == 422
     assert client.get("/observatory/moon?longitude=181").status_code == 422
+    assert client.get("/observatory/moon?latitude=nan").status_code == 422
 
 
 def test_moon_rejects_unknown_timezone():
