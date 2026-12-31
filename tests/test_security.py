@@ -62,3 +62,10 @@ def test_cors_is_explicit_and_does_not_allow_credentials():
     assert response.status_code == 200
     assert response.headers["access-control-allow-origin"] == "http://localhost:8765"
     assert "access-control-allow-credentials" not in response.headers
+
+
+def test_validation_errors_do_not_echo_submitted_values():
+    sensitive_value = "SENSITIVE-USER-CONTENT-" * 60
+    response = client.post("/chat", json={"question": sensitive_value})
+    assert response.status_code == 422
+    assert sensitive_value not in response.text
