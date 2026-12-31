@@ -68,6 +68,11 @@ _allowed_origins = [
     for origin in os.getenv("ASTRA_ALLOWED_ORIGINS", ",".join(_default_origins)).split(",")
     if (validated := _validated_cors_origin(origin)) is not None
 ]
+_vercel_url = os.getenv("VERCEL_URL", "").strip()
+if _vercel_url:
+    _vercel_origin = _validated_cors_origin(f"https://{_vercel_url}")
+    if _vercel_origin and _vercel_origin not in _allowed_origins:
+        _allowed_origins.append(_vercel_origin)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
