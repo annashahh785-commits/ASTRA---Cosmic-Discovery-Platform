@@ -1,6 +1,7 @@
 """Discovery aggregation, normalization, caching and filtering."""
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timezone
+from email.utils import parsedate_to_datetime
 import logging
 import threading
 import time
