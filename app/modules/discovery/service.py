@@ -124,6 +124,12 @@ def _load_items(force_refresh=False):
         if not force_refresh and _cache_items and now < _cache_expires_at:
             return list(_cache_items)
     fetched = _collect_provider_results()
+    if not fetched:
+        with _cache_lock:
+            if _cache_items:
+                logger.warning("All discovery providers failed; serving stale cached items")
+                _cache_expires_at = time.monotonic() + 60
+                return list(_cache_items)
     unique, seen_urls, seen_titles = [], set(), set()
     for item in fetched:
         url_key = _canonical_url(item.source_url)
