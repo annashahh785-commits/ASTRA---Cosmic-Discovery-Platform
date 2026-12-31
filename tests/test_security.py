@@ -28,3 +28,37 @@ def test_chat_rejects_oversized_content_length():
 def test_chat_validates_question_length():
     response = client.post("/chat", json={"question": "x" * 1001})
     assert response.status_code == 422
+
+def test_chat_provider_exception_is_redacted_from_public_response(monkeypatch):
+    from app.api.routes import chat as chat_route
+    from app.modules.mystery.service import InvestigationServiceError
+
+    def fail(_question):
+        raise InvestigationServiceError("provider-secret-value")
+
+    monkeypatch.setattr(chat_route, "investigate", fail)
+    response = client.post("/chat", json={"question": "Explain a black hole."})
+
+    assert response.status_code == 503
+    payload = response.json()
+    assert "provider-secret-value" not in response.text
+    assert "diagnostic" not in payload["detail"]
+    assert payload["detail"]["message"] == (
+        "The AI investigation service is temporarily unavailable."
+    )
+    assert payload["detail"]["request_id"]
+
+
+def test_cors_is_explicit_and_does_not_allow_credentials():
+    response = client.options(
+        "/chat",
+        headers={
+            "Origin": "http://localhost:8765",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:8765"
+    assert "access-control-allow-credentials" not in response.headers
