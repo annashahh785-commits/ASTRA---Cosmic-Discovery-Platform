@@ -19,8 +19,18 @@
     } finally { clearTimeout(timeout); }
   }
   window.ASTRA_API = {
-    async discoveries(source = "all", limit = 12) {
-      return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}`);
+    async discoveries(filters = {}) {
+      const params = new URLSearchParams({
+        offset: String(filters.offset || 0),
+        limit: String(filters.limit || 12),
+        source: filters.source || "all",
+        category: filters.category || "all",
+        type: filters.type || "all",
+        q: filters.q || "",
+        sort: filters.sort || "newest"
+      });
+      if (filters.refresh) params.set("refresh", "true");
+      return request(`/discover?${params.toString()}`);
     },
     async investigate(question) {
       return request("/chat", { method: "POST", body: JSON.stringify({ question }) });
