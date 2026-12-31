@@ -36,11 +36,12 @@ def account_clients(monkeypatch):
 
     app.dependency_overrides[get_db] = override_get_db
     app.dependency_overrides[get_optional_db] = override_get_db
-    monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://testserver")
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "development")
+    monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://localhost")
     monkeypatch.setenv("SESSION_COOKIE_SECURE", "false")
 
     clients = []
-    with TestClient(app) as first, TestClient(app) as second:
+    with TestClient(app, base_url="http://localhost") as first, TestClient(app, base_url="http://localhost") as second:
         db = TestingSessionLocal()
         for email, token in [
             ("first@example.com", "first-session-token"),
@@ -67,7 +68,7 @@ def account_clients(monkeypatch):
             client.cookies.set("astra_session", token)
             csrf = "test-csrf-token-" + uuid.uuid4().hex
             client.cookies.set("astra_csrf", csrf)
-            client.headers.update({"Origin": "http://testserver", "X-CSRF-Token": csrf})
+            client.headers.update({"Origin": "http://localhost", "X-CSRF-Token": csrf})
 
         yield first, second
 
@@ -223,7 +224,7 @@ def test_http_chat_persists_only_authenticated_owner_turns(account_clients, monk
     monkeypatch.setattr(chat_route, "investigate", fake_investigate)
 
     # Public chat stays available without a session and does not create account data.
-    with TestClient(app) as anonymous:
+    with TestClient(app, base_url="http://localhost") as anonymous:
         public_response = anonymous.post("/chat", json={"question": "Explain black holes"})
     assert public_response.status_code == 200
     assert public_response.json()["answer"] == "Evidence-based answer: Explain black holes"
@@ -274,7 +275,7 @@ def test_http_chat_rejects_invalid_session_cookie_instead_of_falling_back_to_pub
         "investigate",
         lambda question: {"answer": "Should not run", "sources": [], "evidence": []},
     )
-    with TestClient(app) as client:
+    with TestClient(app, base_url="http://localhost") as client:
         client.cookies.set("astra_session", "invalid-session-cookie")
         response = client.post("/chat", json={"question": "Explain black holes"})
     assert response.status_code == 401

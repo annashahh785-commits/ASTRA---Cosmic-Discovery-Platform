@@ -3,7 +3,6 @@
 import logging
 import secrets
 from datetime import datetime, timedelta, timezone
-from html import escape
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
 from fastapi.responses import HTMLResponse
@@ -103,8 +102,8 @@ def _consume_auth_token(db: Session, raw_token: str, purpose: str, now: datetime
             AuthToken.expires_at > now,
         )
         .values(consumed_at=now)
-        .returning(AuthToken.id)
         .execution_options(synchronize_session=False)
+        .returning(AuthToken.id)
     ).scalar_one_or_none()
     if consumed_id is None:
         return None
@@ -189,21 +188,16 @@ def register(payload: RegisterRequest, request: Request, background_tasks: Backg
 
 
 @router.get("/verify-email", response_class=HTMLResponse)
-def verification_form(token: str):
-    """Render a confirmation page; GET never consumes the one-time token."""
-    safe_token = escape(token, quote=True)
+def verification_form():
+    """Render a confirmation page; token is submitted only after explicit action."""
     return HTMLResponse(
         "<!doctype html><html><head><meta charset='utf-8'><title>Verify ASTRA email</title>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'></head>"
         "<body><main><h1>Verify your ASTRA email</h1>"
         "<p>Press the button below to activate your account.</p>"
-        f"<button id='verify' data-token='{safe_token}' type='button'>Verify email</button>"
+        "<button id='verify' type='button'>Verify email</button>"
         "<p id='result' role='status'></p>"
-        "<script>const button=document.getElementById('verify');button.addEventListener('click',async()=>{"
-        "const r=await fetch('/auth/verify-email',{method:'POST',headers:{'Content-Type':'application/json'},"
-        "body:JSON.stringify({token:button.dataset.token})});"
-        "document.getElementById('result').textContent=r.ok?'Email verified. You can now sign in.':'This link is invalid or has expired.';"
-        "});</script></main></body></html>",
+        "<script src='/auth-flow.js' defer></script></main></body></html>",
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
 
@@ -274,22 +268,17 @@ def me(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
 
 
 @router.get("/password-reset", response_class=HTMLResponse)
-def password_reset_form(token: str):
+def password_reset_form():
     """Render the reset form; the token is consumed only on explicit submission."""
-    safe_token = escape(token, quote=True)
     return HTMLResponse(
         "<!doctype html><html><head><meta charset='utf-8'><title>Reset ASTRA password</title>"
         "<meta name='viewport' content='width=device-width, initial-scale=1'></head>"
         "<body><main><h1>Choose a new password</h1>"
         "<p>Use at least 12 characters. Your other active sessions will be signed out.</p>"
-        f"<input id='reset-token' type='hidden' value='{safe_token}'>"
+        "<input id='reset-token' type='hidden' value=''>"
         "<form id='reset-form'><label>New password <input id='new-password' type='password' minlength='12' maxlength='128' required autocomplete='new-password'></label>"
         "<button type='submit'>Update password</button></form><p id='result' role='status'></p>"
-        "<script>document.getElementById('reset-form').addEventListener('submit',async(e)=>{e.preventDefault();"
-        "const r=await fetch('/auth/password-reset/confirm',{method:'POST',headers:{'Content-Type':'application/json'},"
-        "body:JSON.stringify({token:document.getElementById('reset-token').value,new_password:document.getElementById('new-password').value})});"
-        "document.getElementById('result').textContent=r.ok?'Password updated. You can now sign in.':'This link is invalid or expired, or the password did not meet the requirements.';"
-        "});</script></main></body></html>",
+        "<script src='/auth-flow.js' defer></script></main></body></html>",
         headers={"Cache-Control": "no-store", "Referrer-Policy": "no-referrer"},
     )
 

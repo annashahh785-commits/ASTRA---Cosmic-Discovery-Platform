@@ -2,6 +2,7 @@
 
 import pytest
 from sqlalchemy import inspect, text
+from sqlalchemy.engine import make_url
 
 from app.database.base import Base
 from app.database.session import build_engine, get_database_url
@@ -14,13 +15,23 @@ def test_database_url_is_required(monkeypatch):
 
 
 def test_postgres_url_is_normalized_to_psycopg(monkeypatch):
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "production")
     monkeypatch.setenv(
         "DATABASE_URL",
         "postgresql://user:password@localhost:5432/astra",
     )
-    assert get_database_url() == (
-        "postgresql+psycopg://user:password@localhost:5432/astra"
+    parsed = make_url(get_database_url())
+    assert parsed.drivername == "postgresql+psycopg"
+    assert parsed.query["sslmode"] == "require"
+
+
+def test_postgres_url_preserves_explicit_stronger_tls_mode(monkeypatch):
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "production")
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql+psycopg://user:password@db.example:5432/astra?sslmode=verify-full",
     )
+    assert make_url(get_database_url()).query["sslmode"] == "verify-full"
 
 
 def test_engine_connects_and_executes_sqlite_test_database():
@@ -57,3 +68,14 @@ def test_all_account_models_create_tables_in_isolated_sqlite_database():
         }
     finally:
         engine.dispose()
+
+
+def test_development_postgres_url_does_not_force_tls(monkeypatch):
+    monkeypatch.setenv("ASTRA_ENVIRONMENT", "development")
+    monkeypatch.setenv(
+        "DATABASE_URL",
+        "postgresql://user:password@localhost:5432/astra",
+    )
+    parsed = make_url(get_database_url())
+    assert parsed.drivername == "postgresql+psycopg"
+    assert "sslmode" not in parsed.query

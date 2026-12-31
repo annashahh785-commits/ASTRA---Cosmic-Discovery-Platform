@@ -1,3 +1,4 @@
+import json
 import logging
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
@@ -22,9 +23,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _safe_error_detail(exc: Exception) -> str:
-    """Return a stable public diagnostic without exposing provider internals."""
-    return "The upstream AI service could not complete the request."
+MAX_WEBSOCKET_MESSAGE_BYTES = 64 * 1024
+MAX_WEBSOCKET_MESSAGES_PER_CONNECTION = 30
 
 
 def _persist_chat_turn(
@@ -73,9 +73,9 @@ def _persist_chat_turn(
     conversation.updated_at = datetime.now(timezone.utc)
     try:
         db.commit()
-    except Exception:
+    except Exception as exc:
         db.rollback()
-        logger.exception("ASTRA chat persistence failed")
+        logger.error("ASTRA chat persistence failed; error_type=%s", type(exc).__name__)
         raise HTTPException(
             status_code=503,
             detail="Your response was generated, but ASTRA could not save this conversation. Please try again.",
@@ -120,25 +120,19 @@ def chat(
         return response
 
     except InvestigationServiceError as exc:
-        logger.exception("ASTRA investigation failed")
-
-        # Keep provider details in server logs only; never return credentials or
-        # internal request diagnostics to browser clients.
+        logger.error(
+            "ASTRA investigation failed; error_type=%s",
+            type(exc.__cause__ or exc).__name__,
+        )
         raise HTTPException(
             status_code=503,
-            detail={
-                "message": "The AI investigation service is temporarily unavailable.",
-                "diagnostic": _safe_error_detail(exc),
-            },
+            detail="The AI investigation service is temporarily unavailable.",
         ) from exc
 
 
 @router.websocket("/ws/chat")
 async def websocket_chat(websocket: WebSocket):
-    """Keep a chat connection open and handle multiple questions per session."""
-    # Browsers attach cookies to WebSocket handshakes automatically. If a
-    # session cookie is present, require the exact configured frontend origin
-    # to prevent cross-site WebSocket hijacking.
+    """Keep a chat connection open with bounded payload and message counts."""
     if websocket.cookies.get(SESSION_COOKIE_NAME):
         origin = websocket.headers.get("origin", "").rstrip("/")
         if not origin or origin not in allowed_origins():
@@ -146,10 +140,19 @@ async def websocket_chat(websocket: WebSocket):
             return
     await websocket.accept()
 
+    messages_received = 0
     try:
         while True:
             try:
-                payload = await websocket.receive_json()
+                raw_payload = await websocket.receive_text()
+                if len(raw_payload.encode("utf-8")) > MAX_WEBSOCKET_MESSAGE_BYTES:
+                    await websocket.close(code=1009, reason="Message is too large.")
+                    return
+                messages_received += 1
+                if messages_received > MAX_WEBSOCKET_MESSAGES_PER_CONNECTION:
+                    await websocket.close(code=1008, reason="Connection message limit reached.")
+                    return
+                payload = json.loads(raw_payload)
                 request = ChatRequest.model_validate(payload)
             except (ValueError, ValidationError):
                 await websocket.send_json({
@@ -159,9 +162,6 @@ async def websocket_chat(websocket: WebSocket):
                 continue
 
             try:
-                # investigate() is synchronous and may perform network/model I/O.
-                # Run it in a worker thread so this WebSocket can keep receiving
-                # and sending without blocking the ASGI event loop.
                 result = await run_in_threadpool(investigate, request.question)
                 response = ChatResponse(**result)
                 await websocket.send_json({
@@ -169,14 +169,19 @@ async def websocket_chat(websocket: WebSocket):
                     "data": response.model_dump(mode="json"),
                 })
             except InvestigationServiceError as exc:
-                logger.exception("ASTRA WebSocket investigation failed")
+                logger.error(
+                    "ASTRA WebSocket investigation failed; error_type=%s",
+                    type(exc.__cause__ or exc).__name__,
+                )
                 await websocket.send_json({
                     "type": "error",
                     "message": "The AI investigation service is temporarily unavailable.",
-                    "diagnostic": _safe_error_detail(exc),
                 })
-            except Exception:
-                logger.exception("Unexpected ASTRA WebSocket response error")
+            except Exception as exc:
+                logger.error(
+                    "Unexpected ASTRA WebSocket response error; error_type=%s",
+                    type(exc).__name__,
+                )
                 await websocket.send_json({
                     "type": "error",
                     "message": "ASTRA could not process that message. Please try again.",

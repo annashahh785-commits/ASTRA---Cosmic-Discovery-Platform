@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Manage your ASTRA account, saved discoveries and research history.">
+  <title>ASTRA — Your Account</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="account.css">
+</head>
+<body>
+  <header class="account-header">
+    <a class="account-brand" href="index.html"><span class="brand-mark">A</span><span>ASTRA<small>COSMIC DISCOVERY</small></span></a>
+    <a class="back-link" href="index.html">← RETURN TO ASTRA</a>
+  </header>
+  <main class="account-main">
+    <div class="account-heading"><span class="eyebrow">PERSONAL RESEARCH SPACE</span><h1>Your ASTRA<br><em>account.</em></h1><p>Sign in to keep your discoveries, preferences and investigations together.</p></div>
+    <p id="account-status" class="account-status" role="status" aria-live="polite"></p>
+
+    <section id="auth-panel" class="panel auth-panel">
+      <div class="auth-tabs" role="tablist" aria-label="Account access">
+        <button type="button" class="auth-tab active" data-auth-view="login" role="tab" aria-selected="true">SIGN IN</button>
+        <button type="button" class="auth-tab" data-auth-view="register" role="tab" aria-selected="false">CREATE ACCOUNT</button>
+      </div>
+      <form id="login-form" class="auth-form">
+        <label>Email address<input name="email" type="email" autocomplete="email" maxlength="320" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="128" required></label>
+        <button class="primary-button" type="submit">SIGN IN <span>→</span></button>
+        <button class="quiet-button" type="button" data-show-reset>Forgot your password?</button>
+      </form>
+      <form id="register-form" class="auth-form" hidden>
+        <label>Display name <span class="optional">OPTIONAL</span><input name="display_name" type="text" autocomplete="nickname" maxlength="80"></label>
+        <label>Email address<input name="email" type="email" autocomplete="email" maxlength="320" required></label>
+        <label>Password <span class="hint">At least 12 characters</span><input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required></label>
+        <button class="primary-button" type="submit">CREATE ACCOUNT <span>→</span></button>
+        <p class="form-note">You'll receive an email verification link before you can sign in. Your password is never stored in plain text.</p>
+      </form>
+      <form id="reset-form" class="auth-form" hidden>
+        <p class="form-note">Enter your account email. If an eligible account exists, ASTRA will send password-reset instructions.</p>
+        <label>Email address<input name="email" type="email" autocomplete="email" maxlength="320" required></label>
+        <button class="primary-button" type="submit">SEND RESET INSTRUCTIONS <span>→</span></button>
+        <button class="quiet-button" type="button" data-show-login>Return to sign in</button>
+      </form>
+    </section>
+
+    <section id="account-panel" hidden>
+      <div class="panel account-welcome">
+        <div><span class="eyebrow">ACCOUNT ACTIVE</span><h2 id="account-greeting">Welcome back.</h2><p id="account-email"></p></div>
+        <button id="logout-button" class="outline-button" type="button">SIGN OUT</button>
+      </div>
+      <div class="account-grid">
+        <section class="panel data-panel"><div class="panel-heading"><div><span class="eyebrow">YOUR LIBRARY</span><h2>Saved discoveries</h2></div><span id="discovery-count" class="count">0</span></div><div id="saved-discoveries" class="data-list"><p class="empty-state">Loading saved discoveries…</p></div></section>
+        <section class="panel data-panel"><div class="panel-heading"><div><span class="eyebrow">OBSERVING LIST</span><h2>Saved sky events</h2></div><span id="event-count" class="count">0</span></div><div id="saved-events" class="data-list"><p class="empty-state">Loading saved events…</p></div></section>
+        <section class="panel data-panel history-panel"><div class="panel-heading"><div><span class="eyebrow">RESEARCH RECORD</span><h2>Investigation history</h2></div><span id="conversation-count" class="count">0</span></div><div id="conversation-list" class="data-list"><p class="empty-state">Loading conversations…</p></div><div id="conversation-detail" class="conversation-detail" hidden></div></section>
+        <section class="panel data-panel"><div class="panel-heading"><div><span class="eyebrow">PREFERENCES</span><h2>Your experience</h2></div></div><form id="preferences-form" class="preferences-form"><label>Interface language<select name="language"><option value="en">English</option><option value="ur">اردو</option></select></label><label>Discovery feed<select name="discovery_source"><option value="all">All sources</option><option value="NASA">NASA</option><option value="ESA">ESA</option></select></label><button class="outline-button" type="submit">SAVE PREFERENCES</button></form></section>
+      </div>
+      <section class="panel privacy-panel"><div><span class="eyebrow">YOUR DATA</span><h2>Privacy & account controls</h2><p>Download a copy of your account data or permanently delete your account and associated personal records.</p></div><div class="privacy-actions"><button id="export-button" class="outline-button" type="button">EXPORT MY DATA</button><button id="show-delete-button" class="danger-button" type="button">DELETE ACCOUNT</button></div><form id="delete-form" class="delete-form" hidden><label>Current password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><label>Type <strong>DELETE MY ACCOUNT</strong> to confirm<input name="confirmation" type="text" autocomplete="off" required></label><button class="danger-button" type="submit">PERMANENTLY DELETE ACCOUNT</button><button class="quiet-button" type="button" data-cancel-delete>Cancel</button></form></section>
+    </section>
+    <p class="account-footnote">ASTRA keeps public scientific discovery open. An account is only needed for personal features such as saved items and persistent investigation history.</p>
+  </main>
+  <script src="api.js"></script>
+  <script src="account.js"></script>
+</body>
+</html>

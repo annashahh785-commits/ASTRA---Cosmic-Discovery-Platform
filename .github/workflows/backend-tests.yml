@@ -1,18 +1,21 @@
-name: ASTRA backend tests
+name: ASTRA application checks
 
 on:
   push:
     branches:
-      - feature/astra-websocket-chat
+      - main
+      - feature/astra-account-experience
   pull_request:
     branches:
       - main
+      - feature/astra-websocket-chat
 
 permissions:
   contents: read
 
 jobs:
-  tests:
+  backend-tests:
+    name: Backend test suite
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -29,5 +32,121 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run test suite
+      - name: Run backend tests
         run: python -m pytest -q
+
+  frontend-syntax:
+    name: Frontend JavaScript syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
+      - name: Check frontend scripts
+        run: |
+          node --check frontend-claude/ASTRA_NASA_frontend/api.js
+          node --check frontend-claude/ASTRA_NASA_frontend/app.js
+          node --check frontend-claude/ASTRA_NASA_frontend/account.js
+          node --check frontend-claude/ASTRA_NASA_frontend/auth-flow.js
+          node --check frontend-claude/ASTRA_NASA_frontend/game.mjs
+
+  database-migrations:
+    name: PostgreSQL migration smoke test
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: astra_test
+          POSTGRES_USER: astra_test
+          POSTGRES_PASSWORD: astra_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U astra_test -d astra_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://astra_test:astra_test@localhost:5432/astra_test
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Apply all migrations
+        run: alembic upgrade head
+
+      - name: Verify migration revision
+        run: alembic current
+
+      - name: Verify downgrade and re-upgrade
+        run: |
+          alembic downgrade base
+          alembic upgrade head
+
+  browser-account-journey:
+    name: Chromium account lifecycle journey
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: astra_browser
+          POSTGRES_USER: astra_browser
+          POSTGRES_PASSWORD: astra_browser
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U astra_browser -d astra_browser"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://astra_browser:astra_browser@localhost:5432/astra_browser
+      ASTRA_ALLOWED_ORIGINS: http://127.0.0.1:8000
+      ASTRA_API_PUBLIC_URL: http://127.0.0.1:8000
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: "1025"
+      SMTP_FROM_EMAIL: no-reply@astra.test
+      SESSION_COOKIE_SECURE: "false"
+      SESSION_COOKIE_SAMESITE: lax
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install application and browser-test dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt aiosmtpd playwright
+
+      - name: Install Chromium
+        run: python -m playwright install --with-deps chromium
+
+      - name: Apply PostgreSQL schema
+        run: alembic upgrade head
+
+      - name: Run full browser account journey
+        run: python tests/e2e/account_browser_journey.py
