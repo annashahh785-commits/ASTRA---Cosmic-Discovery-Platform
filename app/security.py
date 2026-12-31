@@ -1,7 +1,7 @@
 """Security middleware shared by ASTRA's HTTP application."""
 from starlette.responses import JSONResponse
 
-MAX_REQUEST_BYTES = 16 * 1024
+MAX_REQUEST_BYTES = 64 * 1024
 
 
 class RequestSizeLimitMiddleware:
