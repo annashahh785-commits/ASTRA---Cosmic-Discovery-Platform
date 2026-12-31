@@ -4,7 +4,7 @@ import ephem
 import requests
 
 from app.main import app
-from app.modules.observatory.astronomy import _moonset_after_sunset
+from app.modules.observatory.astronomy import _moonset_after_sunset, _next_relevant_sunset, _observer
 from app.api.routes import observatory as observatory_routes
 
 client = TestClient(app)
@@ -47,6 +47,18 @@ def test_moon_rejects_invalid_coordinates():
 def test_moon_rejects_unknown_timezone():
     response = client.get("/observatory/moon?timezone=Not/A_Real_Zone")
     assert response.status_code == 422
+
+
+def test_crescent_forecast_skips_sunset_before_upcoming_new_moon():
+    now = ephem.Date("2027/01/07 06:00:00")
+    previous_new = ephem.previous_new_moon(now)
+    next_new = ephem.next_new_moon(now)
+    observer = _observer(34.0151, 71.5249)
+
+    sunset = _next_relevant_sunset(observer, now, previous_new, next_new)
+
+    assert sunset > next_new
+    assert (sunset - next_new) * 24 < 30
 
 
 def test_moonset_is_not_reported_when_moon_is_below_horizon_at_sunset(monkeypatch):
