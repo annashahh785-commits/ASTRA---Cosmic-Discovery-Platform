@@ -41,3 +41,6 @@
 #observatory .observatory-mission a { display:inline-block; margin-top:8px; color:#a8d4f1; font:8px var(--mono); letter-spacing:.08em; text-decoration:none; }
 #observatory .observatory-note a { color:#c4e4f7; }
 @media(max-width:760px) { #observatory .observatory-missions { grid-template-columns:1fr; } }
+
+#observatory .moon-credit { max-width:300px; margin:0 auto 10px; text-align:center; color:#718ba2; font-size:9px; line-height:1.6; }
+#observatory .moon-credit a { color:#a8cce5; }
