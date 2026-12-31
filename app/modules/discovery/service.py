@@ -52,7 +52,12 @@ def _normalize(item):
     image = item.get("image_url") or item.get("hdurl")
     if image and not str(image).startswith("https://"):
         image = None
-    raw_date = item.get("date")
+    raw_date = item.get("date") or item.get("pubDate") or item.get("published")
+    if isinstance(raw_date, str) and len(raw_date) > 10 and raw_date[4:5] != "-":
+        try:
+            raw_date = parsedate_to_datetime(raw_date).date()
+        except (TypeError, ValueError, OverflowError):
+            raw_date = None
     if isinstance(raw_date, datetime):
         raw_date = raw_date.date()
     if isinstance(raw_date, str):
