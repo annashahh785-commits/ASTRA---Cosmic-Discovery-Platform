@@ -47,6 +47,7 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
     age_hours = (ephem.Date(observer.date) - previous_new) * 24.0
     phase = float(moon.phase)
     elongation = math.degrees(float(ephem.separation(moon, sun)))
+    waxing = (float(moon.ra) - float(sun.ra)) % (2 * math.pi) < math.pi
 
     sunset = None
     moonset = None
@@ -94,7 +95,8 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
         "location": {"latitude": latitude, "longitude": longitude, "timezone": timezone_name},
         "moon": {
             "phase_illumination_percent": round(phase, 1),
-            "phase_name": _phase_name(phase),
+            "phase_name": _phase_name(phase, waxing),
+            "waxing": waxing,
             "age_since_new_moon_hours": round(age_hours, 1),
             "elongation_degrees": round(elongation, 2),
             "altitude_degrees": round(math.degrees(float(moon.alt)), 2),
@@ -114,15 +116,13 @@ def moon_snapshot(latitude: float, longitude: float, timezone_name: str = "Asia/
     }
 
 
-def _phase_name(illumination: float) -> str:
-    # Illumination alone cannot distinguish waxing from waning; the signed
-    # elongation from the Sun is used by the caller's phase-angle calculation.
+def _phase_name(illumination: float, waxing: bool) -> str:
     if illumination < 1.5:
         return "New Moon"
-    if illumination < 48:
-        return "Crescent / Gibbous"
-    if illumination <= 52:
-        return "Near Full Moon"
-    if illumination < 98.5:
-        return "Gibbous"
-    return "Full Moon"
+    if illumination > 98.5:
+        return "Full Moon"
+    if 48 <= illumination <= 52:
+        return "First Quarter" if waxing else "Last Quarter"
+    if illumination < 50:
+        return "Waxing Crescent" if waxing else "Waning Crescent"
+    return "Waxing Gibbous" if waxing else "Waning Gibbous"
