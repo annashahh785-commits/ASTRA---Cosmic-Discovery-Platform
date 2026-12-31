@@ -64,7 +64,7 @@
       setText("#crescent-note", tonight.visibility_note || "No visibility estimate is available.");
       setText("#crescent-geometry", tonight.moon_altitude_at_sunset_degrees == null ? "Geometry unavailable" :
         "Moon altitude " + Number(tonight.moon_altitude_at_sunset_degrees).toFixed(1) + "° · Elongation " + Number(tonight.elongation_at_sunset_degrees).toFixed(1) + "°");
-      const waxing = Number(moon.elongation_degrees) >= 0;
+      const waxing = Boolean(moon.waxing);
       drawMoon(Number(moon.phase_illumination_percent || 0), waxing);
       setText("#moon-updated","Calculated " + format(data.observed_at) + " · " + city.label);
       setText("#moon-status","Astronomical data updated.");
