@@ -33,49 +33,30 @@ async def safe_validation_error_handler(request, exc):
 
 # Keep local development origins available. In production the frontend
 # and API are served from the same origin, so browser CORS is not required.
-_default_origins = [] if os.getenv("VERCEL") else [
-    "http://127.0.0.1:5501",
-    "http://localhost:5501",
-    "http://127.0.0.1:8765",
-    "http://localhost:8765",
-]
-def _validated_cors_origin(value: str) -> str | None:
-    origin = value.strip().rstrip("/")
-    if not origin or origin == "*":
-        return None
-    try:
-        parsed = urlsplit(origin)
-        if (
-            parsed.username
-            or parsed.password
-            or parsed.path not in {"", "/"}
-            or parsed.query
-            or parsed.fragment
-            or not parsed.hostname
-        ):
-            return None
-        if parsed.scheme == "https":
-            return f"https://{parsed.netloc}".lower()
-        if parsed.scheme == "http" and parsed.hostname.lower() in {"localhost", "127.0.0.1"}:
-            return f"http://{parsed.netloc}".lower()
-    except ValueError:
-        return None
-    return None
+def get_allowed_origins() -> list[str]:
+    """Build a strict CORS allowlist from configured and Vercel deployment origins."""
+    local_origins = [] if os.getenv("VERCEL") else [
+        "http://127.0.0.1:5501",
+        "http://localhost:5501",
+        "http://127.0.0.1:8765",
+        "http://localhost:8765",
+    ]
+    configured = os.getenv("ASTRA_ALLOWED_ORIGINS", ",".join(local_origins))
+    allowed = [
+        validated
+        for origin in configured.split(",")
+        if (validated := _validated_cors_origin(origin)) is not None
+    ]
+    vercel_url = os.getenv("VERCEL_URL", "").strip()
+    if vercel_url:
+        deployment_origin = _validated_cors_origin(f"https://{vercel_url}")
+        if deployment_origin and deployment_origin not in allowed:
+            allowed.append(deployment_origin)
+    return allowed
 
-
-_allowed_origins = [
-    validated
-    for origin in os.getenv("ASTRA_ALLOWED_ORIGINS", ",".join(_default_origins)).split(",")
-    if (validated := _validated_cors_origin(origin)) is not None
-]
-_vercel_url = os.getenv("VERCEL_URL", "").strip()
-if _vercel_url:
-    _vercel_origin = _validated_cors_origin(f"https://{_vercel_url}")
-    if _vercel_origin and _vercel_origin not in _allowed_origins:
-        _allowed_origins.append(_vercel_origin)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_allowed_origins,
+    allow_origins=get_allowed_origins(),
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
     allow_headers=["Content-Type", "X-CSRF-Token"],
