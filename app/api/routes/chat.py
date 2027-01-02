@@ -262,6 +262,7 @@ async def websocket_chat(websocket: WebSocket):
             if request.conversation_id is not None and user_id is None:
                 await websocket.send_json({
                     "type": "error",
+                    "request_id": request_id,
                     "message": "Authentication required to continue a saved conversation.",
                 })
                 continue
@@ -274,12 +275,14 @@ async def websocket_chat(websocket: WebSocket):
                     logger.error("ASTRA WebSocket ownership check failed; error_type=%s", type(exc).__name__)
                     await websocket.send_json({
                         "type": "error",
+                        "request_id": request_id,
                         "message": "Account storage is temporarily unavailable. Please retry.",
                     })
                     continue
                 if not owned:
                     await websocket.send_json({
                         "type": "error",
+                        "request_id": request_id,
                         "message": "Conversation not found.",
                     })
                     continue
