@@ -75,6 +75,8 @@ def test_all_account_models_create_tables_in_isolated_sqlite_database():
             "data_sync_runs",
             "user_notifications",
             "background_jobs",
+            "knowledge_documents",
+            "knowledge_chunks",
         }
     finally:
         engine.dispose()
