@@ -127,3 +127,34 @@ def test_worker_only_finishes_job_owned_by_current_lease(monkeypatch):
             assert saved.finished_at is not None
     finally:
         engine.dispose()
+
+def test_enqueue_claim_process_and_persist_job_end_to_end(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(enqueue_module, "get_session_factory", lambda: factory)
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    monkeypatch.setattr(worker_module, "get_discoveries", lambda limit, source: [object()])
+    persisted = []
+    monkeypatch.setattr(
+        worker_module,
+        "persist_discoveries",
+        lambda db, items: persisted.append((db, len(items))),
+    )
+    try:
+        job_id = enqueue_module.enqueue_discovery_sync(source="NASA")
+        claimed = worker_module.claim_one_job("integration-worker", lease_seconds=120)
+        assert claimed is not None
+        assert claimed["id"] == job_id
+        assert claimed["payload"]["source"] == "NASA"
+
+        worker_module.process_job(claimed, "integration-worker")
+
+        with factory() as db:
+            saved = db.get(BackgroundJob, job_id)
+            assert saved.status == "succeeded"
+            assert saved.attempts == 1
+            assert saved.finished_at is not None
+            assert saved.locked_by is None
+        assert len(persisted) == 1
+        assert persisted[0][1] == 1
+    finally:
+        engine.dispose()
