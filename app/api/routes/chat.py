@@ -86,6 +86,36 @@ def _persist_chat_turn(
     return str(conversation.id)
 
 
+def _conversation_belongs_to_user(user_id: UUID, conversation_id: UUID) -> bool:
+    """Check ownership with a short-lived database session."""
+    db = get_session_factory()()
+    try:
+        return db.scalar(
+            select(Conversation.id).where(
+                Conversation.id == conversation_id,
+                Conversation.user_id == user_id,
+            )
+        ) is not None
+    finally:
+        db.close()
+
+
+def _persist_websocket_turn(
+    user_id: UUID,
+    request: ChatRequest,
+    response: ChatResponse,
+) -> str:
+    """Re-load the account and persist a WebSocket turn in a short transaction."""
+    db = get_session_factory()()
+    try:
+        user = db.get(User, user_id)
+        if user is None or user.account_status != "active" or user.email_verified_at is None:
+            raise HTTPException(status_code=401, detail="Authentication required.")
+        return _persist_chat_turn(db, user, request, response)
+    finally:
+        db.close()
+
+
 @router.post("/chat", response_model=ChatResponse)
 def chat(
     payload: ChatRequest,
@@ -135,16 +165,16 @@ def chat(
 
 @router.websocket("/ws/chat")
 async def websocket_chat(websocket: WebSocket):
-    """Bounded WebSocket chat with authenticated, encrypted conversation persistence."""
+    """Bounded WebSocket chat with short-lived authenticated DB sessions."""
     raw_token = websocket.cookies.get(SESSION_COOKIE_NAME)
-    db = None
-    user = None
+    user_id = None
 
     if raw_token:
         origin = websocket.headers.get("origin", "").rstrip("/")
         if not origin or origin not in allowed_origins():
             await websocket.close(code=4403, reason="WebSocket origin is not allowed.")
             return
+        db = None
         try:
             db = get_session_factory()()
             session_record = db.scalar(
@@ -155,20 +185,20 @@ async def websocket_chat(websocket: WebSocket):
                 )
             )
             if session_record is None:
-                db.close()
                 await websocket.close(code=4401, reason="Authentication required.")
                 return
             user = db.get(User, session_record.user_id)
             if user is None or user.account_status != "active" or user.email_verified_at is None:
-                db.close()
                 await websocket.close(code=4401, reason="Authentication required.")
                 return
+            user_id = user.id
         except Exception as exc:
-            if db is not None:
-                db.close()
             logger.error("ASTRA WebSocket authentication unavailable; error_type=%s", type(exc).__name__)
             await websocket.close(code=1013, reason="Account storage is temporarily unavailable.")
             return
+        finally:
+            if db is not None:
+                db.close()
 
     await websocket.accept()
     messages_received = 0
@@ -192,18 +222,25 @@ async def websocket_chat(websocket: WebSocket):
                 })
                 continue
 
-            if request.conversation_id is not None and user is None:
+            if request.conversation_id is not None and user_id is None:
                 await websocket.send_json({
                     "type": "error",
                     "message": "Authentication required to continue a saved conversation.",
                 })
                 continue
-            if request.conversation_id is not None and user is not None and db is not None:
-                owned = db.scalar(select(Conversation.id).where(
-                    Conversation.id == request.conversation_id,
-                    Conversation.user_id == user.id,
-                ))
-                if owned is None:
+            if request.conversation_id is not None and user_id is not None:
+                try:
+                    owned = await run_in_threadpool(
+                        _conversation_belongs_to_user, user_id, request.conversation_id
+                    )
+                except Exception as exc:
+                    logger.error("ASTRA WebSocket ownership check failed; error_type=%s", type(exc).__name__)
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": "Account storage is temporarily unavailable. Please retry.",
+                    })
+                    continue
+                if not owned:
                     await websocket.send_json({
                         "type": "error",
                         "message": "Conversation not found.",
@@ -213,9 +250,9 @@ async def websocket_chat(websocket: WebSocket):
             try:
                 result = await run_in_threadpool(investigate, request.question)
                 response = ChatResponse(**result)
-                if user is not None and db is not None:
+                if user_id is not None:
                     response.conversation_id = await run_in_threadpool(
-                        _persist_chat_turn, db, user, request, response
+                        _persist_websocket_turn, user_id, request, response
                     )
                 await websocket.send_json({
                     "type": "response",
@@ -242,6 +279,3 @@ async def websocket_chat(websocket: WebSocket):
 
     except WebSocketDisconnect:
         logger.info("ASTRA WebSocket disconnected")
-    finally:
-        if db is not None:
-            db.close()
