@@ -1,3 +1,5 @@
+import hashlib
+import logging
 import os
 import re
 import time
@@ -11,6 +13,8 @@ from fastapi.responses import JSONResponse
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import select
+from sqlalchemy.orm import Session
 
 from app.api.routes.chat import router as chat_router
 from app.api.routes.discovery import router as discovery_router
@@ -18,6 +22,10 @@ from app.api.routes.auth import router as auth_router
 from app.api.routes.account_data import router as account_data_router
 from app.auth.dependencies import allowed_origins
 from app.security import RequestSizeLimitMiddleware, SecurityHeadersMiddleware
+from app.database.session import get_optional_storage_db
+from app.models.platform import AstronomyEvent, DataSyncRun
+
+logger = logging.getLogger(__name__)
 
 
 app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
@@ -74,7 +82,10 @@ _EVENTS_ICS_URL = "https://astrovents.com/api/v1/calendar.ics?filter=featured&la
 
 
 @app.get("/events")
-def upcoming_events(refresh: bool = False):
+def upcoming_events(
+    refresh: bool = False,
+    db: Session | None = Depends(get_optional_storage_db),
+):
     now = datetime.now(timezone.utc)
     if not refresh and _events_cache["expires"] > time.monotonic():
         return {
@@ -174,6 +185,47 @@ def upcoming_events(refresh: bool = False):
             )
 
         items.sort(key=lambda item: item["starts_at"])
+        if db is not None:
+            try:
+                run = DataSyncRun(source_key="astrovents", status="running")
+                db.add(run)
+                db.flush()
+                for item in items:
+                    external_id = hashlib.sha256(
+                        f'{item["url"]}|{item["starts_at"]}|{item["name"]}'.encode("utf-8")
+                    ).hexdigest()
+                    record = db.scalar(select(AstronomyEvent).where(
+                        AstronomyEvent.source_key == "astrovents",
+                        AstronomyEvent.external_id == external_id,
+                    ))
+                    starts_at = datetime.fromisoformat(item["starts_at"])
+                    if record is None:
+                        db.add(AstronomyEvent(
+                            source_key="astrovents",
+                            external_id=external_id,
+                            name=item["name"][:300],
+                            description=item["description"],
+                            event_type=item["type"][:100],
+                            starts_at=starts_at,
+                            source_url=item["url"],
+                            metadata_json={"display_date": item["date"]},
+                        ))
+                        run.records_created += 1
+                    else:
+                        record.name = item["name"][:300]
+                        record.description = item["description"]
+                        record.event_type = item["type"][:100]
+                        record.starts_at = starts_at
+                        record.source_url = item["url"]
+                        record.metadata_json = {"display_date": item["date"]}
+                        run.records_updated += 1
+                    run.records_seen += 1
+                run.status = "succeeded"
+                run.finished_at = datetime.now(timezone.utc)
+                db.commit()
+            except Exception as exc:
+                db.rollback()
+                logger.error("Astronomy event persistence failed; error_type=%s", type(exc).__name__)
         _events_cache["items"] = items
         _events_cache["expires"] = time.monotonic() + 21600
         return {
