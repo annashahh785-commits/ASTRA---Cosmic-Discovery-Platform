@@ -1,3 +1,4 @@
+import asyncio
 import json
 import logging
 from datetime import datetime, timedelta, timezone
@@ -116,6 +117,26 @@ def _persist_websocket_turn(
         db.close()
 
 
+def _websocket_session_is_active(user_id: UUID, token_hash: str) -> bool:
+    """Revalidate an authenticated socket's session before every new turn."""
+    db = get_session_factory()()
+    try:
+        session_record = db.scalar(
+            select(UserSession).where(
+                UserSession.user_id == user_id,
+                UserSession.token_hash == token_hash,
+                UserSession.revoked_at.is_(None),
+                UserSession.expires_at > datetime.now(timezone.utc),
+            )
+        )
+        if session_record is None:
+            return False
+        user = db.get(User, user_id)
+        return bool(user and user.account_status == "active" and user.email_verified_at is not None)
+    finally:
+        db.close()
+
+
 @router.post("/chat", response_model=ChatResponse)
 def chat(
     payload: ChatRequest,
@@ -168,6 +189,7 @@ async def websocket_chat(websocket: WebSocket):
     """Bounded WebSocket chat with short-lived authenticated DB sessions."""
     raw_token = websocket.cookies.get(SESSION_COOKIE_NAME)
     user_id = None
+    session_token_hash = hash_token(raw_token) if raw_token else None
 
     if raw_token:
         origin = websocket.headers.get("origin", "").rstrip("/")
@@ -204,6 +226,7 @@ async def websocket_chat(websocket: WebSocket):
     messages_received = 0
     try:
         while True:
+            request_id = None
             try:
                 raw_payload = await websocket.receive_text()
                 if len(raw_payload.encode("utf-8")) > MAX_WEBSOCKET_MESSAGE_BYTES:
@@ -213,11 +236,18 @@ async def websocket_chat(websocket: WebSocket):
                 if messages_received > MAX_WEBSOCKET_MESSAGES_PER_CONNECTION:
                     await websocket.close(code=1008, reason="Connection message limit reached.")
                     return
-                payload = json.loads(raw_payload)
+                envelope = json.loads(raw_payload)
+                if isinstance(envelope, dict):
+                    candidate_id = envelope.get("request_id")
+                    request_id = candidate_id if isinstance(candidate_id, str) and len(candidate_id) <= 80 else None
+                    payload = envelope.get("data", envelope)
+                else:
+                    payload = envelope
                 request = ChatRequest.model_validate(payload)
             except (ValueError, ValidationError):
                 await websocket.send_json({
                     "type": "error",
+                    "request_id": request_id,
                     "message": "Send a JSON object with a question containing 3 to 1000 characters.",
                 })
                 continue
@@ -247,8 +277,21 @@ async def websocket_chat(websocket: WebSocket):
                     })
                     continue
 
+            if user_id is not None:
+                try:
+                    active = await run_in_threadpool(_websocket_session_is_active, user_id, session_token_hash)
+                except Exception as exc:
+                    logger.error("ASTRA WebSocket session revalidation failed; error_type=%s", type(exc).__name__)
+                    await websocket.close(code=1013, reason="Account storage is temporarily unavailable.")
+                    return
+                if not active:
+                    await websocket.close(code=4401, reason="Authentication required.")
+                    return
+
             try:
-                result = await run_in_threadpool(investigate, request.question)
+                result = await asyncio.wait_for(
+                    run_in_threadpool(investigate, request.question), timeout=90
+                )
                 response = ChatResponse(**result)
                 if user_id is not None:
                     response.conversation_id = await run_in_threadpool(
@@ -256,6 +299,7 @@ async def websocket_chat(websocket: WebSocket):
                     )
                 await websocket.send_json({
                     "type": "response",
+                    "request_id": request_id,
                     "data": response.model_dump(mode="json"),
                 })
             except (InvestigationServiceError, HTTPException) as exc:
@@ -265,6 +309,7 @@ async def websocket_chat(websocket: WebSocket):
                 )
                 await websocket.send_json({
                     "type": "error",
+                    "request_id": request_id,
                     "message": "ASTRA could not complete or save that request. Please try again.",
                 })
             except Exception as exc:
@@ -274,6 +319,7 @@ async def websocket_chat(websocket: WebSocket):
                 )
                 await websocket.send_json({
                     "type": "error",
+                    "request_id": request_id,
                     "message": "ASTRA could not process that message. Please try again.",
                 })
 
