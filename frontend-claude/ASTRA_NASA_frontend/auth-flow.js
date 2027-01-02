@@ -20,7 +20,7 @@
           body: JSON.stringify({ token })
         });
         result.textContent = response.ok
-          ? "Email verified. Your ASTRA account is active. Continue to sign in."
+          ? "Email verified. You can now sign in to ASTRA."
           : "This link is invalid or has expired.";
         if (response.ok) {
           const link = document.createElement("a");
