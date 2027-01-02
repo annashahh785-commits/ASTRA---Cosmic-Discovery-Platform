@@ -109,6 +109,18 @@ def test_saved_discovery_and_event_are_private_to_owner(account_clients):
     assert len(first.get("/account/events").json()["items"]) == 1
     assert second.get("/account/events").json()["items"] == []
 
+    notifications = first.get("/account/notifications").json()["items"]
+    assert {item["title"] for item in notifications} == {"Discovery saved", "Sky event saved"}
+    assert second.get("/account/notifications").json()["items"] == []
+
+    unread = first.get("/account/notifications?unread_only=true").json()["items"]
+    assert len(unread) == 2
+    marked = first.post(f"/account/notifications/{unread[0]['id']}/read")
+    assert marked.status_code == 204
+    assert len(first.get("/account/notifications?unread_only=true").json()["items"]) == 1
+    assert first.post("/account/notifications/read-all").status_code == 204
+    assert first.get("/account/notifications?unread_only=true").json()["items"] == []
+
 
 def test_conversations_messages_and_preferences_are_owner_scoped(account_clients):
     first, second = account_clients
@@ -352,14 +364,32 @@ def test_authenticated_websocket_chat_persists_encrypted_account_turns(account_c
         },
     )
     with first.websocket_connect("/ws/chat", headers={"Origin": "http://localhost"}) as websocket:
-        websocket.send_json({"question": "Explain lunar phases"})
+        websocket.send_json({"request_id": "account-turn-1", "question": "Explain lunar phases"})
         response = websocket.receive_json()
         assert response["type"] == "response"
+        assert response["request_id"] == "account-turn-1"
         conversation_id = response["data"]["conversation_id"]
         assert conversation_id
 
-    detail = first.get(f"/account/conversations/{conversation_id}").json()
-    assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
-    assert detail["messages"][0]["content"] == "Explain lunar phases"
-    assert detail["messages"][1]["content"] == "WebSocket answer: Explain lunar phases"
+        detail = first.get(f"/account/conversations/{conversation_id}").json()
+        assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
+        assert detail["messages"][0]["content"] == "Explain lunar phases"
+        assert detail["messages"][1]["content"] == "WebSocket answer: Explain lunar phases"
+
+        # A session revoked after the handshake must not retain socket access.
+        from sqlalchemy import select
+        from starlette.websockets import WebSocketDisconnect
+        from app.database import get_db
+        override = app.dependency_overrides[get_db]
+        db = next(override())
+        session = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(first.cookies.get("astra_session"))))
+        session.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+        db.close()
+
+        websocket.send_json({"request_id": "account-turn-2", "question": "Continue after logout"})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            websocket.receive_json()
+        assert closed.value.code == 4401
+
     assert second.get(f"/account/conversations/{conversation_id}").status_code == 404

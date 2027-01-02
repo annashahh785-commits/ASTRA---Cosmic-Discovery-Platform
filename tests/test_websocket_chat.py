@@ -19,11 +19,13 @@ def test_websocket_chat_handles_multiple_questions(monkeypatch):
 
     with TestClient(app) as client:
         with client.websocket_connect("/ws/chat") as websocket:
-            websocket.send_json({"question": "Explain black holes"})
+            websocket.send_json({"request_id": "turn-001", "question": "Explain black holes"})
             first = websocket.receive_json()
+            assert first["request_id"] == "turn-001"
 
-            websocket.send_json({"question": "Explain neutron stars"})
+            websocket.send_json({"request_id": "turn-002", "question": "Explain neutron stars"})
             second = websocket.receive_json()
+            assert second["request_id"] == "turn-002"
 
     assert first["type"] == "response"
     assert first["data"]["answer"] == "ASTRA answer: Explain black holes"

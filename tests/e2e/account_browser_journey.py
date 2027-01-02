@@ -88,6 +88,10 @@ def main():
             browser = playwright.chromium.launch(headless=True)
             page = browser.new_page(accept_downloads=True)
 
+            # Check that the protected site redirects to account access.
+            page.goto(BASE_URL + "/index.html")
+            page.wait_for_url("**/account.html?next=index.html", timeout=10000)
+
             # Registration and email verification.
             page.goto(BASE_URL + "/account.html")
             page.locator('[data-auth-view="register"]').click()
@@ -147,8 +151,8 @@ def main():
               if (!added.ok) throw new Error("Conversation message failed: " + added.status);
             }""")
             page.reload()
-            page.get_by_text("Browser Journey Nebula").wait_for(timeout=10000)
-            page.get_by_text("Browser Journey Meteor Shower").wait_for(timeout=10000)
+            page.locator("#saved-discoveries").get_by_text("Browser Journey Nebula", exact=True).wait_for(timeout=10000)
+            page.locator("#saved-events").get_by_text("Browser Journey Meteor Shower", exact=True).wait_for(timeout=10000)
             page.get_by_text("Browser Journey Investigation").wait_for(timeout=10000)
             page.locator('[data-open-conversation]').click()
             page.get_by_text("Explain a nebula.").wait_for(timeout=10000)

@@ -40,7 +40,7 @@ The feature branch contains a backend-first, cookie-based account flow:
 - `SESSION_COOKIE_SAMESITE`: use `none` only when frontend and API are cross-site; this requires Secure cookies. Prefer same-site deployment/proxying where possible.
 - `SESSION_COOKIE_DOMAIN`: normally leave unset to keep the cookie host-only.
 
-The frontend does not yet expose account registration, login, profile, or history screens. Public discovery and chat remain usable without an account. The browser API adapter uses HTTP chat when the CSRF cookie is present, allowing verified signed-in sessions to persist turns automatically; it retains the existing WebSocket path for clients without the account CSRF cookie. The first authenticated HTTP turn creates a conversation, and subsequent turns can append using the returned `conversation_id`. Cookie-bearing WebSocket handshakes now require an exact allowed Origin. Authenticated turns use HTTP persistence; the WebSocket route remains the public real-time path and does not write account data.
+The browser account page exposes registration, email verification, sign-in, password reset, account profile, saved items, investigation history, privacy export, and account deletion. The main ASTRA site and Cosmic Rush entry points are protected at the FastAPI route layer and require a verified signed-in session; unauthenticated visitors receive a server-side redirect to the account page and are returned to the page they requested after sign-in. A client-side session check remains as defence in depth. Account service errors fail closed with an unavailable message rather than exposing the protected site. The browser prefers the authenticated WebSocket path and falls back to authenticated HTTP only when the WebSocket handshake itself cannot be established. The WebSocket persists authenticated turns and returns a conversation ID for follow-up messages. Request IDs correlate replies, payload and per-connection limits are enforced, investigations have a bounded timeout, and active sessions are revalidated before turns and before persistence. Cookie-bearing WebSocket handshakes require an exact allowed Origin. Anonymous HTTP chat remains available to API clients; the website itself is account-gated.
 
 ## Production gates
 
@@ -66,9 +66,16 @@ All endpoints below require a verified signed-in account. Every query is scoped 
 | GET | `/account/conversations/{id}` | Read an owned conversation and messages |
 | POST | `/account/conversations/{id}/messages` | Append a bounded user/assistant message |
 | DELETE | `/account/conversations/{id}` | Delete an owned conversation and its messages |
+| GET | `/account/notifications` | List owned notifications, optionally unread only |
+| POST | `/account/notifications/{id}/read` | Mark one owned notification as read |
+| POST | `/account/notifications/read-all` | Mark all owned notifications as read |
 | GET | `/account/privacy/export` | Download a JSON export of account data |
 | POST | `/account/delete` | Permanently delete account data after password re-authentication |
 
 Discovery URLs are restricted to HTTPS NASA/ESA domains, snapshots and messages have size limits, and preference keys/types are allowlisted. The export intentionally excludes password hashes, session tokens, and internal security records. Account deletion requires the exact confirmation phrase `DELETE MY ACCOUNT` plus the current password; it removes owned records and clears browser cookies.
 
-The HTTP `/chat` handler now automatically saves authenticated turns, including source and evidence metadata, and returns the conversation ID. Anonymous HTTP chat remains database-independent. The WebSocket handler still serves the existing real-time public flow and does not write account data. Cookie-bearing handshakes enforce the exact allowed frontend Origin; signed-in browser chat is routed through HTTP for persistence. Account history controls and the broader account screens are not yet wired into the browser UI.
+The HTTP `/chat` handler saves authenticated turns, including source and evidence metadata, and returns the conversation ID. The browser prefers the authenticated WebSocket path; it falls back to HTTP only when the WebSocket handshake cannot be established, avoiding retries after a message may already have been processed. WebSocket messages carry request IDs, enforce payload and per-connection limits, have a bounded investigation timeout, and revalidate authenticated sessions before each turn and again before persistence. Cookie-bearing handshakes enforce the exact allowed frontend Origin. Anonymous HTTP chat remains available to API clients, but the website itself is account-gated.
+
+## In-app notifications
+
+ASTRA stores notifications in `user_notifications`. Account verification, successful sign-in, password changes, saved discoveries, and saved sky events create notifications in the same database transaction as the action that triggered them. Signed-in users can list their own notifications, filter unread items, mark one notification read, or mark all notifications read. The account page displays the notification centre and refreshes it while the page is visible. Notification delivery is currently in-app only; email, browser push, and a background delivery worker are not configured.

@@ -50,6 +50,13 @@
         <div><span class="eyebrow">ACCOUNT ACTIVE</span><h2 id="account-greeting">Welcome back.</h2><p id="account-email"></p></div>
         <button id="logout-button" class="outline-button" type="button">SIGN OUT</button>
       </div>
+      <section class="panel data-panel notification-panel" aria-labelledby="notifications-heading">
+        <div class="panel-heading">
+          <div><span class="eyebrow">ACCOUNT ACTIVITY</span><h2 id="notifications-heading">Notifications</h2></div>
+          <div class="notification-heading-actions"><span id="notification-count" class="count" aria-live="polite">0 unread</span><button id="mark-all-notifications-read" class="quiet-button" type="button">MARK ALL READ</button></div>
+        </div>
+        <div id="notification-list" class="data-list" aria-live="polite"><p class="empty-state">Loading notifications…</p></div>
+      </section>
       <div class="account-grid">
         <section class="panel data-panel"><div class="panel-heading"><div><span class="eyebrow">YOUR LIBRARY</span><h2>Saved discoveries</h2></div><span id="discovery-count" class="count">0</span></div><div id="saved-discoveries" class="data-list"><p class="empty-state">Loading saved discoveries…</p></div></section>
         <section class="panel data-panel"><div class="panel-heading"><div><span class="eyebrow">OBSERVING LIST</span><h2>Saved sky events</h2></div><span id="event-count" class="count">0</span></div><div id="saved-events" class="data-list"><p class="empty-state">Loading saved events…</p></div></section>

@@ -22,6 +22,15 @@
         result.textContent = response.ok
           ? "Email verified. You can now sign in to ASTRA."
           : "This link is invalid or has expired.";
+        if (response.ok) {
+          const link = document.createElement("a");
+          link.href = "/account.html?next=index.html";
+          link.textContent = "Sign in to ASTRA →";
+          link.style.display = "inline-block";
+          link.style.marginTop = "16px";
+          result.appendChild(document.createElement("br"));
+          result.appendChild(link);
+        }
       } catch {
         result.textContent = "Verification is temporarily unavailable. Please try again.";
       } finally {

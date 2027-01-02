@@ -97,6 +97,7 @@
         }
 
         if (!pendingChatResponse) return;
+        if (message.request_id && message.request_id !== pendingChatResponse.id) return;
         const pending = pendingChatResponse;
         pendingChatResponse = null;
 
@@ -131,18 +132,24 @@
         return;
       }
 
+      const requestId = (window.crypto && typeof window.crypto.randomUUID === "function")
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const responseTimeout = setTimeout(() => {
-        pendingChatResponse = null;
+        if (pendingChatResponse?.id === requestId) pendingChatResponse = null;
         reject(new Error("ASTRA took too long to respond. Please try again."));
       }, 60000);
 
       pendingChatResponse = {
+        id: requestId,
         resolve: data => { clearTimeout(responseTimeout); resolve(data); },
         reject: error => { clearTimeout(responseTimeout); reject(error); }
       };
 
       try {
-        socket.send(JSON.stringify({ question }));
+        const payload = { request_id: requestId, question };
+        if (currentConversationId) payload.conversation_id = currentConversationId;
+        socket.send(JSON.stringify(payload));
       } catch (error) {
         clearTimeout(responseTimeout);
         pendingChatResponse = null;
@@ -168,45 +175,38 @@
       return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}`);
     },
     async investigate(question) {
-      // A readable CSRF cookie is issued by ASTRA's account flow. When present,
-      // use HTTP so authenticated turns can be persisted with the account.
       const csrfToken = readCookie("astra_csrf");
-      if (csrfToken) {
-        const body = { question };
-        if (currentConversationId) body.conversation_id = currentConversationId;
-        let result;
-        try {
-          result = await request("/chat", {
-            method: "POST",
-            headers: { "X-CSRF-Token": csrfToken },
-            body: JSON.stringify(body)
-          });
-        } catch (error) {
-          // A conversation can become unavailable after logout/account changes
-          // or deletion. Start a fresh owned conversation rather than trapping
-          // the chat UI on a stale client-side identifier.
-          if (error.status !== 404 || !currentConversationId) throw error;
-          currentConversationId = null;
-          result = await request("/chat", {
-            method: "POST",
-            headers: { "X-CSRF-Token": csrfToken },
-            body: JSON.stringify({ question })
-          });
-        }
+      try {
+        const result = await investigateRealtime(question);
         if (result.conversation_id) currentConversationId = result.conversation_id;
         return result;
-      }
-
-      try {
-        return await investigateRealtime(question);
       } catch (error) {
-        // Vercel serverless deployments may not support persistent WebSockets.
-        // Keep the existing HTTP chat as a safe fallback when the WS handshake
-        // itself is unavailable; do not retry after a message was sent.
-        if (error.code === "WEBSOCKET_UNAVAILABLE") {
-          return request("/chat", { method: "POST", body: JSON.stringify({ question }) });
+        // Only a failed WebSocket handshake is safe to retry over HTTP. Once a
+        // message has been sent, retrying could duplicate an AI response/turn.
+        if (error.code !== "WEBSOCKET_UNAVAILABLE") throw error;
+        if (csrfToken) {
+          const body = { question };
+          if (currentConversationId) body.conversation_id = currentConversationId;
+          let result;
+          try {
+            result = await request("/chat", {
+              method: "POST",
+              headers: { "X-CSRF-Token": csrfToken },
+              body: JSON.stringify(body)
+            });
+          } catch (httpError) {
+            if (httpError.status !== 404 || !currentConversationId) throw httpError;
+            currentConversationId = null;
+            result = await request("/chat", {
+              method: "POST",
+              headers: { "X-CSRF-Token": csrfToken },
+              body: JSON.stringify({ question })
+            });
+          }
+          if (result.conversation_id) currentConversationId = result.conversation_id;
+          return result;
         }
-        throw error;
+        return request("/chat", { method: "POST", body: JSON.stringify({ question }) });
       }
     },
     async csrf() {
@@ -224,7 +224,11 @@
       return request("/auth/me");
     },
     async logout() {
-      return withCsrf("/auth/logout", "POST");
+      const result = await withCsrf("/auth/logout", "POST");
+      if (chatSocket) chatSocket.close(1000, "Signed out.");
+      chatSocket = null;
+      currentConversationId = null;
+      return result;
     },
     async requestPasswordReset(email) {
       return withCsrf("/auth/password-reset/request", "POST", { email });
@@ -243,6 +247,15 @@
     },
     async conversations() {
       return request("/account/conversations");
+    },
+    async notifications(unreadOnly = false) {
+      return request(`/account/notifications?unread_only=${unreadOnly ? "true" : "false"}&limit=50`);
+    },
+    async markNotificationRead(id) {
+      return withCsrf(`/account/notifications/${encodeURIComponent(id)}/read`, "POST");
+    },
+    async markAllNotificationsRead() {
+      return withCsrf("/account/notifications/read-all", "POST");
     },
     async conversation(id) {
       return request(`/account/conversations/${encodeURIComponent(id)}`);

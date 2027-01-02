@@ -25,6 +25,7 @@ from app.auth.email import (
 from app.auth.security import hash_password, hash_token, new_token, verify_password
 from app.database import get_db
 from app.models.account import AuthToken, SecurityAuditEvent, User, UserProfile, UserSession
+from app.modules.notifications.service import create_notification
 from app.schemas.auth import (
     LoginRequest,
     PasswordResetConfirmRequest,
@@ -215,6 +216,7 @@ def verify_email(payload: TokenRequest, db: Session = Depends(get_db)):
     user.email_verified_at = now
     user.account_status = "active"
     _record_security_event(db, user.id, "email_verified")
+    create_notification(db, user.id, "account", "Welcome to ASTRA", "Your email is verified. Your personal research space is ready.", {"route": "account"})
     db.commit()
     return {"message": "Email verified. You can now sign in to ASTRA."}
 
@@ -240,6 +242,7 @@ def login(payload: LoginRequest, request: Request, response: Response, db: Sessi
     )
     db.add(session_record)
     _record_security_event(db, user.id, "login_succeeded")
+    create_notification(db, user.id, "security", "New sign-in to ASTRA", "Your ASTRA account was just signed in to. If this was not you, reset your password.", {"route": "account", "event": "login"})
     db.commit()
     _set_session_cookie(response, raw_token)
     return {"user": _public_user(user, db)}
@@ -306,6 +309,7 @@ def confirm_password_reset(payload: PasswordResetConfirmRequest, response: Respo
     token_record.consumed_at = now
     user.password_hash = hash_password(payload.new_password)
     _record_security_event(db, user.id, "password_reset_completed")
+    create_notification(db, user.id, "security", "Password updated", "Your ASTRA password was changed and existing sessions were signed out.", {"route": "account", "event": "password_reset"})
     db.execute(
         update(UserSession)
         .where(UserSession.user_id == user.id, UserSession.revoked_at.is_(None))

@@ -30,6 +30,7 @@ from app.models.account import (
     UserSession,
     UserPreference,
 )
+from app.modules.notifications.service import create_notification
 from app.schemas.account_data import (
     ConversationCreate,
     MessageCreate,
@@ -103,6 +104,7 @@ def save_discovery(
         return {"item": _discovery_dict(existing), "already_saved": True}
     item = SavedDiscovery(user_id=user.id, **payload.model_dump())
     db.add(item)
+    create_notification(db, user.id, "library", "Discovery saved", f"{payload.title[:160]} was added to your ASTRA library.", {"route": "account", "section": "discoveries"})
     try:
         db.commit()
     except IntegrityError:
@@ -159,6 +161,7 @@ def save_event(
         return {"item": _event_dict(existing), "already_saved": True}
     item = SavedEvent(user_id=user.id, **payload.model_dump())
     db.add(item)
+    create_notification(db, user.id, "observing", "Sky event saved", f"{payload.event_name[:160]} was added to your observing list.", {"route": "account", "section": "events"})
     try:
         db.commit()
     except IntegrityError:
@@ -395,6 +398,9 @@ def delete_account(
         Conversation,
         UserPreference,
         UserProfile,
+        UserNotification,
+        UserInterest,
+        ContentInteraction,
         PrivacyRequest,
         ConsentRecord,
         SecurityAuditEvent,
@@ -556,6 +562,20 @@ def list_user_notifications(
         "created_at": row.created_at.isoformat(),
         "read_at": row.read_at.isoformat() if row.read_at else None,
     } for row in rows]}
+
+
+@router.post("/notifications/read-all", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def mark_all_notifications_read(
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    db.execute(
+        UserNotification.__table__.update()
+        .where(UserNotification.user_id == user.id, UserNotification.read_at.is_(None))
+        .values(read_at=datetime.now(timezone.utc))
+    )
+    db.commit()
+    return None
 
 
 @router.post("/notifications/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
