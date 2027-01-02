@@ -29,6 +29,8 @@ def upcoming_events(
                 .order_by(DataSyncRun.started_at.desc())
                 .limit(1)
             )
+            if latest is not None and latest.tzinfo is None:
+                latest = latest.replace(tzinfo=timezone.utc)
             stale = latest is None or latest < now - timedelta(hours=6)
             if cached and not refresh:
                 if stale:
