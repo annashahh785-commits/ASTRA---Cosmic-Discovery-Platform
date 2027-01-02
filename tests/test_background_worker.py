@@ -289,3 +289,11 @@ def test_provider_failure_on_final_attempt_marks_job_failed(monkeypatch):
             assert saved.finished_at is not None
     finally:
         engine.dispose()
+
+def test_worker_database_preflight_uses_database_session(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    try:
+        worker_module.verify_database_connection()
+    finally:
+        engine.dispose()
