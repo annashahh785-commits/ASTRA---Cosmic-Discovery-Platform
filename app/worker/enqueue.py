@@ -33,8 +33,13 @@ def enqueue_discovery_sync(*, source: str = "all", scheduled: bool = False) -> U
             )
         if existing:
             job_id = existing.id
-            if existing.status != "queued":
+            # Do not publish duplicate messages while a queued job is already
+            # dispatched. Retry dispatch only when a previous broker failure
+            # was recorded in the durable ledger.
+            if existing.status != "queued" or existing.last_error_code != "broker_dispatch_failed":
                 return job_id
+            existing.last_error_code = None
+            session.commit()
         else:
             job_id = uuid4()
             session.add(BackgroundJob(
