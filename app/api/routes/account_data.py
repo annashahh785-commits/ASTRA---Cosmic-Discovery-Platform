@@ -433,6 +433,7 @@ def list_content_interactions(
 def create_content_interaction(
     content_id: uuid.UUID,
     payload: ContentInteractionCreate,
+    response: Response,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -450,6 +451,7 @@ def create_content_interaction(
             ContentInteraction.interaction_type == payload.interaction_type,
         ))
         if existing:
+            response.status_code = status.HTTP_200_OK
             return {"id": str(existing.id), "already_recorded": True}
 
     interaction = ContentInteraction(
@@ -469,6 +471,7 @@ def create_content_interaction(
                 ContentInteraction.interaction_type == payload.interaction_type,
             ))
             if existing:
+                response.status_code = status.HTTP_200_OK
                 return {"id": str(existing.id), "already_recorded": True}
         raise
     db.refresh(interaction)
