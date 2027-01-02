@@ -85,3 +85,33 @@ def persist_discoveries(db: Session, items: list[DiscoverySchema]) -> None:
         db.rollback()
         logger.error("Discovery persistence failed; error_type=%s", type(exc).__name__)
         raise
+
+
+def load_cached_discoveries(db: Session, limit: int, source_filter: str = "all") -> list[DiscoverySchema]:
+    """Read recent provider records when upstream feeds are temporarily unavailable."""
+    query = (
+        select(ContentItem, ContentSource)
+        .join(ContentSource, ContentItem.source_id == ContentSource.id)
+        .where(ContentItem.content_status == "published")
+    )
+    if source_filter in {"NASA", "ESA"}:
+        key = "nasa" if source_filter == "NASA" else "esa-hubble"
+        query = query.where(ContentSource.source_key == key)
+    rows = db.execute(
+        query.order_by(ContentItem.published_at.desc().nullslast(), ContentItem.first_seen_at.desc())
+        .limit(limit)
+    ).all()
+    results = []
+    for item, source in rows:
+        source_name = "NASA" if source.source_key == "nasa" else "ESA"
+        metadata = item.metadata_json or {}
+        results.append(DiscoverySchema(
+            title=item.title,
+            description=item.summary or metadata.get("description", ""),
+            image_url=item.image_url,
+            source=source_name,
+            date=item.published_at.date() if item.published_at else None,
+            source_url=item.canonical_url if item.canonical_url.startswith("https://") else None,
+            image_credit=metadata.get("image_credit"),
+        ))
+    return results
