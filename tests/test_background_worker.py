@@ -208,3 +208,84 @@ def test_expired_lease_owner_cannot_finalize_job(monkeypatch):
             assert saved.locked_by == "expired-owner-token"
     finally:
         engine.dispose()
+
+def test_provider_failure_requeues_job_with_backoff(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    monkeypatch.setattr(
+        worker_module,
+        "get_discoveries",
+        lambda limit, source: (_ for _ in ()).throw(worker_module.DiscoveryUnavailableError()),
+    )
+    job_id = uuid4()
+    lease_token = "retry-worker:lease-token"
+    try:
+        with factory.begin() as db:
+            db.add(BackgroundJob(
+                id=job_id,
+                job_type="discovery.sync",
+                status="running",
+                payload={"source": "all"},
+                attempts=1,
+                locked_by=lease_token,
+                locked_until=datetime.now(timezone.utc) + timedelta(minutes=2),
+            ))
+
+        worker_module.process_job(
+            {"id": job_id, "attempts": 1, "payload": {"source": "all"}, "lease_token": lease_token},
+            "retry-worker",
+        )
+
+        with factory() as db:
+            saved = db.get(BackgroundJob, job_id)
+            assert saved.status == "queued"
+            assert saved.last_error_code == "discovery_unavailable"
+            assert saved.available_at > datetime.now(timezone.utc).replace(tzinfo=None)
+            assert saved.locked_by is None
+            assert saved.locked_until is None
+            assert saved.finished_at is None
+    finally:
+        engine.dispose()
+
+
+def test_provider_failure_on_final_attempt_marks_job_failed(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    monkeypatch.setattr(
+        worker_module,
+        "get_discoveries",
+        lambda limit, source: (_ for _ in ()).throw(worker_module.DiscoveryUnavailableError()),
+    )
+    job_id = uuid4()
+    lease_token = "final-worker:lease-token"
+    try:
+        with factory.begin() as db:
+            db.add(BackgroundJob(
+                id=job_id,
+                job_type="discovery.sync",
+                status="running",
+                payload={"source": "all"},
+                attempts=worker_module.MAX_ATTEMPTS,
+                locked_by=lease_token,
+                locked_until=datetime.now(timezone.utc) + timedelta(minutes=2),
+            ))
+
+        worker_module.process_job(
+            {
+                "id": job_id,
+                "attempts": worker_module.MAX_ATTEMPTS,
+                "payload": {"source": "all"},
+                "lease_token": lease_token,
+            },
+            "final-worker",
+        )
+
+        with factory() as db:
+            saved = db.get(BackgroundJob, job_id)
+            assert saved.status == "failed"
+            assert saved.last_error_code == "discovery_unavailable"
+            assert saved.locked_by is None
+            assert saved.locked_until is None
+            assert saved.finished_at is not None
+    finally:
+        engine.dispose()
