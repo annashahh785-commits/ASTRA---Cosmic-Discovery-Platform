@@ -18,11 +18,6 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.deployment import assert_backend_host_supported
-
-# This backend is intentionally unsupported on Vercel/serverless runtimes.
-# Run the API on an approved external ASGI service instead.
-assert_backend_host_supported()
-
 from app.api.routes.chat import router as chat_router
 from app.api.routes.discovery import router as discovery_router
 from app.api.routes.auth import router as auth_router
@@ -34,6 +29,10 @@ from app.models.platform import AstronomyEvent, DataSyncRun
 
 logger = logging.getLogger(__name__)
 
+
+# This backend is intentionally unsupported on Vercel/serverless runtimes.
+# Run the API on an approved external ASGI service instead.
+assert_backend_host_supported()
 
 app = FastAPI(title="ASTRA - Cosmic Mystery Lab")
 
