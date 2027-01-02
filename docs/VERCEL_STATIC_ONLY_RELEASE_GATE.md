@@ -46,6 +46,10 @@ This repository check is a guardrail, not an unbreakable security boundary. A re
 
 If Vercel cannot honor the static-only configuration in the selected project settings, stop the release. Do not work around the restriction by adding backend routes to this project.
 
+## Production source isolation
+
+See `docs/PRODUCTION_SOURCE_ISOLATION.md` for the immediate Vercel Git-disconnection step and the stronger long-term model that separates the collaborative development repository from an owner-controlled production release repository. The current Vercel project is still linked to the development repository until the owner disconnects it in Vercel Settings → Git; this PR does not perform that account-level action.
+
 ## Official frontend release procedure
 
 A Git push or merge is not a release. A production frontend release requires all of the following:
