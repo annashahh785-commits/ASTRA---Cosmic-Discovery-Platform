@@ -333,3 +333,31 @@ def test_content_interactions_and_interests_are_private_and_validated(account_cl
     assert saved.status_code == 200
     assert saved.json()["interests"] == ["galaxies", "exoplanets"]
     assert second.get("/account/interests").json()["interests"] == []
+
+
+
+def test_authenticated_websocket_chat_persists_encrypted_account_turns(account_clients, monkeypatch):
+    first, second = account_clients
+    from app.api.routes import chat as chat_route
+
+    monkeypatch.setattr(
+        chat_route,
+        "investigate",
+        lambda question: {
+            "answer": f"WebSocket answer: {question}",
+            "sources": [{"organization": "NASA", "title": "Test source", "url": "https://nasa.gov/"}],
+            "evidence": [],
+        },
+    )
+    with first.websocket_connect("/ws/chat", headers={"Origin": "http://localhost"}) as websocket:
+        websocket.send_json({"question": "Explain lunar phases"})
+        response = websocket.receive_json()
+        assert response["type"] == "response"
+        conversation_id = response["data"]["conversation_id"]
+        assert conversation_id
+
+    detail = first.get(f"/account/conversations/{conversation_id}").json()
+    assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
+    assert detail["messages"][0]["content"] == "Explain lunar phases"
+    assert detail["messages"][1]["content"] == "WebSocket answer: Explain lunar phases"
+    assert second.get(f"/account/conversations/{conversation_id}").status_code == 404
