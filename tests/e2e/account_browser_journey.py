@@ -208,7 +208,7 @@ def main():
             page.get_by_text("Password updated. You can now sign in.").wait_for(timeout=10000)
 
             # New password works; account deletion requires re-authentication and confirmation.
-            page.goto(BASE_URL + "/account.html")
+            page.goto(FRONTEND_URL + "/account.html")
             page.locator('#login-form [name="email"]').fill("browser.scientist@example.com")
             page.locator('#login-form [name="password"]').fill("browser-journey-replacement-456")
             page.locator('#login-form button[type="submit"]').click()
