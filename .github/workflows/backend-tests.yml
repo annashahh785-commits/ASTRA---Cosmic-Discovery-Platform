@@ -144,9 +144,6 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Apply complete PostgreSQL schema
-        run: alembic upgrade head
-
       - name: Test PostgreSQL worker migrations and concurrent claims
         run: python -m pytest -q tests/test_background_worker_postgres.py
 
