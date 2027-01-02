@@ -105,3 +105,25 @@ class MessageCreate(BaseModel):
 class AccountDeletionRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
     confirmation: Literal["DELETE MY ACCOUNT"]
+
+
+class ContentInteractionCreate(BaseModel):
+    interaction_type: Literal["like", "bookmark", "view"]
+
+
+class UserInterestsUpdate(BaseModel):
+    interests: list[str] = Field(default_factory=list, max_length=30)
+
+    @field_validator("interests")
+    @classmethod
+    def normalize_interests(cls, values):
+        normalized = []
+        seen = set()
+        for value in values:
+            item = value.strip().lower()
+            if not item or len(item) > 100:
+                raise ValueError("Each interest must contain 1 to 100 characters.")
+            if item not in seen:
+                normalized.append(item)
+                seen.add(item)
+        return normalized
