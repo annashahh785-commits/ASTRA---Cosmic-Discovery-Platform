@@ -103,14 +103,21 @@ def _conversation_belongs_to_user(user_id: UUID, conversation_id: UUID) -> bool:
 
 def _persist_websocket_turn(
     user_id: UUID,
+    token_hash: str,
     request: ChatRequest,
     response: ChatResponse,
 ) -> str:
     """Re-load the account and persist a WebSocket turn in a short transaction."""
     db = get_session_factory()()
     try:
+        active_session = db.scalar(select(UserSession.id).where(
+            UserSession.user_id == user_id,
+            UserSession.token_hash == token_hash,
+            UserSession.revoked_at.is_(None),
+            UserSession.expires_at > datetime.now(timezone.utc),
+        ))
         user = db.get(User, user_id)
-        if user is None or user.account_status != "active" or user.email_verified_at is None:
+        if active_session is None or user is None or user.account_status != "active" or user.email_verified_at is None:
             raise HTTPException(status_code=401, detail="Authentication required.")
         return _persist_chat_turn(db, user, request, response)
     finally:
@@ -295,7 +302,7 @@ async def websocket_chat(websocket: WebSocket):
                 response = ChatResponse(**result)
                 if user_id is not None:
                     response.conversation_id = await run_in_threadpool(
-                        _persist_websocket_turn, user_id, request, response
+                        _persist_websocket_turn, user_id, session_token_hash, request, response
                     )
                 await websocket.send_json({
                     "type": "response",
