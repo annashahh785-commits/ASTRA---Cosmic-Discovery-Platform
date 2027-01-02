@@ -20,6 +20,13 @@ def upgrade() -> None:
         "background_jobs",
         ["status", "available_at", "created_at"],
     )
+    # No worker consumed legacy "running" rows before lease semantics existed.
+    # Requeue them so the new worker can safely process them.
+    op.execute(
+        "UPDATE background_jobs "
+        "SET status = 'queued', attempts = 0, locked_by = NULL, locked_until = NULL "
+        "WHERE status = 'running'"
+    )
 
 
 def downgrade() -> None:
