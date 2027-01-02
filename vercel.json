@@ -1,6 +1,9 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "version": 2,
+  "git": {
+    "deploymentEnabled": false
+  },
   "builds": [
     {
       "src": "frontend-claude/ASTRA_NASA_frontend/**/*",
