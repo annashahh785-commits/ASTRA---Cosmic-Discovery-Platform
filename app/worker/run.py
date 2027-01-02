@@ -27,6 +27,15 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def verify_database_connection() -> None:
+    """Fail startup immediately when the durable job store is unavailable."""
+    session = get_session_factory()()
+    try:
+        session.execute(select(1))
+    finally:
+        session.close()
+
+
 def enqueue_due_schedule() -> None:
     """Create at most one Discovery sync job per six-hour UTC window."""
     enqueue_discovery_sync(source="all", scheduled=True)
@@ -188,6 +197,8 @@ def run_worker() -> None:
     lease_seconds = max(30, int(os.getenv("ASTRA_WORKER_LEASE_SECONDS", "300")))
     schedule_check_at = 0.0
 
+    # Do not let a broken worker appear healthy to its process supervisor.
+    verify_database_connection()
     logger.info("ASTRA PostgreSQL worker started id=%s", worker_id)
     while True:
         try:
