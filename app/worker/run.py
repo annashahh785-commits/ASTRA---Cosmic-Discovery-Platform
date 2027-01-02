@@ -106,12 +106,15 @@ def _finish_job(job_id: UUID, worker_id: str, *, status: str,
     session = get_session_factory()()
     try:
         job = session.get(BackgroundJob, job_id)
+        lease_until = job.locked_until if job is not None else None
+        if lease_until is not None and lease_until.tzinfo is None:
+            lease_until = lease_until.replace(tzinfo=timezone.utc)
         if (
             job is None
             or job.status != "running"
             or job.locked_by != worker_id
-            or job.locked_until is None
-            or job.locked_until <= now
+            or lease_until is None
+            or lease_until <= now
         ):
             return
         job.status = status
