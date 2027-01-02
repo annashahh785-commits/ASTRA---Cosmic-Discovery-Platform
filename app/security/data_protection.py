@@ -5,7 +5,6 @@ Never log, commit, or return this key. Production writes fail closed without it.
 """
 import json
 import os
-from functools import lru_cache
 
 from cryptography.fernet import Fernet, InvalidToken
 
@@ -13,7 +12,6 @@ TEXT_PREFIX = "enc:v1:"
 JSON_MARKER = "_astra_encrypted_v1"
 
 
-@lru_cache(maxsize=1)
 def _fernet() -> Fernet | None:
     raw_key = os.getenv("ASTRA_DATA_ENCRYPTION_KEY")
     if not raw_key:
