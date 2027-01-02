@@ -5,7 +5,7 @@
 - **API process:** serves browser HTTP requests and WebSockets. It persists
   ingestion requests to PostgreSQL; it does not execute long-running ingestion.
 - **Worker process:** independently polls PostgreSQL, atomically claims jobs,
-  fetches NASA/ESA records, persists normalized content and records outcomes.
+  dispatches typed jobs for NASA/ESA discovery and Astrovents calendar ingestion, persists normalized content and records outcomes.
 - **PostgreSQL:** acts as both the durable job ledger and the coordination
   mechanism. Row-level locks with `SKIP LOCKED` allow multiple workers to
   claim different jobs; expiring leases permit recovery after worker crashes.
