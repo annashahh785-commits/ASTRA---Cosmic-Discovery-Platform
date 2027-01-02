@@ -6,13 +6,13 @@ on:
       - main
       - feature/astra-account-experience
       - feature/astra-postgresql-platform-data
-      - feature/astra-postgresql-platform-data
       - feature/astra-auth-notifications-realtime
   pull_request:
     branches:
       - main
       - feature/astra-websocket-chat
       - feature/astra-account-experience
+      - feature/astra-postgresql-platform-data
 
 permissions:
   contents: read
@@ -57,6 +57,7 @@ jobs:
           node --check frontend-claude/ASTRA_NASA_frontend/app.js
           node --check frontend-claude/ASTRA_NASA_frontend/account.js
           node --check frontend-claude/ASTRA_NASA_frontend/auth-flow.js
+          node --check frontend-claude/ASTRA_NASA_frontend/auth-gate.js
           node --check frontend-claude/ASTRA_NASA_frontend/game.mjs
 
   database-migrations:
