@@ -27,6 +27,8 @@ from app.models.platform import (
     DataSyncRun,
     UserInterest,
     UserNotification,
+    KnowledgeDocument,
+    KnowledgeChunk,
 )
 
 __all__ = [
@@ -51,4 +53,6 @@ __all__ = [
     "DataSyncRun",
     "UserInterest",
     "UserNotification",
+    "KnowledgeDocument",
+    "KnowledgeChunk",
 ]
