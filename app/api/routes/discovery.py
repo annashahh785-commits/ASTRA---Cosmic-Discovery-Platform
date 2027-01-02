@@ -33,9 +33,12 @@ def discover(
                     select(ContentSource).where(ContentSource.source_key.in_(source_keys))
                 ).all()
                 cutoff = datetime.now(timezone.utc) - timedelta(hours=6)
-                is_stale = not rows or any(
-                    row.last_synced_at is None or row.last_synced_at < cutoff
-                    for row in rows if row.status == "active"
+                active_rows = [row for row in rows if row.status == "active"]
+                expected_sources = set(source_keys)
+                available_sources = {row.source_key for row in active_rows}
+                is_stale = (
+                    available_sources != expected_sources
+                    or any(row.last_synced_at is None or row.last_synced_at < cutoff for row in active_rows)
                 )
                 if is_stale:
                     try:
