@@ -241,6 +241,30 @@ def upcoming_events(
                 "source": "Astrovents",
                 "stale": True,
             }
+        if db is not None:
+            try:
+                cached_rows = db.scalars(
+                    select(AstronomyEvent)
+                    .where(AstronomyEvent.source_key == "astrovents", AstronomyEvent.starts_at >= now)
+                    .order_by(AstronomyEvent.starts_at.asc())
+                    .limit(100)
+                ).all()
+                if cached_rows:
+                    return {
+                        "events": [{
+                            "name": row.name,
+                            "date": (row.metadata_json or {}).get("display_date", row.starts_at.strftime("%d %B %Y")),
+                            "starts_at": row.starts_at.isoformat(),
+                            "type": row.event_type or "Sky event",
+                            "description": row.description or "",
+                            "url": row.source_url,
+                        } for row in cached_rows],
+                        "updated_at": now.isoformat(),
+                        "source": "Astrovents",
+                        "stale": True,
+                    }
+            except Exception as db_exc:
+                logger.error("Cached astronomy event read unavailable; error_type=%s", type(db_exc).__name__)
 
         raise HTTPException(
             status_code=502,
