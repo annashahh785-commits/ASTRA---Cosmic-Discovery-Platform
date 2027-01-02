@@ -16,6 +16,7 @@ on:
       - feature/astra-websocket-chat
       - feature/astra-account-experience
       - feature/astra-postgresql-platform-data
+      - feature/astra-background-ingestion-runtime
 
 permissions:
   contents: read
