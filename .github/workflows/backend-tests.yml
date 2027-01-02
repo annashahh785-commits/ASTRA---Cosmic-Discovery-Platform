@@ -10,7 +10,7 @@ on:
     branches:
       - main
       - feature/astra-websocket-chat
-      - feature/astra-postgresql-platform-data
+      - feature/astra-account-experience
 
 permissions:
   contents: read
