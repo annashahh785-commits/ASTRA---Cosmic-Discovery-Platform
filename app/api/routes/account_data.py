@@ -11,6 +11,10 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, cookie_settings, get_current_user, require_csrf
 from app.database import get_db
+from app.security.data_protection import (
+    decrypt_private_json, decrypt_private_text,
+    encrypt_private_json, encrypt_private_text,
+)
 from app.models.platform import ContentInteraction, ContentItem, UserInterest
 from app.models.account import (
     AuthToken,
@@ -50,7 +54,7 @@ def _owned_or_404(db: Session, model, record_id: uuid.UUID, user_id: uuid.UUID):
 def _discovery_dict(item: SavedDiscovery) -> dict:
     return {
         "id": str(item.id), "source": item.source, "source_url": item.source_url,
-        "title": item.title, "snapshot": item.snapshot, "saved_at": item.saved_at.isoformat(),
+        "title": decrypt_private_text(item.title), "snapshot": item.snapshot, "saved_at": item.saved_at.isoformat(),
     }
 
 
@@ -65,8 +69,8 @@ def _event_dict(item: SavedEvent) -> dict:
 
 def _message_dict(item: Message) -> dict:
     return {
-        "id": str(item.id), "role": item.role, "content": item.content,
-        "sources": item.sources, "evidence": item.evidence,
+        "id": str(item.id), "role": item.role, "content": decrypt_private_text(item.content),
+        "sources": decrypt_private_json(item.sources), "evidence": decrypt_private_json(item.evidence),
         "created_at": item.created_at.isoformat(),
     }
 
@@ -217,7 +221,7 @@ def list_conversations(
         .order_by(Conversation.updated_at.desc(), Conversation.id.desc()).limit(limit)
     ).all()
     return {"items": [{
-        "id": str(row.id), "title": row.title,
+        "id": str(row.id), "title": decrypt_private_text(row.title),
         "created_at": row.created_at.isoformat(), "updated_at": row.updated_at.isoformat(),
     } for row in rows]}
 
@@ -228,11 +232,11 @@ def create_conversation(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    conversation = Conversation(user_id=user.id, title=payload.title)
+    conversation = Conversation(user_id=user.id, title=encrypt_private_text(payload.title))
     db.add(conversation)
     db.commit()
     db.refresh(conversation)
-    return {"id": str(conversation.id), "title": conversation.title}
+    return {"id": str(conversation.id), "title": payload.title}
 
 
 @router.get("/conversations/{conversation_id}")
@@ -248,7 +252,7 @@ def get_conversation(
         .order_by(Message.created_at.asc(), Message.id.asc()).limit(limit)
     ).all()
     return {
-        "id": str(conversation.id), "title": conversation.title,
+        "id": str(conversation.id), "title": decrypt_private_text(conversation.title),
         "messages": [_message_dict(item) for item in messages],
     }
 
@@ -261,11 +265,17 @@ def add_conversation_message(
     db: Session = Depends(get_db),
 ):
     conversation = _owned_or_404(db, Conversation, conversation_id, user.id)
-    message = Message(conversation_id=conversation.id, **payload.model_dump())
+    message = Message(
+        conversation_id=conversation.id,
+        role=payload.role,
+        content=encrypt_private_text(payload.content),
+        sources=encrypt_private_json(payload.sources),
+        evidence=encrypt_private_json(payload.evidence),
+    )
     db.add(message)
     conversation.updated_at = datetime.now(timezone.utc)
     if payload.role == "user" and not conversation.title:
-        conversation.title = payload.content[:157] + ("..." if len(payload.content) > 160 else "")
+        conversation.title = encrypt_private_text(payload.content[:157] + ("..." if len(payload.content) > 160 else ""))
     db.commit()
     db.refresh(message)
     return {"message": _message_dict(message)}
