@@ -65,7 +65,7 @@ def test_worker_claims_job_and_sets_lease(monkeypatch):
         with factory() as db:
             saved = db.get(BackgroundJob, job_id)
             assert saved.status == "running"
-            assert saved.locked_by == "worker-test"
+            assert saved.locked_by == claimed["lease_token"]
             assert saved.locked_until is not None
     finally:
         engine.dispose()
@@ -94,7 +94,7 @@ def test_expired_worker_lease_can_be_reclaimed(monkeypatch):
         with factory() as db:
             saved = db.get(BackgroundJob, job_id)
             assert saved.status == "running"
-            assert saved.locked_by == "replacement-worker"
+            assert saved.locked_by == claimed["lease_token"]
     finally:
         engine.dispose()
 
@@ -110,15 +110,15 @@ def test_worker_only_finishes_job_owned_by_current_lease(monkeypatch):
                 job_type="discovery.sync",
                 status="running",
                 payload={},
-                locked_by="current-worker",
+                locked_by="current-worker-token",
                 locked_until=datetime.now(timezone.utc) + timedelta(minutes=2),
             ))
 
-        worker_module._finish_job(job_id, "different-worker", status="succeeded")
+        worker_module._finish_job(job_id, "different-worker-token", status="succeeded")
         with factory() as db:
             assert db.get(BackgroundJob, job_id).status == "running"
 
-        worker_module._finish_job(job_id, "current-worker", status="succeeded")
+        worker_module._finish_job(job_id, "current-worker-token", status="succeeded")
         with factory() as db:
             saved = db.get(BackgroundJob, job_id)
             assert saved.status == "succeeded"
@@ -156,5 +156,32 @@ def test_enqueue_claim_process_and_persist_job_end_to_end(monkeypatch):
             assert saved.locked_by is None
         assert len(persisted) == 1
         assert persisted[0][1] == 1
+    finally:
+        engine.dispose()
+
+def test_expired_final_attempt_is_marked_failed(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    job_id = uuid4()
+    try:
+        with factory.begin() as db:
+            db.add(BackgroundJob(
+                id=job_id,
+                job_type="discovery.sync",
+                status="running",
+                payload={},
+                attempts=worker_module.MAX_ATTEMPTS,
+                locked_by="crashed-worker:old-token",
+                locked_until=datetime.now(timezone.utc) - timedelta(seconds=1),
+            ))
+
+        claimed = worker_module.claim_one_job("replacement-worker")
+        assert claimed is None
+        with factory() as db:
+            saved = db.get(BackgroundJob, job_id)
+            assert saved.status == "failed"
+            assert saved.last_error_code == "worker_lease_exhausted"
+            assert saved.locked_by is None
+            assert saved.finished_at is not None
     finally:
         engine.dispose()
