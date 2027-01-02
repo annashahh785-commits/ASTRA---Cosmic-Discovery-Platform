@@ -11,6 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth.dependencies import SESSION_COOKIE_NAME, allowed_origins, get_optional_current_user, get_optional_db, require_csrf
 from app.models.account import Conversation, Message, User
+from app.security.data_protection import encrypt_private_json, encrypt_private_text
 from app.schemas.chat import ChatRequest, ChatResponse
 
 from app.modules.mystery.service import (
@@ -48,7 +49,7 @@ def _persist_chat_turn(
         title = request.question.strip()
         conversation = Conversation(
             user_id=user.id,
-            title=title[:157] + ("..." if len(title) > 160 else ""),
+            title=encrypt_private_text(title[:157] + ("..." if len(title) > 160 else "")),
         )
         db.add(conversation)
         db.flush()
@@ -58,15 +59,15 @@ def _persist_chat_turn(
         Message(
             conversation_id=conversation.id,
             role="user",
-            content=request.question,
+            content=encrypt_private_text(request.question),
             created_at=turn_time,
         ),
         Message(
             conversation_id=conversation.id,
             role="assistant",
-            content=response.answer,
-            sources=[item.model_dump(mode="json") for item in response.sources],
-            evidence=[item.model_dump(mode="json") for item in response.evidence],
+            content=encrypt_private_text(response.answer),
+            sources=encrypt_private_json([item.model_dump(mode="json") for item in response.sources]),
+            evidence=encrypt_private_json([item.model_dump(mode="json") for item in response.evidence]),
             created_at=turn_time + timedelta(microseconds=1),
         ),
     ])
