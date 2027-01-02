@@ -4,6 +4,7 @@ External media binaries remain in object storage; these tables hold metadata,
 provenance, user relationships and observation records.
 """
 import uuid
+from decimal import Decimal
 from datetime import datetime
 from sqlalchemy import (
     CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric,
@@ -86,7 +87,7 @@ class UserInterest(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     interest_key: Mapped[str] = mapped_column(String(100), nullable=False)
-    weight: Mapped[float] = mapped_column(Numeric(5, 4), nullable=False, default=1)
+    weight: Mapped[Decimal] = mapped_column(Numeric(5, 4), nullable=False, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
