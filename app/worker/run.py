@@ -55,6 +55,9 @@ def claim_one_job(worker_id: str, lease_seconds: int = 300) -> dict | None:
                 finished_at=now,
             )
         )
+        # Commit the terminal reaper independently: the later no-job path
+        # rolls back its read transaction and must not undo this transition.
+        session.commit()
         statement = (
             select(BackgroundJob)
             .where(
