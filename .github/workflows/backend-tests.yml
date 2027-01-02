@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - main
+      - feature/astra-vercel-static-guardrails
       - feature/astra-account-experience
       - feature/astra-postgresql-platform-data
       - feature/astra-auth-notifications-realtime
