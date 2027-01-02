@@ -151,7 +151,7 @@ def main():
               if (!added.ok) throw new Error("Conversation message failed: " + added.status);
             }""")
             page.reload()
-            page.get_by_text("Browser Journey Nebula").wait_for(timeout=10000)
+            page.locator("#saved-discoveries").get_by_text("Browser Journey Nebula", exact=True).wait_for(timeout=10000)
             page.get_by_text("Browser Journey Meteor Shower").wait_for(timeout=10000)
             page.get_by_text("Browser Journey Investigation").wait_for(timeout=10000)
             page.locator('[data-open-conversation]').click()
