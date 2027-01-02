@@ -20,6 +20,14 @@ def discover(
         # Fetch a bounded batch once; persist it before applying the display limit.
         batch = get_discoveries(limit=25, source=source)
     except DiscoveryUnavailableError as exc:
+        if db is not None:
+            try:
+                from app.modules.discovery.persistence import load_cached_discoveries
+                cached = load_cached_discoveries(db, limit, source)
+                if cached:
+                    return cached
+            except Exception as db_exc:
+                logger.error("Cached Discovery read unavailable; error_type=%s", type(db_exc).__name__)
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 
     if db is not None:
