@@ -1,3 +1,10 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "version": 2,
+  "builds": [
+    {
+      "src": "frontend-claude/ASTRA_NASA_frontend/**/*",
+      "use": "@vercel/static"
+    }
+  ]
 }
