@@ -329,7 +329,7 @@ def export_personal_data(
         "saved_events": [_event_dict(item) for item in events],
         "conversations": [{
             "id": str(item.id),
-            "title": item.title,
+            "title": decrypt_private_text(item.title),
             "created_at": item.created_at.isoformat(),
             "updated_at": item.updated_at.isoformat(),
             "messages": [_message_dict(message) for message in messages if message.conversation_id == item.id],
