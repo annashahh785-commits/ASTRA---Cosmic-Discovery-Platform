@@ -59,8 +59,14 @@ class ContentItem(Base):
 class ContentInteraction(Base):
     __tablename__ = "content_interactions"
     __table_args__ = (
-        UniqueConstraint("user_id", "content_id", "interaction_type", name="uq_content_interaction_user_content_type"),
         CheckConstraint("interaction_type IN ('like', 'bookmark', 'view')", name="ck_content_interaction_type"),
+        Index(
+            "uq_content_interaction_user_content_type",
+            "user_id", "content_id", "interaction_type",
+            unique=True,
+            postgresql_where=text("interaction_type IN ('like', 'bookmark')"),
+            sqlite_where=text("interaction_type IN ('like', 'bookmark')"),
+        ),
         Index("ix_content_interactions_user_created", "user_id", "created_at"),
         Index("ix_content_interactions_content_type", "content_id", "interaction_type"),
     )
