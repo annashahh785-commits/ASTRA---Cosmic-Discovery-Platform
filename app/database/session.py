@@ -6,7 +6,9 @@ from functools import lru_cache
 from sqlalchemy import Engine, create_engine
 from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import NullPool, StaticPool
+from sqlalchemy.pool import StaticPool
+
+from app.core.deployment import assert_backend_host_supported
 
 
 def get_database_url() -> str:
@@ -29,14 +31,13 @@ def get_database_url() -> str:
 
 
 def build_engine(database_url: str) -> Engine:
-    """Build a bounded engine; serverless instances must not retain large pools."""
+    """Build a bounded SQLAlchemy engine for a persistent, externally hosted ASGI service."""
+    assert_backend_host_supported()
     if database_url.startswith("sqlite"):
         options = {"connect_args": {"check_same_thread": False}}
         if database_url in {"sqlite://", "sqlite:///:memory:", "sqlite+pysqlite:///:memory:"}:
             options["poolclass"] = StaticPool
         return create_engine(database_url, **options)
-    if os.getenv("VERCEL") or os.getenv("ASTRA_SERVERLESS", "").lower() == "true":
-        return create_engine(database_url, poolclass=NullPool, pool_pre_ping=True, connect_args={"connect_timeout": 8})
     return create_engine(
         database_url,
         pool_pre_ping=True,
