@@ -175,7 +175,7 @@ class BackgroundJob(Base):
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
     payload: Mapped[dict] = mapped_column(JSON_DOCUMENT, nullable=False, default=dict)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    dedupe_key: Mapped[str | None] = mapped_column(String(160), unique=True)
+    dedupe_key: Mapped[str | None] = mapped_column(String(160))
     last_error_code: Mapped[str | None] = mapped_column(String(80))
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
