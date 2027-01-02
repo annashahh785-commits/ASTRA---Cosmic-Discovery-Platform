@@ -152,7 +152,7 @@ def main():
             }""")
             page.reload()
             page.locator("#saved-discoveries").get_by_text("Browser Journey Nebula", exact=True).wait_for(timeout=10000)
-            page.get_by_text("Browser Journey Meteor Shower").wait_for(timeout=10000)
+            page.locator("#saved-events").get_by_text("Browser Journey Meteor Shower", exact=True).wait_for(timeout=10000)
             page.get_by_text("Browser Journey Investigation").wait_for(timeout=10000)
             page.locator('[data-open-conversation]').click()
             page.get_by_text("Explain a nebula.").wait_for(timeout=10000)
