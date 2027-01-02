@@ -8,7 +8,8 @@
     try {
       const response = await fetch("/auth/me", { credentials: "include", cache: "no-store" });
       if (response.status === 401) {
-        window.location.replace("account.html?next=index.html");
+        const destination = window.location.pathname.endsWith("/game.html") ? "game.html" : "index.html";
+        window.location.replace(`account.html?next=${destination}`);
         return;
       }
       if (!response.ok) throw new Error("Account session could not be checked.");
