@@ -19,4 +19,3 @@ psycopg[binary]>=3.2,<4.0
 pwdlib[argon2]>=0.2.1,<1.0
 email-validator>=2.2,<3.0
 cryptography>=42,<47
-celery[redis]>=5.4,<6.0
