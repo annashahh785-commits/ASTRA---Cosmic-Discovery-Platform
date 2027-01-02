@@ -1,11 +1,20 @@
 /* ASTRA API adapter — the website and API share one origin in production. */
 (() => {
+  // A separately hosted backend must use its own HTTPS origin. Never
+  // silently fall back to this Vercel origin: that would reconnect the UI
+  // to API/serverless routes hosted alongside the frontend.
   const API_BASE = (() => {
     const configured = window.ASTRA_API_BASE;
-    if (!configured) return "";
+    if (typeof configured !== "string" || !configured.trim()) return "";
     try {
-      const candidate = new URL(configured, window.location.origin);
-      return candidate.origin === window.location.origin ? candidate.origin : "";
+      const candidate = new URL(configured);
+      const localDevelopment =
+        (candidate.hostname === "localhost" || candidate.hostname === "127.0.0.1") &&
+        candidate.protocol === "http:";
+      if (candidate.protocol !== "https:" && !localDevelopment) return "";
+      if (candidate.username || candidate.password || candidate.search || candidate.hash) return "";
+      if (candidate.origin === window.location.origin) return "";
+      return candidate.origin;
     } catch {
       return "";
     }
@@ -14,7 +23,14 @@
   let chatSocketPromise = null;
   let pendingChatResponse = null;
 
+  function backendUnavailable() {
+    const error = new Error("ASTRA's frontend is online, but its backend has not been connected yet. AI investigations, live discoveries, sky events and account services will return when the backend is deployed separately.");
+    error.code = "BACKEND_NOT_CONFIGURED";
+    return error;
+  }
+
   async function request(path, options = {}) {
+    if (!API_BASE) throw backendUnavailable();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 18000);
     try {
@@ -49,6 +65,10 @@
   }
 
   function getChatSocket() {
+    // Never fall back to this page's origin: that could reconnect to a backend
+    // still deployed on the frontend host. A separately configured API origin
+    // is required before opening any WebSocket.
+    if (!API_BASE) return Promise.reject(backendUnavailable());
     if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
       return Promise.resolve(chatSocket);
     }
@@ -168,6 +188,7 @@
   }
 
   window.ASTRA_API = {
+    isConfigured: Boolean(API_BASE),
     startNewConversation() {
       currentConversationId = null;
     },
@@ -175,6 +196,7 @@
       return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}`);
     },
     async investigate(question) {
+      if (!API_BASE) throw backendUnavailable();
       const csrfToken = readCookie("astra_csrf");
       try {
         const result = await investigateRealtime(question);

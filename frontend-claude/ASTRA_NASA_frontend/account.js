@@ -82,6 +82,12 @@
     }
   }
   async function initialize() {
+    if (!window.ASTRA_API.isConfigured) {
+      showAuth("login");
+      status("Account services are offline while ASTRA’s backend is hosted separately. Sign-in, registration, saved items and account controls will return when the backend is connected.");
+      $("#login-form button[type=submit], #register-form button[type=submit], #reset-form button[type=submit]").forEach(button => { button.disabled = true; });
+      return;
+    }
     try { const result = await window.ASTRA_API.me(); if (!redirectAfterAuth()) showAccount(result.user); }
     catch (error) { showAuth("login"); if (error.status !== 401) status(error.message); }
   }
