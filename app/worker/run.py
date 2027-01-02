@@ -17,6 +17,7 @@ from app.database.session import get_session_factory
 from app.models.platform import BackgroundJob
 from app.modules.discovery.service import get_discoveries, DiscoveryUnavailableError
 from app.modules.discovery.persistence import persist_discoveries
+from app.modules.events.service import EventsUnavailableError, fetch_events, persist_events
 from app.worker.enqueue import enqueue_discovery_sync, enqueue_events_sync
 
 logger = logging.getLogger("astra.worker")
@@ -165,7 +166,6 @@ def process_job(job: dict, worker_id: str) -> None:
                 session.close()
             record_count = len(items)
         elif job_type == "events.sync":
-            from app.modules.events.service import fetch_events, persist_events
             items = fetch_events()
             session = get_session_factory()()
             try:
@@ -181,7 +181,7 @@ def process_job(job: dict, worker_id: str) -> None:
     except Exception as exc:
         if isinstance(exc, DiscoveryUnavailableError):
             error_code = "discovery_unavailable"
-        elif type(exc).__name__ == "EventsUnavailableError":
+        elif isinstance(exc, EventsUnavailableError):
             error_code = "events_provider_unavailable"
         elif isinstance(exc, ValueError) and str(exc) == "unsupported_job_type":
             error_code = "unsupported_job_type"
