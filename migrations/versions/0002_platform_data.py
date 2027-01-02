@@ -52,8 +52,15 @@ def upgrade() -> None:
         sa.Column("content_id", sa.Uuid(), sa.ForeignKey("content_items.id", ondelete="CASCADE"), nullable=False),
         sa.Column("interaction_type", sa.String(16), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), server_default=sa.text("now()"), nullable=False),
-        sa.UniqueConstraint("user_id", "content_id", "interaction_type", name="uq_content_interaction_user_content_type"),
         sa.CheckConstraint("interaction_type IN ('like', 'bookmark', 'view')", name="ck_content_interaction_type"))
+    op.create_index(
+        "uq_content_interaction_user_content_type",
+        "content_interactions",
+        ["user_id", "content_id", "interaction_type"],
+        unique=True,
+        postgresql_where=sa.text("interaction_type IN ('like', 'bookmark')"),
+        sqlite_where=sa.text("interaction_type IN ('like', 'bookmark')"),
+    )
     op.create_index("ix_content_interactions_user_created", "content_interactions", ["user_id", "created_at"])
     op.create_index("ix_content_interactions_content_type", "content_interactions", ["content_id", "interaction_type"])
     op.create_table("user_interests",
@@ -146,6 +153,7 @@ def downgrade() -> None:
     op.drop_table("user_interests")
     op.drop_index("ix_content_interactions_content_type", table_name="content_interactions")
     op.drop_index("ix_content_interactions_user_created", table_name="content_interactions")
+    op.drop_index("uq_content_interaction_user_content_type", table_name="content_interactions")
     op.drop_table("content_interactions")
     op.drop_index("ix_content_items_category_published", table_name="content_items")
     op.drop_index("ix_content_items_published", table_name="content_items")
