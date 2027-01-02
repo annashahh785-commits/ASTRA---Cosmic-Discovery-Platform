@@ -18,7 +18,7 @@ This disables automatic Git-triggered deployments for the Vercel project. It doe
 
 ## Enforced repository boundary
 
-The root `vercel.json` has exactly one build target:
+The root `vercel.json` has exactly one build target. The backend entrypoint and SQLAlchemy engine also reject Vercel runtime markers, so attempting to run the FastAPI backend in Vercel fails explicitly rather than falling back to a serverless database pool. The Render Blueprint is configured with `autoDeployTrigger: "off"` and declares no database resource.
 
 - source: `frontend-claude/ASTRA_NASA_frontend/**/*`
 - builder: `@vercel/static`
@@ -28,7 +28,10 @@ The GitHub Actions workflow `.github/workflows/vercel-static-boundary.yml` valid
 - the only configured builder is the approved static builder;
 - the only build input is the approved frontend directory;
 - no Vercel Functions or cron jobs are configured in this project;
+- the Render backend Blueprint has automatic deploys explicitly disabled and does not provision a database;
 - the approved frontend directory and its `index.html` exist.
+
+The FastAPI runtime guard is in `app/core/deployment.py`, is invoked by `app/main.py` and `app/database/session.py`, and is covered by `tests/test_deployment_policy.py` and a database-engine test. This is an intentional platform restriction for the backend, not a claim that the code is impossible to change.
 
 This repository check is a guardrail, not an unbreakable security boundary. A repository administrator can change or remove code and workflows. A Vercel project/team administrator can change hosting settings or create a separate project. The actual production control is to keep Vercel and infrastructure credentials separate from GitHub access and limit them to named people.
 
