@@ -7,6 +7,8 @@ import threading
 import time
 import sys
 from pathlib import Path
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from email import policy
 from email.parser import BytesParser
 
@@ -15,8 +17,10 @@ from playwright.sync_api import sync_playwright
 import uvicorn
 
 
-BASE_URL = "http://127.0.0.1:8000"
+API_URL = "http://127.0.0.1:8000"
+FRONTEND_URL = "http://127.0.0.1:8765"
 REPO_ROOT = Path(__file__).resolve().parents[2]
+FRONTEND_DIR = REPO_ROOT / "frontend-claude" / "ASTRA_NASA_frontend"
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
@@ -49,8 +53,9 @@ def extract_link(body, route):
 
 def main():
     os.chdir(REPO_ROOT)
-    os.environ.setdefault("ASTRA_ALLOWED_ORIGINS", BASE_URL)
-    os.environ.setdefault("ASTRA_API_PUBLIC_URL", BASE_URL)
+    os.environ["ASTRA_ENVIRONMENT"] = "development"
+    os.environ["ASTRA_ALLOWED_ORIGINS"] = FRONTEND_URL
+    os.environ["ASTRA_API_PUBLIC_URL"] = API_URL
     os.environ.setdefault("SMTP_HOST", "127.0.0.1")
     os.environ.setdefault("SMTP_PORT", "1025")
     os.environ.setdefault("SMTP_FROM_EMAIL", "no-reply@astra.test")
@@ -65,6 +70,16 @@ def main():
     smtp = Controller(mail, hostname="127.0.0.1", port=1025)
     smtp.start()
 
+    # Mirror production's separated origins: static browser assets on 8765,
+    # FastAPI/API/WebSockets on 8000. The frontend must never use same-origin
+    # fallbacks to reach backend routes.
+    frontend_server = ThreadingHTTPServer(
+        ("127.0.0.1", 8765),
+        partial(SimpleHTTPRequestHandler, directory=str(FRONTEND_DIR)),
+    )
+    frontend_thread = threading.Thread(target=frontend_server.serve_forever, daemon=True)
+    frontend_thread.start()
+
     server = uvicorn.Server(
         uvicorn.Config("app.main:app", host="127.0.0.1", port=8000, log_level="error")
     )
@@ -76,7 +91,7 @@ def main():
         while time.time() < deadline:
             try:
                 import urllib.request
-                with urllib.request.urlopen(BASE_URL + "/health", timeout=1) as response:
+                with urllib.request.urlopen(API_URL + "/health", timeout=1) as response:
                     if response.status == 200:
                         break
             except Exception:
@@ -87,13 +102,16 @@ def main():
         with sync_playwright() as playwright:
             browser = playwright.chromium.launch(headless=True)
             page = browser.new_page(accept_downloads=True)
+            page.add_init_script("window.ASTRA_API_BASE = " + repr(API_URL) + ";")
 
-            # Check that the protected site redirects to account access.
-            page.goto(BASE_URL + "/index.html")
-            page.wait_for_url("**/account.html?next=index.html", timeout=10000)
+            # Verify the public static frontend is served independently from
+            # FastAPI. Authenticated features must call only the configured API.
+            page.goto(FRONTEND_URL + "/index.html")
+            page.locator("body").wait_for(state="visible")
+            assert "ASTRA" in page.title().upper()
 
-            # Registration and email verification.
-            page.goto(BASE_URL + "/account.html")
+            # Registration and email verification through the separate API.
+            page.goto(FRONTEND_URL + "/account.html")
             page.locator('[data-auth-view="register"]').click()
             page.locator('#register-form [name="display_name"]').fill("Browser Scientist")
             page.locator('#register-form [name="email"]').fill("browser.scientist@example.com")
@@ -111,7 +129,7 @@ def main():
             page.get_by_text("Email verified. You can now sign in to ASTRA.").wait_for(timeout=10000)
 
             # Login and account dashboard.
-            page.goto(BASE_URL + "/account.html")
+            page.goto(FRONTEND_URL + "/account.html")
             page.locator('#login-form [name="email"]').fill("browser.scientist@example.com")
             page.locator('#login-form [name="password"]').fill("browser-journey-password-123")
             page.locator('#login-form button[type="submit"]').click()
@@ -138,13 +156,14 @@ def main():
               const cookie = document.cookie.split("; ").find(item => item.startsWith("astra_csrf="));
               const csrf = decodeURIComponent(cookie.slice("astra_csrf=".length));
               const headers = {"Content-Type": "application/json", "X-CSRF-Token": csrf};
-              const created = await fetch("/account/conversations", {
+              const apiBase = window.ASTRA_API_BASE;
+              const created = await fetch(apiBase + "/account/conversations", {
                 method: "POST", credentials: "include", headers,
                 body: JSON.stringify({title: "Browser Journey Investigation"})
               });
               if (!created.ok) throw new Error("Conversation creation failed: " + created.status);
               const conversation = await created.json();
-              const added = await fetch("/account/conversations/" + conversation.id + "/messages", {
+              const added = await fetch(apiBase + "/account/conversations/" + conversation.id + "/messages", {
                 method: "POST", credentials: "include", headers,
                 body: JSON.stringify({role: "user", content: "Explain a nebula."})
               });
@@ -206,6 +225,9 @@ def main():
     finally:
         server.should_exit = True
         thread.join(timeout=10)
+        frontend_server.shutdown()
+        frontend_server.server_close()
+        frontend_thread.join(timeout=10)
         smtp.stop()
 
 
