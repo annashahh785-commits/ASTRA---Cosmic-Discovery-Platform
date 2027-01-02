@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feature/astra-vercel-static-guardrails
+      - feature/astra-containerized-backend
       - feature/astra-account-experience
       - feature/astra-postgresql-platform-data
       - feature/astra-auth-notifications-realtime
@@ -15,6 +16,7 @@ on:
       - feature/astra-websocket-chat
       - feature/astra-account-experience
       - feature/astra-postgresql-platform-data
+      - feature/astra-vercel-static-guardrails
 
 permissions:
   contents: read
