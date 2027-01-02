@@ -66,6 +66,9 @@ All endpoints below require a verified signed-in account. Every query is scoped 
 | GET | `/account/conversations/{id}` | Read an owned conversation and messages |
 | POST | `/account/conversations/{id}/messages` | Append a bounded user/assistant message |
 | DELETE | `/account/conversations/{id}` | Delete an owned conversation and its messages |
+| GET | `/account/notifications` | List owned notifications, optionally unread only |
+| POST | `/account/notifications/{id}/read` | Mark one owned notification as read |
+| POST | `/account/notifications/read-all` | Mark all owned notifications as read |
 | GET | `/account/privacy/export` | Download a JSON export of account data |
 | POST | `/account/delete` | Permanently delete account data after password re-authentication |
 
