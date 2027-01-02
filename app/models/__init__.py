@@ -17,6 +17,19 @@ from app.models.account import (
     UserProfile,
     UserSession,
 )
+from app.models.platform import (
+    AstronomyEvent,
+    AstronomyObservation,
+    BackgroundJob,
+    ContentInteraction,
+    ContentItem,
+    ContentSource,
+    DataSyncRun,
+    UserInterest,
+    UserNotification,
+    KnowledgeDocument,
+    KnowledgeChunk,
+)
 
 __all__ = [
     "AuthToken",
@@ -31,4 +44,15 @@ __all__ = [
     "UserPreference",
     "UserProfile",
     "UserSession",
+    "AstronomyEvent",
+    "AstronomyObservation",
+    "BackgroundJob",
+    "ContentInteraction",
+    "ContentItem",
+    "ContentSource",
+    "DataSyncRun",
+    "UserInterest",
+    "UserNotification",
+    "KnowledgeDocument",
+    "KnowledgeChunk",
 ]

@@ -5,10 +5,12 @@ on:
     branches:
       - main
       - feature/astra-account-experience
+      - feature/astra-postgresql-platform-data
   pull_request:
     branches:
       - main
       - feature/astra-websocket-chat
+      - feature/astra-account-experience
 
 permissions:
   contents: read

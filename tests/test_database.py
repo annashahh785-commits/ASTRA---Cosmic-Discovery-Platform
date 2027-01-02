@@ -6,6 +6,7 @@ from sqlalchemy.engine import make_url
 
 from app.database.base import Base
 from app.database.session import build_engine, get_database_url
+import app.models  # noqa: F401 — ensure all tables are registered before metadata checks
 
 
 def test_database_url_is_required(monkeypatch):
@@ -65,6 +66,17 @@ def test_all_account_models_create_tables_in_isolated_sqlite_database():
             "privacy_requests",
             "consent_records",
             "security_audit_events",
+            "content_sources",
+            "content_items",
+            "content_interactions",
+            "user_interests",
+            "astronomy_events",
+            "astronomy_observations",
+            "data_sync_runs",
+            "user_notifications",
+            "background_jobs",
+            "knowledge_documents",
+            "knowledge_chunks",
         }
     finally:
         engine.dispose()

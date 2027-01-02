@@ -72,9 +72,11 @@ class PreferencesUpdate(BaseModel):
         if "interests" in value:
             interests = value["interests"]
             if not isinstance(interests, list) or len(interests) > 30 or any(
-                not isinstance(item, str) or len(item) > 80 for item in interests
+                not isinstance(item, str) or not item.strip() or len(item.strip()) > 100
+                for item in interests
             ):
                 raise ValueError("Interests must be a list of up to 30 short strings.")
+            value["interests"] = list(dict.fromkeys(item.strip().lower() for item in interests))
         if "language" in value and value["language"] not in {"en", "ur"}:
             raise ValueError("Language must be 'en' or 'ur'.")
         if "email_notifications" in value and not isinstance(value["email_notifications"], bool):
@@ -105,3 +107,25 @@ class MessageCreate(BaseModel):
 class AccountDeletionRequest(BaseModel):
     password: str = Field(min_length=1, max_length=128)
     confirmation: Literal["DELETE MY ACCOUNT"]
+
+
+class ContentInteractionCreate(BaseModel):
+    interaction_type: Literal["like", "bookmark", "view"]
+
+
+class UserInterestsUpdate(BaseModel):
+    interests: list[str] = Field(default_factory=list, max_length=30)
+
+    @field_validator("interests")
+    @classmethod
+    def normalize_interests(cls, values):
+        normalized = []
+        seen = set()
+        for value in values:
+            item = value.strip().lower()
+            if not item or len(item) > 100:
+                raise ValueError("Each interest must contain 1 to 100 characters.")
+            if item not in seen:
+                normalized.append(item)
+                seen.add(item)
+        return normalized
