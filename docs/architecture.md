@@ -33,11 +33,11 @@ Locations: app/main.py and app/api/routes/
 Observed endpoints:
 - GET /health — basic application health response.
 - GET /discover — NASA/ESA discovery feed with source and limit filters.
-- GET /events — astronomy calendar feed, cached in process memory.
+- GET /events — astronomy calendar feed backed by persisted PostgreSQL records and the shared event-ingestion service.
 - POST /chat — one-request scientific investigation.
 - WS /ws/chat — accepts multiple investigation questions on one WebSocket connection.
 
-The events endpoint currently lives in app/main.py; it is not yet a separate domain module. API routes are registered before the static frontend catch-all mount.
+The events endpoint is isolated in app/api/routes/events.py. Parsing, provider retrieval and transactional persistence live in app/modules/events/service.py and are shared by the API and background worker. API routes are registered before the static frontend catch-all mount.
 
 ### Discovery module
 
@@ -162,7 +162,7 @@ See product-requirements.md and database-design.md for the requirements and prop
 3. The frontend adapter supports the persistence-aware HTTP chat path, but registration/login, account history, saved-content, and preference screens are not yet implemented.
 4. Public chat, WebSocket, and account endpoints need distributed rate limiting, connection limits, and abuse monitoring before broad launch.
 5. The chat error diagnostic currently redacts Hugging Face tokens only; other provider credentials, including Groq, are not covered by the current redaction list. Client-facing diagnostics should be replaced with safe generic errors and server-side correlation IDs.
-6. The events cache is in process memory and may differ between workers or restarts.
+6. The events catalogue is persisted in PostgreSQL and stale refreshes are queued through the durable background-job ledger. Process-local caching is no longer the source of truth for the events endpoint.
 7. The previous architecture document described several implemented features as pending and described the active RAG stack inaccurately; this document corrects those descriptions based on the audited code path.
 8. Chroma and embedding modules exist, but the active investigation chain currently uses BM25. Their future operational role must be decided separately.
 
