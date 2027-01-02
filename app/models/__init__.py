@@ -3,7 +3,7 @@
 Import model modules here so Alembic can discover them through Base.metadata.
 """
 
-from app.models.platform import (\n    AstronomyEvent, AstronomyObservation, BackgroundJob, ContentInteraction,\n    ContentItem, ContentSource, DataSyncRun, UserInterest, UserNotification,\n)\n\nfrom app.models.account import (
+from app.models.account import (
     AuthToken,
     ConsentRecord,
     Conversation,
@@ -17,8 +17,19 @@ from app.models.platform import (\n    AstronomyEvent, AstronomyObservation, Bac
     UserProfile,
     UserSession,
 )
+from app.models.platform import (
+    AstronomyEvent,
+    AstronomyObservation,
+    BackgroundJob,
+    ContentInteraction,
+    ContentItem,
+    ContentSource,
+    DataSyncRun,
+    UserInterest,
+    UserNotification,
+)
 
-__all__ = [\n    "AstronomyEvent",\n    "AstronomyObservation",\n    "BackgroundJob",\n    "ContentInteraction",\n    "ContentItem",\n    "ContentSource",\n    "DataSyncRun",\n    "UserInterest",\n    "UserNotification",
+__all__ = [
     "AuthToken",
     "ConsentRecord",
     "Conversation",
@@ -31,4 +42,13 @@ __all__ = [\n    "AstronomyEvent",\n    "AstronomyObservation",\n    "Background
     "UserPreference",
     "UserProfile",
     "UserSession",
+    "AstronomyEvent",
+    "AstronomyObservation",
+    "BackgroundJob",
+    "ContentInteraction",
+    "ContentItem",
+    "ContentSource",
+    "DataSyncRun",
+    "UserInterest",
+    "UserNotification",
 ]
