@@ -12,9 +12,7 @@ The frontend must remain useful as a public website while the backend is offline
 
 ## Frontend deployment boundary
 
-Vercel project root directory:
-
-`frontend-claude/ASTRA_NASA_frontend`
+Vercel project Root Directory must be the **repository root** so that the root `vercel.json` static-only build boundary is applied. The only permitted build input is `frontend-claude/ASTRA_NASA_frontend/**/*`.
 
 Expected frontend contents include `index.html`, `game.html`, `*.css`, `*.js` and browser assets. The frontend deployment must not contain:
 
@@ -23,7 +21,7 @@ Expected frontend contents include `index.html`, `game.html`, `*.css`, `*.js` an
 - Vercel Functions, API routes, serverless handlers or background workers
 - database drivers, migration commands, database credentials or AI provider secrets
 
-Vercel project settings should use no framework preset, no build command, no install command and no output directory unless a future static asset build is deliberately introduced. Keep source files outside the configured frontend root excluded from this project.
+Do not override the root `vercel.json` with dashboard build settings. It explicitly routes only the approved frontend directory through the `@vercel/static` builder. The GitHub Actions guard validates that configuration. Do not add serverless functions or backend build targets.
 
 **Release gate:** inspect the resulting Vercel deployment details/build output and confirm that it contains zero Serverless Functions/Lambdas and no Python build/runtime. A READY status alone is not proof of a static-only deployment.
 
