@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.auth.dependencies import SESSION_COOKIE_NAME, allowed_origins, get_optional_current_user, get_optional_db, require_csrf
 from app.models.account import Conversation, Message, User
-from app.security.data_protection import encrypt_private_json, encrypt_private_text
+from app.security_data_protection import encrypt_private_json, encrypt_private_text
 from app.schemas.chat import ChatRequest, ChatResponse
 
 from app.modules.mystery.service import (
