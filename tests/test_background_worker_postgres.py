@@ -5,11 +5,12 @@ name contains 'test'. This test runs the complete Alembic upgrade to head.
 """
 
 import os
+from uuid import uuid4
 
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import create_engine, inspect
+from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.engine import make_url
 
 
@@ -29,10 +30,22 @@ def test_alembic_migrations_create_worker_lease_schema(monkeypatch):
     monkeypatch.setenv("ASTRA_ENVIRONMENT", "development")
 
     config = Config("alembic.ini")
-    command.upgrade(config, "head")
+    command.upgrade(config, "0004_background_job_runtime")
 
     engine = create_engine(database_url)
+    legacy_job_id = uuid4()
     try:
+        with engine.begin() as connection:
+            connection.execute(
+                text(
+                    "INSERT INTO background_jobs "
+                    "(id, job_type, status, payload, attempts) "
+                    "VALUES (:id, 'discovery.sync', 'running', '{}'::jsonb, 3)"
+                ),
+                {"id": legacy_job_id},
+            )
+
+        command.upgrade(config, "head")
         inspector = inspect(engine)
         columns = {column["name"] for column in inspector.get_columns("background_jobs")}
         assert {
@@ -45,6 +58,20 @@ def test_alembic_migrations_create_worker_lease_schema(monkeypatch):
         indexes = {index["name"] for index in inspector.get_indexes("background_jobs")}
         assert "ix_background_jobs_claim" in indexes
         assert "ix_background_jobs_dedupe_key" in indexes
+
+        legacy = connectionless = None
+        with engine.connect() as connection:
+            legacy = connection.execute(
+                text(
+                    "SELECT status, attempts, locked_by, locked_until "
+                    "FROM background_jobs WHERE id = :id"
+                ),
+                {"id": legacy_job_id},
+            ).mappings().one()
+        assert legacy["status"] == "queued"
+        assert legacy["attempts"] == 0
+        assert legacy["locked_by"] is None
+        assert legacy["locked_until"] is None
     finally:
         engine.dispose()
 
