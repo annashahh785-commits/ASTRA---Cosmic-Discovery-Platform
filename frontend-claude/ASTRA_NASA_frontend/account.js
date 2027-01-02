@@ -19,6 +19,37 @@
     $("#reset-form").hidden = view !== "reset";
   }
   function $$(selector, root = document) { return [...root.querySelectorAll(selector)]; }
+  function redirectAfterAuth() {
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (next === "index.html" || next === "/" || next === "/index.html") {
+      window.location.replace(next === "/" ? "/" : "index.html");
+      return true;
+    }
+    return false;
+  }
+  async function loadNotifications() {
+    const list = $("#notification-list");
+    if (!list || !currentUser) return;
+    try {
+      const result = await window.ASTRA_API.notifications(false);
+      const items = result.items || [];
+      const unread = items.filter(item => !item.read_at).length;
+      $("#notification-count").textContent = `${unread} unread`;
+      list.innerHTML = items.length ? items.map(item => `
+        <article class="notification-item ${item.read_at ? "is-read" : "is-unread"}">
+          <div class="notification-copy">
+            <span class="notification-type">${safe(item.type || "ASTRA").toUpperCase()}</span>
+            <strong>${safe(item.title)}</strong>
+            ${item.body ? `<p>${safe(item.body)}</p>` : ""}
+            <small>${safe(new Date(item.created_at).toLocaleString())}</small>
+          </div>
+          ${item.read_at ? "<span class=\"notification-read-label\">READ</span>" : `<button type="button" class="quiet-button" data-read-notification="${safe(item.id)}">MARK READ</button>`}
+        </article>
+      `).join("") : "<p class=\"empty-state\">You are all caught up. New account activity will appear here.</p>";
+    } catch (error) {
+      list.innerHTML = "<p class=\"empty-state\">Notifications are temporarily unavailable. Refresh this page to try again.</p>";
+    }
+  }
   function showAccount(user) {
     currentUser = user;
     $("#auth-panel").hidden = true; $("#account-panel").hidden = false;
@@ -26,6 +57,7 @@
     $("#account-email").textContent = user.email;
     status("");
     loadAccountData();
+    loadNotifications();
   }
   async function loadAccountData() {
     const targets = [["#saved-discoveries","Loading saved discoveries…"],["#saved-events","Loading saved events…"],["#conversation-list","Loading conversations…"]];
@@ -50,7 +82,7 @@
     }
   }
   async function initialize() {
-    try { const result = await window.ASTRA_API.me(); showAccount(result.user); }
+    try { const result = await window.ASTRA_API.me(); if (!redirectAfterAuth()) showAccount(result.user); }
     catch (error) { showAuth("login"); if (error.status !== 401) status(error.message); }
   }
   document.addEventListener("click", async event => {
@@ -60,6 +92,18 @@
     if (event.target.closest("[data-show-login]")) { showAuth("login"); status(""); return; }
     if (event.target.closest("[data-cancel-delete]")) { $("#delete-form").hidden = true; return; }
     if (event.target.closest("#show-delete-button")) { $("#delete-form").hidden = false; return; }
+    const readNotification = event.target.closest("[data-read-notification]");
+    if (readNotification) {
+      readNotification.disabled = true;
+      try { await window.ASTRA_API.markNotificationRead(readNotification.dataset.readNotification); await loadNotifications(); }
+      catch (error) { status(error.message); readNotification.disabled = false; }
+      return;
+    }
+    if (event.target.closest("#mark-all-notifications-read")) {
+      try { await window.ASTRA_API.markAllNotificationsRead(); await loadNotifications(); }
+      catch (error) { status(error.message); }
+      return;
+    }
     if (event.target.closest("#logout-button")) {
       try { await window.ASTRA_API.logout(); currentUser = null; showAuth("login"); status("You have signed out."); }
       catch (error) { status(error.message); }
@@ -78,7 +122,7 @@
   });
   $("#login-form").addEventListener("submit", async event => {
     event.preventDefault(); const form = event.currentTarget; const button = form.querySelector("button[type=submit]"); button.disabled = true; status("Signing in…");
-    try { const data = Object.fromEntries(new FormData(form)); const result = await window.ASTRA_API.login(data); showAccount(result.user); }
+    try { const data = Object.fromEntries(new FormData(form)); const result = await window.ASTRA_API.login(data); if (!redirectAfterAuth()) showAccount(result.user); }
     catch(error) { status(error.message); } finally { button.disabled = false; }
   });
   $("#register-form").addEventListener("submit", async event => {
@@ -107,4 +151,7 @@
     catch(error) { status(error.message); }
   });
   initialize();
+  window.setInterval(() => {
+    if (currentUser && document.visibilityState === "visible") loadNotifications();
+  }, 60000);
 })();
