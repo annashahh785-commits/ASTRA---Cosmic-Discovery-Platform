@@ -56,6 +56,10 @@
   }
 
   function getChatSocket() {
+    // Never fall back to this page's origin: that could reconnect to a backend
+    // still deployed on the frontend host. A separately configured API origin
+    // is required before opening any WebSocket.
+    if (!API_BASE) return Promise.reject(backendUnavailable());
     if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
       return Promise.resolve(chatSocket);
     }
