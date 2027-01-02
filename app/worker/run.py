@@ -17,7 +17,7 @@ from app.database.session import get_session_factory
 from app.models.platform import BackgroundJob
 from app.modules.discovery.service import get_discoveries, DiscoveryUnavailableError
 from app.modules.discovery.persistence import persist_discoveries
-from app.worker.enqueue import enqueue_discovery_sync
+from app.worker.enqueue import enqueue_discovery_sync, enqueue_events_sync
 
 logger = logging.getLogger("astra.worker")
 MAX_ATTEMPTS = 5
@@ -39,6 +39,7 @@ def verify_database_connection() -> None:
 def enqueue_due_schedule() -> None:
     """Create at most one Discovery sync job per six-hour UTC window."""
     enqueue_discovery_sync(source="all", scheduled=True)
+    enqueue_events_sync(scheduled=True)
 
 
 def claim_one_job(worker_id: str, lease_seconds: int = 300) -> dict | None:
@@ -70,7 +71,6 @@ def claim_one_job(worker_id: str, lease_seconds: int = 300) -> dict | None:
         statement = (
             select(BackgroundJob)
             .where(
-                BackgroundJob.job_type == "discovery.sync",
                 BackgroundJob.available_at <= now,
                 BackgroundJob.attempts < MAX_ATTEMPTS,
                 or_(
@@ -103,6 +103,7 @@ def claim_one_job(worker_id: str, lease_seconds: int = 300) -> dict | None:
             "id": job.id,
             "attempts": job.attempts,
             "payload": dict(job.payload or {}),
+            "job_type": job.job_type,
             "lease_token": lease_token,
         }
     except Exception:
@@ -148,34 +149,53 @@ def _finish_job(job_id: UUID, worker_id: str, *, status: str,
 
 
 def process_job(job: dict, worker_id: str) -> None:
+    """Dispatch durable jobs through explicit typed handlers."""
     job_id = job["id"]
     attempt = job["attempts"]
     lease_token = job["lease_token"]
+    job_type = job.get("job_type", "discovery.sync")
     try:
-        source = job["payload"].get("source", "all")
-        items = get_discoveries(limit=25, source=source)
-        session = get_session_factory()()
-        try:
-            persist_discoveries(session, items)
-        finally:
-            session.close()
+        if job_type == "discovery.sync":
+            source = job["payload"].get("source", "all")
+            items = get_discoveries(limit=25, source=source)
+            session = get_session_factory()()
+            try:
+                persist_discoveries(session, items)
+            finally:
+                session.close()
+            record_count = len(items)
+        elif job_type == "events.sync":
+            from app.modules.events.service import fetch_events, persist_events
+            items = fetch_events()
+            session = get_session_factory()()
+            try:
+                persist_events(session, items)
+            finally:
+                session.close()
+            record_count = len(items)
+        else:
+            raise ValueError("unsupported_job_type")
+
         _finish_job(job_id, lease_token, status="succeeded")
-        logger.info("Discovery job completed id=%s records=%s", job_id, len(items))
+        logger.info("Background job completed id=%s type=%s records=%s", job_id, job_type, record_count)
     except Exception as exc:
-        error_code = (
-            "discovery_unavailable"
-            if isinstance(exc, DiscoveryUnavailableError)
-            else "ingestion_error"
-        )
-        if attempt < MAX_ATTEMPTS:
+        if isinstance(exc, DiscoveryUnavailableError):
+            error_code = "discovery_unavailable"
+        elif type(exc).__name__ == "EventsUnavailableError":
+            error_code = "events_provider_unavailable"
+        elif isinstance(exc, ValueError) and str(exc) == "unsupported_job_type":
+            error_code = "unsupported_job_type"
+        else:
+            error_code = "ingestion_error"
+        if attempt < MAX_ATTEMPTS and error_code != "unsupported_job_type":
             delay = min(30 * (2 ** (attempt - 1)), 900)
             _finish_job(
                 job_id, lease_token, status="queued",
                 error_code=error_code, retry_delay=delay,
             )
             logger.warning(
-                "Discovery job scheduled for retry id=%s attempt=%s code=%s",
-                job_id, attempt, error_code,
+                "Background job scheduled for retry id=%s type=%s attempt=%s code=%s",
+                job_id, job_type, attempt, error_code,
             )
         else:
             _finish_job(
@@ -183,8 +203,8 @@ def process_job(job: dict, worker_id: str) -> None:
                 error_code=error_code,
             )
             logger.exception(
-                "Discovery job exhausted retries id=%s code=%s",
-                job_id, error_code,
+                "Background job exhausted or rejected id=%s type=%s code=%s",
+                job_id, job_type, error_code,
             )
 
 
