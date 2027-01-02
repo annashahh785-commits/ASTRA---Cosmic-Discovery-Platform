@@ -297,3 +297,37 @@ def test_worker_database_preflight_uses_database_session(monkeypatch):
         worker_module.verify_database_connection()
     finally:
         engine.dispose()
+
+
+def test_scheduled_event_enqueue_is_deduplicated(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(enqueue_module, "get_session_factory", lambda: factory)
+    try:
+        first = enqueue_module.enqueue_events_sync(scheduled=True)
+        second = enqueue_module.enqueue_events_sync(scheduled=True)
+        assert first == second
+        with factory() as db:
+            saved = db.get(BackgroundJob, first)
+            assert saved.job_type == "events.sync"
+            assert saved.payload == {"source": "astrovents"}
+    finally:
+        engine.dispose()
+
+
+def test_worker_claim_returns_job_type(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    job_id = uuid4()
+    try:
+        with factory.begin() as db:
+            db.add(BackgroundJob(
+                id=job_id,
+                job_type="events.sync",
+                status="queued",
+                payload={"source": "astrovents"},
+            ))
+        claimed = worker_module.claim_one_job("event-worker")
+        assert claimed is not None
+        assert claimed["job_type"] == "events.sync"
+    finally:
+        engine.dispose()
