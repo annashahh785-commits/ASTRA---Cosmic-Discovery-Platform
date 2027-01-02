@@ -22,27 +22,29 @@ def enqueue_discovery_sync(*, source: str = "all", scheduled: bool = False) -> U
     dedupe_key = None
     if scheduled:
         window = now.strftime("%Y-%m-%dT%H")
-        dedupe_key = f"discovery:{source}:{window[:11]}"
+        dedupe_key = f"discovery:{source}:{window}"
 
     session = get_session_factory()()
     try:
+        existing = None
         if dedupe_key:
             existing = session.scalar(
                 select(BackgroundJob).where(BackgroundJob.dedupe_key == dedupe_key)
             )
-            if existing:
-                return existing.id
-
-        job_id = uuid4()
-        job = BackgroundJob(
-            id=job_id,
-            job_type="discovery.sync",
-            status="queued",
-            payload={"source": source, "scheduled": scheduled},
-            dedupe_key=dedupe_key,
-        )
-        session.add(job)
-        session.commit()
+        if existing:
+            job_id = existing.id
+            if existing.status != "queued":
+                return job_id
+        else:
+            job_id = uuid4()
+            session.add(BackgroundJob(
+                id=job_id,
+                job_type="discovery.sync",
+                status="queued",
+                payload={"source": source, "scheduled": scheduled},
+                dedupe_key=dedupe_key,
+            ))
+            session.commit()
     except Exception:
         session.rollback()
         raise
@@ -54,8 +56,6 @@ def enqueue_discovery_sync(*, source: str = "all", scheduled: bool = False) -> U
     try:
         celery_app.send_task("astra.discovery.sync", args=[str(job_id)], queue="scientific-ingestion")
     except Exception:
-        # Preserve the ledger row for operator reconciliation and surface the
-        # failure to the invoking scheduler/CLI.
         session = get_session_factory()()
         try:
             failed = session.get(BackgroundJob, job_id)
