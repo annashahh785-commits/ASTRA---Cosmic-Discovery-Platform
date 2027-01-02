@@ -114,17 +114,17 @@ function discoveryCard(item) {
 
   async function loadDiscoveries(source = "all") {
     const main = $("#discoveries"), home = $("#home-discoveries"), status = $("#discover-status");
-    if (main) main.innerHTML = '<div class="loading-state">Retrieving observations from the ASTRA backend…</div>';
+    if (main) main.innerHTML = '<div class="loading-state">Loading the discovery feed…</div>';
     if (home) home.innerHTML = '<div class="loading-state">Retrieving astronomical observations…</div>';
     try {
       const raw = await window.ASTRA_API.discoveries(source, 12);
       const items = normalize(raw);
-      const html = items.length ? items.map(discoveryCard).join("") : '<div class="loading-state">No discoveries were returned by the backend.</div>';
+      const html = items.length ? items.map(discoveryCard).join("") : '<div class="loading-state">No discoveries are available while the backend is offline.</div>';
       if (main) main.innerHTML = html;
       if (home) home.innerHTML = items.slice(0,3).map(discoveryCard).join("") || html;
-      if (status) status.textContent = `${items.length} observations returned by the connected discovery service.`;
+      if (status) status.textContent = `${items.length} observations loaded from the connected discovery service.`;
     } catch (error) {
-      const message = `<div class="loading-state">${safe(error.message)}<br><br>Start the FastAPI backend, then refresh this page.</div>`;
+      const message = `<div class="loading-state">${safe(error.message)}<br><br>The discovery feed will return when ASTRA’s separately hosted backend is connected.</div>`;
       if (main) main.innerHTML = message;
       if (home) home.innerHTML = message;
       if (status) status.textContent = "Discovery service unavailable.";
@@ -201,7 +201,7 @@ function discoveryCard(item) {
   });
   chatForm.addEventListener("submit", async event => {
     event.preventDefault(); const question=chatInput.value.trim(); if(question.length<3)return;
-    appendMessage("user",question); chatInput.value=""; chatStatus.textContent="Retrieving evidence and generating a response…";
+    appendMessage("user",question); chatInput.value=""; chatStatus.textContent=window.ASTRA_API.isConfigured?"Retrieving evidence and generating a response…":"AI investigation is offline until the separate backend is connected.";
     const submit=chatForm.querySelector("button"); submit.disabled=true; submit.setAttribute("aria-label","Investigating…");
     try {
       const result=await window.ASTRA_API.investigate(question);
@@ -209,14 +209,14 @@ function discoveryCard(item) {
       const sources=result.sources || result.evidence || [];
       appendMessage("assistant",answer,Array.isArray(sources)?sources:[]);
       chatStatus.textContent="Response received. Review the source references and verify important claims at origin.";
-    } catch(error) { appendMessage("assistant",`Investigation could not be completed: ${error.message}`); chatStatus.textContent="Backend request failed."; }
+    } catch(error) { appendMessage("assistant",`ASTRA’s AI service is currently offline. ${error.message}`); chatStatus.textContent="Backend is not connected."; }
     finally { submit.disabled=false; submit.setAttribute("aria-label","Send question"); }
   });
 
  
 async function loadEvents(forceRefresh = false) {
     const targets = [$("#events-list"), $("#home-events")].filter(Boolean);
-    targets.forEach(target => { target.innerHTML = '<div class="loading-state">Loading the latest astronomy calendar…</div>'; });
+    targets.forEach(target => { target.innerHTML = '<div class="loading-state">Loading the astronomy calendar…</div>'; });
     try {
       const result = await window.ASTRA_API.events(forceRefresh);
       const events = Array.isArray(result.events) ? result.events : [];
@@ -239,7 +239,7 @@ async function loadEvents(forceRefresh = false) {
         status.textContent = `Calendar source: ${result.source || "Astronomy calendar"} · Checked ${updated}${result.stale ? " · Showing the last cached update" : ""}`;
       }
     } catch (error) {
-      const message = '<div class="loading-state">The live event feed is temporarily unavailable. Please try refreshing in a moment.</div>';
+      const message = '<div class="loading-state">The live astronomy calendar is offline. It will return when ASTRA’s separate backend is connected.</div>';
       targets.forEach(target => { target.innerHTML = message; });
       const status = $("#events-status");
       if (status) status.textContent = error.message;
