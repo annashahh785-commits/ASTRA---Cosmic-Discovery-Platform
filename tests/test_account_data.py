@@ -371,6 +371,11 @@ def test_authenticated_websocket_chat_persists_encrypted_account_turns(account_c
         conversation_id = response["data"]["conversation_id"]
         assert conversation_id
 
+        detail = first.get(f"/account/conversations/{conversation_id}").json()
+        assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
+        assert detail["messages"][0]["content"] == "Explain lunar phases"
+        assert detail["messages"][1]["content"] == "WebSocket answer: Explain lunar phases"
+
         # A session revoked after the handshake must not retain socket access.
         from sqlalchemy import select
         from starlette.websockets import WebSocketDisconnect
@@ -387,8 +392,4 @@ def test_authenticated_websocket_chat_persists_encrypted_account_turns(account_c
             websocket.receive_json()
         assert closed.value.code == 4401
 
-    detail = first.get(f"/account/conversations/{conversation_id}").json()
-    assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
-    assert detail["messages"][0]["content"] == "Explain lunar phases"
-    assert detail["messages"][1]["content"] == "WebSocket answer: Explain lunar phases"
     assert second.get(f"/account/conversations/{conversation_id}").status_code == 404
