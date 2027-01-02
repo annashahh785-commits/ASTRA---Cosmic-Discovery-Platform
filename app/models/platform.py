@@ -166,17 +166,22 @@ class BackgroundJob(Base):
     __tablename__ = "background_jobs"
     __table_args__ = (
         CheckConstraint("status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')", name="ck_background_jobs_status"),
+        CheckConstraint("attempts >= 0", name="ck_background_jobs_attempts_nonnegative"),
         Index("ix_background_jobs_status_created", "status", "created_at"),
+        Index("ix_background_jobs_dedupe_key", "dedupe_key", unique=True),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
     job_type: Mapped[str] = mapped_column(String(100), nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
     payload: Mapped[dict] = mapped_column(JSON_DOCUMENT, nullable=False, default=dict)
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    dedupe_key: Mapped[str | None] = mapped_column(String(160), unique=True)
+    last_error_code: Mapped[str | None] = mapped_column(String(80))
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
 
 class KnowledgeDocument(Base):
