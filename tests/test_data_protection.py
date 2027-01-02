@@ -2,7 +2,7 @@
 import pytest
 from cryptography.fernet import Fernet
 
-from app.security.data_protection import (
+from app.security_data_protection import (
     decrypt_private_json,
     decrypt_private_text,
     encrypt_private_json,
