@@ -304,9 +304,9 @@ async def websocket_chat(websocket: WebSocket):
                 )
                 response = ChatResponse(**result)
                 if user_id is not None:
-                    response.conversation_id = await run_in_threadpool(
+                    response.conversation_id = UUID(await run_in_threadpool(
                         _persist_websocket_turn, user_id, session_token_hash, request, response
-                    )
+                    ))
                 await websocket.send_json({
                     "type": "response",
                     "request_id": request_id,
