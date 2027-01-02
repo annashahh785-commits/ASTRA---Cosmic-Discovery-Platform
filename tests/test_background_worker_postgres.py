@@ -47,3 +47,57 @@ def test_alembic_migrations_create_worker_lease_schema(monkeypatch):
         assert "ix_background_jobs_dedupe_key" in indexes
     finally:
         engine.dispose()
+
+
+@pytest.mark.skipif(
+    not os.getenv("ASTRA_TEST_DATABASE_URL"),
+    reason="ASTRA_TEST_DATABASE_URL must point to a disposable PostgreSQL test database",
+)
+def test_postgres_workers_claim_distinct_jobs_concurrently(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from uuid import uuid4
+
+    from sqlalchemy import delete
+    from sqlalchemy.orm import sessionmaker
+
+    import app.worker.run as worker_module
+    from app.models.platform import BackgroundJob
+
+    database_url = os.environ["ASTRA_TEST_DATABASE_URL"]
+    parsed = make_url(database_url)
+    if parsed.get_backend_name() != "postgresql" or "test" not in (parsed.database or "").lower():
+        pytest.fail("Refusing to run worker concurrency test outside a disposable PostgreSQL test database")
+
+    engine = create_engine(database_url, pool_size=5, max_overflow=0)
+    factory = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    try:
+        with factory.begin() as db:
+            db.execute(delete(BackgroundJob).where(BackgroundJob.job_type == "discovery.sync"))
+            first_id, second_id = uuid4(), uuid4()
+            db.add_all([
+                BackgroundJob(
+                    id=first_id,
+                    job_type="discovery.sync",
+                    status="queued",
+                    payload={"source": "NASA"},
+                ),
+                BackgroundJob(
+                    id=second_id,
+                    job_type="discovery.sync",
+                    status="queued",
+                    payload={"source": "ESA"},
+                ),
+            ])
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            claims = list(pool.map(
+                lambda worker_id: worker_module.claim_one_job(worker_id, lease_seconds=120),
+                ["postgres-worker-a", "postgres-worker-b"],
+            ))
+
+        assert all(claim is not None for claim in claims)
+        assert {claim["id"] for claim in claims} == {first_id, second_id}
+        assert len({claim["lease_token"] for claim in claims}) == 2
+    finally:
+        engine.dispose()
