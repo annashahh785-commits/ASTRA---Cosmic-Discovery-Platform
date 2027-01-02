@@ -58,6 +58,10 @@ and implement the official production process/container architecture and
 infrastructure after reviewing the actual hosting provider, domain registrar,
 security requirements and operational budget.
 
+## Automated verification
+
+The pull-request checks include SQLite lifecycle tests plus a dedicated PostgreSQL 16 integration job. The PostgreSQL job applies the complete Alembic migration chain to a disposable database and verifies schema/index creation and concurrent worker claims. These checks do not replace staging load tests or provider-failure exercises.
+
 ## Reliability boundary
 
 The job row is the source of truth. PostgreSQL row locks coordinate claiming;
