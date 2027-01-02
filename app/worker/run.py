@@ -9,9 +9,9 @@ import os
 import socket
 import time
 from datetime import datetime, timedelta, timezone
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
 
 from app.database.session import get_session_factory
 from app.models.platform import BackgroundJob
@@ -33,15 +33,34 @@ def enqueue_due_schedule() -> None:
 
 
 def claim_one_job(worker_id: str, lease_seconds: int = 300) -> dict | None:
-    """Atomically claim one available job using SKIP LOCKED and a lease."""
+    """Atomically claim one available job using SKIP LOCKED and a unique lease token."""
     now = _utcnow()
     session = get_session_factory()()
     try:
+        # A process that repeatedly crashes must not keep reviving an exhausted
+        # job forever. Expired final-attempt leases are terminally recorded.
+        session.execute(
+            update(BackgroundJob)
+            .where(
+                BackgroundJob.status == "running",
+                BackgroundJob.locked_until.is_not(None),
+                BackgroundJob.locked_until < now,
+                BackgroundJob.attempts >= MAX_ATTEMPTS,
+            )
+            .values(
+                status="failed",
+                last_error_code="worker_lease_exhausted",
+                locked_by=None,
+                locked_until=None,
+                finished_at=now,
+            )
+        )
         statement = (
             select(BackgroundJob)
             .where(
                 BackgroundJob.job_type == "discovery.sync",
                 BackgroundJob.available_at <= now,
+                BackgroundJob.attempts < MAX_ATTEMPTS,
                 or_(
                     BackgroundJob.status == "queued",
                     (BackgroundJob.status == "running")
@@ -62,13 +81,17 @@ def claim_one_job(worker_id: str, lease_seconds: int = 300) -> dict | None:
         job.attempts = int(job.attempts or 0) + 1
         job.started_at = now
         job.finished_at = None
-        job.locked_by = worker_id
+        # A unique token prevents an old execution from finalizing a job after
+        # its lease expired and another process reclaimed it.
+        lease_token = f"{worker_id}:{UUID(str(uuid4()))}"
+        job.locked_by = lease_token
         job.locked_until = now + timedelta(seconds=lease_seconds)
         session.commit()
         return {
             "id": job.id,
             "attempts": job.attempts,
             "payload": dict(job.payload or {}),
+            "lease_token": lease_token,
         }
     except Exception:
         session.rollback()
@@ -106,6 +129,7 @@ def _finish_job(job_id: UUID, worker_id: str, *, status: str,
 def process_job(job: dict, worker_id: str) -> None:
     job_id = job["id"]
     attempt = job["attempts"]
+    lease_token = job["lease_token"]
     try:
         source = job["payload"].get("source", "all")
         items = get_discoveries(limit=25, source=source)
@@ -114,7 +138,7 @@ def process_job(job: dict, worker_id: str) -> None:
             persist_discoveries(session, items)
         finally:
             session.close()
-        _finish_job(job_id, worker_id, status="succeeded")
+        _finish_job(job_id, lease_token, status="succeeded")
         logger.info("Discovery job completed id=%s records=%s", job_id, len(items))
     except Exception as exc:
         error_code = (
@@ -125,7 +149,7 @@ def process_job(job: dict, worker_id: str) -> None:
         if attempt < MAX_ATTEMPTS:
             delay = min(30 * (2 ** (attempt - 1)), 900)
             _finish_job(
-                job_id, worker_id, status="queued",
+                job_id, lease_token, status="queued",
                 error_code=error_code, retry_delay=delay,
             )
             logger.warning(
@@ -134,7 +158,7 @@ def process_job(job: dict, worker_id: str) -> None:
             )
         else:
             _finish_job(
-                job_id, worker_id, status="failed",
+                job_id, lease_token, status="failed",
                 error_code=error_code,
             )
             logger.exception(
