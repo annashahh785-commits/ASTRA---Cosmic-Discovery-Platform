@@ -109,6 +109,18 @@ def test_saved_discovery_and_event_are_private_to_owner(account_clients):
     assert len(first.get("/account/events").json()["items"]) == 1
     assert second.get("/account/events").json()["items"] == []
 
+    notifications = first.get("/account/notifications").json()["items"]
+    assert {item["title"] for item in notifications} == {"Discovery saved", "Sky event saved"}
+    assert second.get("/account/notifications").json()["items"] == []
+
+    unread = first.get("/account/notifications?unread_only=true").json()["items"]
+    assert len(unread) == 2
+    marked = first.post(f"/account/notifications/{unread[0]['id']}/read")
+    assert marked.status_code == 204
+    assert len(first.get("/account/notifications?unread_only=true").json()["items"]) == 1
+    assert first.post("/account/notifications/read-all").status_code == 204
+    assert first.get("/account/notifications?unread_only=true").json()["items"] == []
+
 
 def test_conversations_messages_and_preferences_are_owner_scoped(account_clients):
     first, second = account_clients
