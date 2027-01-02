@@ -14,7 +14,14 @@
   let chatSocketPromise = null;
   let pendingChatResponse = null;
 
+  function backendUnavailable() {
+    const error = new Error("ASTRA's frontend is online, but its backend has not been connected yet. AI investigations, live discoveries, sky events and account services will return when the backend is deployed separately.");
+    error.code = "BACKEND_NOT_CONFIGURED";
+    return error;
+  }
+
   async function request(path, options = {}) {
+    if (!API_BASE) throw backendUnavailable();
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 18000);
     try {
@@ -175,6 +182,7 @@
       return request(`/discover?source=${encodeURIComponent(source)}&limit=${limit}`);
     },
     async investigate(question) {
+      if (!API_BASE) throw backendUnavailable();
       const csrfToken = readCookie("astra_csrf");
       try {
         const result = await investigateRealtime(question);
