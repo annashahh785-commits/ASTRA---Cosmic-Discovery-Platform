@@ -198,6 +198,17 @@ async def websocket_chat(websocket: WebSocket):
                     "message": "Authentication required to continue a saved conversation.",
                 })
                 continue
+            if request.conversation_id is not None and user is not None and db is not None:
+                owned = db.scalar(select(Conversation.id).where(
+                    Conversation.id == request.conversation_id,
+                    Conversation.user_id == user.id,
+                ))
+                if owned is None:
+                    await websocket.send_json({
+                        "type": "error",
+                        "message": "Conversation not found.",
+                    })
+                    continue
 
             try:
                 result = await run_in_threadpool(investigate, request.question)
