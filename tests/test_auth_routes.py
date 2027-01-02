@@ -91,6 +91,9 @@ def test_register_verify_login_me_logout(auth_client, monkeypatch):
     assert login.status_code == 200
     assert login.json()["user"]["display_name"] == "Scientist"
     assert "astra_session" in client.cookies
+    notifications = client.get("/account/notifications").json()["items"]
+    assert any(item["title"] == "Welcome to ASTRA" for item in notifications)
+    assert any(item["title"] == "New sign-in to ASTRA" for item in notifications)
 
     current = client.get("/auth/me")
     assert current.status_code == 200
