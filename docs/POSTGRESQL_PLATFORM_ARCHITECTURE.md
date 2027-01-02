@@ -5,7 +5,7 @@ PostgreSQL is ASTRA's durable source of truth for account identity and user-owne
 records, normalized Discovery catalogue metadata, user-content relationships,
 astronomy event/observation snapshots, ingestion status, notifications and
 background-job state. Migration 0001 creates account data; migration 0002 adds
-platform-wide data.
+platform-wide data; migration 0003 adds the versioned scientific knowledge registry and retrieval chunks.
 
 - `users`, sessions and auth tokens own identity and authentication state.
 - `content_sources` and `content_items` store normalized, source-attributed
