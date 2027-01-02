@@ -168,6 +168,7 @@ class BackgroundJob(Base):
         CheckConstraint("status IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')", name="ck_background_jobs_status"),
         CheckConstraint("attempts >= 0", name="ck_background_jobs_attempts_nonnegative"),
         Index("ix_background_jobs_status_created", "status", "created_at"),
+        Index("ix_background_jobs_claim", "status", "available_at", "created_at"),
         Index("ix_background_jobs_dedupe_key", "dedupe_key", unique=True),
     )
     id: Mapped[uuid.UUID] = mapped_column(Uuid(as_uuid=True), primary_key=True, default=uuid.uuid4)
