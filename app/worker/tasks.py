@@ -54,7 +54,13 @@ def sync_discovery(self, job_id: str) -> dict:
     _set_job_state(parsed_id, status="running", attempts=attempt)
 
     try:
-        items = get_discoveries(limit=25, source="all")
+        lookup = get_session_factory()()
+        try:
+            job = lookup.get(BackgroundJob, parsed_id)
+            source = (job.payload or {}).get("source", "all") if job else "all"
+        finally:
+            lookup.close()
+        items = get_discoveries(limit=25, source=source)
         session = get_session_factory()()
         try:
             persist_discoveries(session, items)
