@@ -21,7 +21,7 @@
   function $$(selector, root = document) { return [...root.querySelectorAll(selector)]; }
   function redirectAfterAuth() {
     const next = new URLSearchParams(window.location.search).get("next");
-    if (next === "index.html" || next === "/" || next === "/index.html") {
+    if (next === "index.html" || next === "game.html" || next === "/" || next === "/index.html") {
       window.location.replace(next === "/" ? "/" : "index.html");
       return true;
     }
