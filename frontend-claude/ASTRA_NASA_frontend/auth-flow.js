@@ -20,8 +20,17 @@
           body: JSON.stringify({ token })
         });
         result.textContent = response.ok
-          ? "Email verified. You can now sign in to ASTRA."
+          ? "Email verified. Your ASTRA account is active. Continue to sign in."
           : "This link is invalid or has expired.";
+        if (response.ok) {
+          const link = document.createElement("a");
+          link.href = "/account.html?next=index.html";
+          link.textContent = "Sign in to ASTRA →";
+          link.style.display = "inline-block";
+          link.style.marginTop = "16px";
+          result.appendChild(document.createElement("br"));
+          result.appendChild(link);
+        }
       } catch {
         result.textContent = "Verification is temporarily unavailable. Please try again.";
       } finally {
