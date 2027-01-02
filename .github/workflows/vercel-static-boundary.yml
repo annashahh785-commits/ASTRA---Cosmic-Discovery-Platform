@@ -20,6 +20,7 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import re
           from pathlib import Path
 
           config_path = Path("vercel.json")
@@ -66,8 +67,22 @@ jobs:
           if not any(path.is_file() for path in frontend.rglob("*")):
               raise SystemExit("BLOCKED: approved frontend build input is empty.")
 
+          render_path = Path("render.yaml")
+          if render_path.is_file():
+              render_config = render_path.read_text(encoding="utf-8")
+              if not re.search(r"(?m)^ {4}autoDeployTrigger:\s*[\"']off[\"']\s*$", render_config):
+                  raise SystemExit(
+                      "BLOCKED: Render backend auto-deploy must be explicitly off; "
+                      "releases require an engineer-reviewed manual deployment."
+                  )
+              if re.search(r"(?m)^databases:\s*$", render_config):
+                  raise SystemExit(
+                      "BLOCKED: this branch must not provision a production database through Render Blueprint."
+                  )
+
           print("PASS: Vercel builds only ASTRA's approved static frontend.")
           print("PASS: no Vercel Functions or cron jobs are configured.")
-          print("PASS: Git pushes cannot automatically deploy this Vercel project.")
-          print("NOTE: inspect a real deployment artifact before declaring the Vercel boundary verified.")
+          print("PASS: Vercel Git auto-deploy is disabled.")
+          print("PASS: Render backend auto-deploy is disabled and no database is declared.")
+          print("NOTE: inspect real deployment artifacts and provider settings before declaring the boundary verified.")
           PY
