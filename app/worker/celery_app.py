@@ -6,7 +6,10 @@ from celery.schedules import crontab
 
 broker_url = os.getenv("ASTRA_REDIS_URL")
 if not broker_url:
-    # Fail during worker/scheduler startup, not during normal API imports.
+    if os.getenv("ASTRA_ENVIRONMENT", "development").lower() == "production":
+        raise RuntimeError("ASTRA_REDIS_URL must be configured for production worker/scheduler processes.")
+    # Local development convenience only; production must use an explicitly
+    # provisioned private Redis endpoint.
     broker_url = "redis://localhost:6379/0"
 
 celery_app = Celery(
