@@ -1,0 +1,43 @@
+name: Vercel static-only boundary
+
+on:
+  pull_request:
+    branches: ["main", "master", "feature/astra-auth-notifications-realtime"]
+  push:
+    branches: ["main", "master", "feature/astra-auth-notifications-realtime"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-vercel-static-boundary:
+    name: Verify Vercel cannot build ASTRA backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Vercel build configuration
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          config_path = Path("vercel.json")
+          if not config_path.is_file():
+              raise SystemExit("BLOCKED: root vercel.json is required.")
+
+          config = json.loads(config_path.read_text(encoding="utf-8"))
+          builds = config.get("builds")
+          if not isinstance(builds, list) or not builds:
+              raise SystemExit("BLOCKED: explicit static-only Vercel builds are required.")
+
+          allowed_prefix = "frontend-claude/ASTRA_NASA_frontend/"
+          for item in builds:
+              if item.get("use") != "@vercel/static":
+                  raise SystemExit("BLOCKED: Vercel build targets must use @vercel/static only.")
+              src = item.get("src", "")
+              if not isinstance(src, str) or not src.startswith(allowed_prefix):
+                  raise SystemExit("BLOCKED: Vercel may build files only from the approved frontend directory.")
+
+          print("PASS: Vercel build configuration targets the approved static frontend directory.")
+          PY
