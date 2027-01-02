@@ -4,11 +4,11 @@ on:
   push:
     branches:
       - main
-      - feature/astra-account-experience
+      - feature/astra-account-experience\n      - feature/astra-postgresql-platform-data
   pull_request:
     branches:
       - main
-      - feature/astra-websocket-chat
+      - feature/astra-websocket-chat\n      - feature/astra-postgresql-platform-data
 
 permissions:
   contents: read
