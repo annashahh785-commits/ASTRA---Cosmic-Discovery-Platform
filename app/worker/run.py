@@ -106,7 +106,13 @@ def _finish_job(job_id: UUID, worker_id: str, *, status: str,
     session = get_session_factory()()
     try:
         job = session.get(BackgroundJob, job_id)
-        if job is None or job.locked_by != worker_id:
+        if (
+            job is None
+            or job.status != "running"
+            or job.locked_by != worker_id
+            or job.locked_until is None
+            or job.locked_until <= now
+        ):
             return
         job.status = status
         job.last_error_code = error_code
@@ -171,7 +177,7 @@ def run_worker() -> None:
     worker_id = os.getenv(
         "ASTRA_WORKER_ID",
         f"{socket.gethostname()}-{os.getpid()}",
-    )[:160]
+    )[:120]
     poll_seconds = max(1, int(os.getenv("ASTRA_WORKER_POLL_SECONDS", "3")))
     lease_seconds = max(30, int(os.getenv("ASTRA_WORKER_LEASE_SECONDS", "300")))
     schedule_check_at = 0.0
