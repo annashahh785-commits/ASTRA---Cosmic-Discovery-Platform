@@ -23,7 +23,7 @@ operational status are executed by a separately operated worker runtime.
 ## Application entrypoints
 
 - API: existing ASGI entrypoint `app.main:app`.
-- Worker: `celery -A app.worker.celery_app:celery_app worker -Q scientific-ingestion -l INFO`.
+- Worker: `celery -A app.worker.celery_app:celery_app worker -Q scientific-ingestion,control -l INFO`.
 - Scheduler: `celery -A app.worker.celery_app:celery_app beat -l INFO`.
 - Manual ingestion request: `python -m app.worker.enqueue`.
 
