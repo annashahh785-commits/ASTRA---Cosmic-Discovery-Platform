@@ -97,6 +97,7 @@
         }
 
         if (!pendingChatResponse) return;
+        if (message.request_id && message.request_id !== pendingChatResponse.id) return;
         const pending = pendingChatResponse;
         pendingChatResponse = null;
 
@@ -131,18 +132,22 @@
         return;
       }
 
+      const requestId = (window.crypto && typeof window.crypto.randomUUID === "function")
+        ? window.crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const responseTimeout = setTimeout(() => {
-        pendingChatResponse = null;
+        if (pendingChatResponse?.id === requestId) pendingChatResponse = null;
         reject(new Error("ASTRA took too long to respond. Please try again."));
       }, 60000);
 
       pendingChatResponse = {
+        id: requestId,
         resolve: data => { clearTimeout(responseTimeout); resolve(data); },
         reject: error => { clearTimeout(responseTimeout); reject(error); }
       };
 
       try {
-        socket.send(JSON.stringify({ question }));
+        socket.send(JSON.stringify({ request_id: requestId, question }));
       } catch (error) {
         clearTimeout(responseTimeout);
         pendingChatResponse = null;
@@ -243,6 +248,15 @@
     },
     async conversations() {
       return request("/account/conversations");
+    },
+    async notifications(unreadOnly = false) {
+      return request(`/account/notifications?unread_only=${unreadOnly ? "true" : "false"}&limit=50`);
+    },
+    async markNotificationRead(id) {
+      return withCsrf(`/account/notifications/${encodeURIComponent(id)}/read`, "POST");
+    },
+    async markAllNotificationsRead() {
+      return withCsrf("/account/notifications/read-all", "POST");
     },
     async conversation(id) {
       return request(`/account/conversations/${encodeURIComponent(id)}`);
