@@ -25,12 +25,12 @@ services:
     environment:
       ASTRA_ENVIRONMENT: development
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-astra}:${POSTGRES_PASSWORD:-local-only-change-me}@db:5432/${POSTGRES_DB:-astra}
-      ASTRA_LLM_PROVIDER: ${ASTRA_LLM_PROVIDER:-huggingface}
-      HUGGINGFACEHUB_API_TOKEN: ${HUGGINGFACEHUB_API_TOKEN:-}
+      ASTRA_LLM_PROVIDER: ${ASTRA_LLM_PROVIDER:-groq}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
+      HUGGINGFACEHUB_API_TOKEN: ${HUGGINGFACEHUB_API_TOKEN:-}
       HF_MODEL_ID: ${HF_MODEL_ID:-Qwen/Qwen3.5-9B}
       ASTRA_EMBEDDING_MODEL: ${ASTRA_EMBEDDING_MODEL:-BAAI/bge-small-en-v1.5}
-      FRONTEND_ORIGINS: ${FRONTEND_ORIGINS:-http://localhost:8000,http://127.0.0.1:8000}
+      ASTRA_ALLOWED_ORIGINS: ${ASTRA_ALLOWED_ORIGINS:-https://astra-cosmic-discovery.vercel.app,http://localhost:8000,http://127.0.0.1:8000}
     ports:
       - "8000:8000"
     depends_on:
