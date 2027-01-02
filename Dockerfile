@@ -19,6 +19,7 @@ RUN python -m pip install --upgrade pip \
 
 # The API serves selected website pages and static assets as well as API routes.
 COPY app ./app
+COPY data ./data
 COPY frontend-claude/ASTRA_NASA_frontend ./frontend-claude/ASTRA_NASA_frontend
 COPY alembic.ini ./alembic.ini
 COPY migrations ./migrations
