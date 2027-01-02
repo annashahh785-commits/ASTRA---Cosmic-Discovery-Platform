@@ -185,3 +185,26 @@ def test_expired_final_attempt_is_marked_failed(monkeypatch):
             assert saved.finished_at is not None
     finally:
         engine.dispose()
+
+def test_expired_lease_owner_cannot_finalize_job(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    job_id = uuid4()
+    try:
+        with factory.begin() as db:
+            db.add(BackgroundJob(
+                id=job_id,
+                job_type="discovery.sync",
+                status="running",
+                payload={},
+                locked_by="expired-owner-token",
+                locked_until=datetime.now(timezone.utc) - timedelta(seconds=1),
+            ))
+
+        worker_module._finish_job(job_id, "expired-owner-token", status="succeeded")
+        with factory() as db:
+            saved = db.get(BackgroundJob, job_id)
+            assert saved.status == "running"
+            assert saved.locked_by == "expired-owner-token"
+    finally:
+        engine.dispose()
