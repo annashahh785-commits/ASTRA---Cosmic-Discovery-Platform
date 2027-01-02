@@ -1,11 +1,20 @@
 /* ASTRA API adapter — the website and API share one origin in production. */
 (() => {
+  // A separately hosted backend must use its own HTTPS origin. Never
+  // silently fall back to this Vercel origin: that would reconnect the UI
+  // to API/serverless routes hosted alongside the frontend.
   const API_BASE = (() => {
     const configured = window.ASTRA_API_BASE;
-    if (!configured) return "";
+    if (typeof configured !== "string" || !configured.trim()) return "";
     try {
-      const candidate = new URL(configured, window.location.origin);
-      return candidate.origin === window.location.origin ? candidate.origin : "";
+      const candidate = new URL(configured);
+      const localDevelopment =
+        (candidate.hostname === "localhost" || candidate.hostname === "127.0.0.1") &&
+        candidate.protocol === "http:";
+      if (candidate.protocol !== "https:" && !localDevelopment) return "";
+      if (candidate.username || candidate.password || candidate.search || candidate.hash) return "";
+      if (candidate.origin === window.location.origin) return "";
+      return candidate.origin;
     } catch {
       return "";
     }
@@ -179,6 +188,7 @@
   }
 
   window.ASTRA_API = {
+    isConfigured: Boolean(API_BASE),
     startNewConversation() {
       currentConversationId = null;
     },
