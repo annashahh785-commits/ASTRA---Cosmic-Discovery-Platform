@@ -9,8 +9,8 @@ from pathlib import Path
 
 import requests
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
@@ -20,7 +20,7 @@ from app.api.routes.chat import router as chat_router
 from app.api.routes.discovery import router as discovery_router
 from app.api.routes.auth import router as auth_router
 from app.api.routes.account_data import router as account_data_router
-from app.auth.dependencies import allowed_origins
+from app.auth.dependencies import allowed_origins, get_current_user
 from app.security import RequestSizeLimitMiddleware, SecurityHeadersMiddleware
 from app.database.session import get_optional_storage_db
 from app.models.platform import AstronomyEvent, DataSyncRun
@@ -74,6 +74,41 @@ FRONTEND_DIR = (
     / "frontend-claude"
     / "ASTRA_NASA_frontend"
 )
+
+def _protected_frontend_page(request: Request, filename: str, destination: str, db: Session | None):
+    """Serve website entry pages only to a verified account session."""
+    if db is None:
+        return HTMLResponse(
+            "<!doctype html><html><head><meta charset='utf-8'><title>ASTRA unavailable</title></head>"
+            "<body><main><h1>ASTRA account service unavailable</h1>"
+            "<p>Account storage is not configured or is temporarily unavailable. Please try again later.</p>"
+            "<a href='/account.html'>Open account access</a></main></body></html>",
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+        )
+    try:
+        get_current_user(request, db)
+    except HTTPException as exc:
+        if exc.status_code == 401:
+            return RedirectResponse(
+                url=f"/account.html?next={destination}",
+                status_code=303,
+                headers={"Cache-Control": "no-store"},
+            )
+        raise
+    return FileResponse(FRONTEND_DIR / filename, headers={"Cache-Control": "no-store"})
+
+
+@app.get("/", include_in_schema=False)
+@app.get("/index.html", include_in_schema=False)
+def protected_home(request: Request, db: Session | None = Depends(get_optional_storage_db)):
+    return _protected_frontend_page(request, "index.html", "index.html", db)
+
+
+@app.get("/game.html", include_in_schema=False)
+def protected_cosmic_rush(request: Request, db: Session | None = Depends(get_optional_storage_db)):
+    return _protected_frontend_page(request, "game.html", "game.html", db)
+
 
 # Live astronomy calendar feed. The upstream ICS calendar is refreshed regularly;
 # this endpoint caches successful responses briefly to avoid repeated requests.
