@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.api.routes.chat import router as chat_router
@@ -96,6 +97,16 @@ def _protected_frontend_page(request: Request, filename: str, destination: str, 
                 headers={"Cache-Control": "no-store"},
             )
         raise
+    except SQLAlchemyError as exc:
+        logger.error("ASTRA website session lookup failed; error_type=%s", type(exc).__name__)
+        return HTMLResponse(
+            "<!doctype html><html><head><meta charset='utf-8'><title>ASTRA unavailable</title></head>"
+            "<body><main><h1>ASTRA account service temporarily unavailable</h1>"
+            "<p>ASTRA could not verify your account session. Please try again later.</p>"
+            "<a href='/account.html'>Open account access</a></main></body></html>",
+            status_code=503,
+            headers={"Cache-Control": "no-store"},
+        )
     return FileResponse(FRONTEND_DIR / filename, headers={"Cache-Control": "no-store"})
 
 
