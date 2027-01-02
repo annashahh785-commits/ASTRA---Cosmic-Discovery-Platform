@@ -178,6 +178,8 @@ class BackgroundJob(Base):
     dedupe_key: Mapped[str | None] = mapped_column(String(160))
     last_error_code: Mapped[str | None] = mapped_column(String(80))
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    locked_by: Mapped[str | None] = mapped_column(String(160))
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
