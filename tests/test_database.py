@@ -91,3 +91,9 @@ def test_development_postgres_url_does_not_force_tls(monkeypatch):
     parsed = make_url(get_database_url())
     assert parsed.drivername == "postgresql+psycopg"
     assert "sslmode" not in parsed.query
+
+
+def test_database_engine_rejects_vercel_runtime(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    with pytest.raises(RuntimeError, match="not supported on Vercel"):
+        build_engine("sqlite+pysqlite:///:memory:")
