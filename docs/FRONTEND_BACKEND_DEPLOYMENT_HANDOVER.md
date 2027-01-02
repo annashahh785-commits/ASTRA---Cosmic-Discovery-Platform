@@ -21,7 +21,7 @@ Expected frontend contents include `index.html`, `game.html`, `*.css`, `*.js` an
 - Vercel Functions, API routes, serverless handlers or background workers
 - database drivers, migration commands, database credentials or AI provider secrets
 
-Do not override the root `vercel.json` with dashboard build settings. It explicitly routes only the approved frontend directory through the `@vercel/static` builder. The GitHub Actions guard validates that configuration. Do not add serverless functions or backend build targets.
+Do not override the root `vercel.json` with dashboard build settings. It explicitly routes only the approved frontend directory through the `@vercel/static` builder and disables automatic Git deployments. The GitHub Actions guard validates these repository settings. Do not add serverless functions or backend build targets. Manual production deployment requires a reviewed release record and owner approval; see `docs/VERCEL_STATIC_ONLY_RELEASE_GATE.md` and `docs/PRODUCTION_ENGINEERING_REVIEW.md`.
 
 **Release gate:** inspect the resulting Vercel deployment details/build output and confirm that it contains zero Serverless Functions/Lambdas and no Python build/runtime. A READY status alone is not proof of a static-only deployment.
 
@@ -90,7 +90,7 @@ If the API is hosted on a subdomain such as `api.astrax.pk`, verify cookie, CORS
 
 - **ASTRA product/development team:** maintain the frontend and backend application code, API contracts, tests and feature behavior.
 - **Infrastructure/deployment engineer (could be the father/user's hired engineer):** configure hosting, DNS, TLS, managed PostgreSQL, secrets, CI/CD, monitoring, backups, firewall/network policy and production release procedures. The engineer must review the repository and deployment plan before making production changes.
-- **ASTRA owner:** approve access, production changes, costs, domain cutovers and release decisions.
+- **ASTRA owner:** retain control of production accounts and approve access, production changes, costs, domain cutovers and release decisions. Keep personal account credentials and MFA recovery methods private.
 
 A deployment engineer should provide a written handover: architecture diagram, service inventory, environment-variable names (never secret values), DNS/TLS map, deployment runbook, migration/rollback runbook, backup/restore evidence, monitoring/alerting details and a list of remaining risks.
 
