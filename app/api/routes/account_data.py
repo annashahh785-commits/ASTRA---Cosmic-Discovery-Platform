@@ -15,7 +15,7 @@ from app.security_data_protection import (
     decrypt_private_json, decrypt_private_text,
     encrypt_private_json, encrypt_private_text,
 )
-from app.models.platform import ContentInteraction, ContentItem, UserInterest
+from app.models.platform import ContentInteraction, ContentItem, UserInterest, UserNotification
 from app.models.account import (
     AuthToken,
     ConsentRecord,
@@ -206,6 +206,12 @@ def update_preferences(
     else:
         record.settings = payload.settings
         record.updated_at = datetime.now(timezone.utc)
+    if "interests" in payload.settings:
+        db.execute(delete(UserInterest).where(UserInterest.user_id == user.id))
+        db.add_all([
+            UserInterest(user_id=user.id, interest_key=item, weight=1)
+            for item in payload.settings["interests"]
+        ])
     db.commit()
     return {"settings": record.settings, "schema_version": record.schema_version}
 
@@ -309,6 +315,18 @@ def export_personal_data(
         .order_by(Conversation.created_at.asc())
     ).all()
     conversation_ids = [item.id for item in conversations]
+    interactions = db.scalars(
+        select(ContentInteraction).where(ContentInteraction.user_id == user.id)
+        .order_by(ContentInteraction.created_at.asc())
+    ).all()
+    interests = db.scalars(
+        select(UserInterest).where(UserInterest.user_id == user.id)
+        .order_by(UserInterest.interest_key.asc())
+    ).all()
+    notifications = db.scalars(
+        select(UserNotification).where(UserNotification.user_id == user.id)
+        .order_by(UserNotification.created_at.asc())
+    ).all()
     messages = db.scalars(
         select(Message).where(Message.conversation_id.in_(conversation_ids))
         .order_by(Message.created_at.asc(), Message.id.asc())
@@ -327,6 +345,19 @@ def export_personal_data(
         "preferences": preferences.settings if preferences else {},
         "saved_discoveries": [_discovery_dict(item) for item in discoveries],
         "saved_events": [_event_dict(item) for item in events],
+        "content_interactions": [{
+            "content_id": str(item.content_id),
+            "interaction_type": item.interaction_type,
+            "created_at": item.created_at.isoformat(),
+        } for item in interactions],
+        "interests": [item.interest_key for item in interests],
+        "notifications": [{
+            "type": item.notification_type,
+            "title": item.title,
+            "body": item.body,
+            "created_at": item.created_at.isoformat(),
+            "read_at": item.read_at.isoformat() if item.read_at else None,
+        } for item in notifications],
         "conversations": [{
             "id": str(item.id),
             "title": decrypt_private_text(item.title),
@@ -485,6 +516,15 @@ def replace_user_interests(
             UserInterest(user_id=user.id, interest_key=interest, weight=1)
             for interest in payload.interests
         ])
+        preferences = db.scalar(select(UserPreference).where(UserPreference.user_id == user.id))
+        if preferences is None:
+            preferences = UserPreference(user_id=user.id, settings={"interests": payload.interests})
+            db.add(preferences)
+        else:
+            settings = dict(preferences.settings or {})
+            settings["interests"] = payload.interests
+            preferences.settings = settings
+            preferences.updated_at = datetime.now(timezone.utc)
         db.commit()
     except Exception:
         db.rollback()
