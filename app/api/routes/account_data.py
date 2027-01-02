@@ -530,3 +530,44 @@ def replace_user_interests(
         db.rollback()
         raise HTTPException(status_code=503, detail="ASTRA could not update your interests. Please try again.")
     return {"interests": payload.interests}
+
+
+
+@router.get("/notifications")
+def list_user_notifications(
+    unread_only: bool = False,
+    limit: int = Query(default=50, ge=1, le=100),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = select(UserNotification).where(UserNotification.user_id == user.id)
+    if unread_only:
+        query = query.where(UserNotification.read_at.is_(None))
+    rows = db.scalars(query.order_by(UserNotification.created_at.desc()).limit(limit)).all()
+    return {"items": [{
+        "id": str(row.id),
+        "type": row.notification_type,
+        "title": row.title,
+        "body": row.body,
+        "payload": row.payload,
+        "created_at": row.created_at.isoformat(),
+        "read_at": row.read_at.isoformat() if row.read_at else None,
+    } for row in rows]}
+
+
+@router.post("/notifications/{notification_id}/read", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def mark_notification_read(
+    notification_id: uuid.UUID,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    notification = db.scalar(select(UserNotification).where(
+        UserNotification.id == notification_id,
+        UserNotification.user_id == user.id,
+    ))
+    if notification is None:
+        raise HTTPException(status_code=404, detail="Notification not found.")
+    if notification.read_at is None:
+        notification.read_at = datetime.now(timezone.utc)
+        db.commit()
+    return None
