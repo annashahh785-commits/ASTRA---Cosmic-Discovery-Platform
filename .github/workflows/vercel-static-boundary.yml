@@ -1,0 +1,88 @@
+name: Vercel static-only and manual release boundary
+
+on:
+  pull_request:
+    branches: ["main", "master", "feature/astra-auth-notifications-realtime"]
+  push:
+    branches: ["main", "master", "feature/astra-auth-notifications-realtime", "feature/astra-vercel-static-guardrails"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-vercel-static-boundary:
+    name: Verify static frontend and disabled Git auto-deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Vercel build and deployment policy
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          config_path = Path("vercel.json")
+          if not config_path.is_file():
+              raise SystemExit("BLOCKED: root vercel.json is required.")
+
+          try:
+              config = json.loads(config_path.read_text(encoding="utf-8"))
+          except (OSError, json.JSONDecodeError) as exc:
+              raise SystemExit(f"BLOCKED: vercel.json is not valid JSON: {exc}")
+
+          git_config = config.get("git")
+          if not isinstance(git_config, dict) or git_config.get("deploymentEnabled") is not False:
+              raise SystemExit(
+                  "BLOCKED: automatic Git-triggered Vercel deployments must be disabled "
+                  "with git.deploymentEnabled=false. Production releases are manual and reviewed."
+              )
+
+          builds = config.get("builds")
+          expected_build = {
+              "src": "frontend-claude/ASTRA_NASA_frontend/**/*",
+              "use": "@vercel/static",
+          }
+          if builds != [expected_build]:
+              raise SystemExit(
+                  "BLOCKED: Vercel must have exactly one approved @vercel/static build "
+                  "targeting the ASTRA browser frontend."
+              )
+
+          # These top-level settings can introduce backend/serverless workloads.
+          forbidden = {"functions", "crons"}
+          present = sorted(forbidden.intersection(config))
+          if present:
+              raise SystemExit(
+                  "BLOCKED: backend/serverless configuration is not allowed in the "
+                  f"frontend-only Vercel project: {', '.join(present)}"
+              )
+
+          frontend = Path("frontend-claude/ASTRA_NASA_frontend")
+          if not frontend.is_dir():
+              raise SystemExit("BLOCKED: approved frontend directory is missing.")
+          if not (frontend / "index.html").is_file():
+              raise SystemExit("BLOCKED: approved frontend index.html is missing.")
+          if not any(path.is_file() for path in frontend.rglob("*")):
+              raise SystemExit("BLOCKED: approved frontend build input is empty.")
+
+          render_path = Path("render.yaml")
+          if render_path.is_file():
+              render_config = render_path.read_text(encoding="utf-8")
+              if not re.search(r"(?m)^ {4}autoDeployTrigger:\s*[\"']off[\"']\s*$", render_config):
+                  raise SystemExit(
+                      "BLOCKED: Render backend auto-deploy must be explicitly off; "
+                      "releases require an engineer-reviewed manual deployment."
+                  )
+              if re.search(r"(?m)^databases:\s*$", render_config):
+                  raise SystemExit(
+                      "BLOCKED: this branch must not provision a production database through Render Blueprint."
+                  )
+
+          print("PASS: Vercel builds only ASTRA's approved static frontend.")
+          print("PASS: no Vercel Functions or cron jobs are configured.")
+          print("PASS: Vercel Git auto-deploy is disabled.")
+          print("PASS: Render backend auto-deploy is disabled and no database is declared.")
+          print("NOTE: inspect real deployment artifacts and provider settings before declaring the boundary verified.")
+          PY
