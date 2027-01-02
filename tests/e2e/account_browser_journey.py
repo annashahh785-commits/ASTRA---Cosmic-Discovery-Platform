@@ -88,6 +88,10 @@ def main():
             browser = playwright.chromium.launch(headless=True)
             page = browser.new_page(accept_downloads=True)
 
+            # Check that the protected site redirects to account access.
+            page.goto(BASE_URL + "/index.html")
+            page.wait_for_url("**/account.html?next=index.html", timeout=10000)
+
             # Registration and email verification.
             page.goto(BASE_URL + "/account.html")
             page.locator('[data-auth-view="register"]').click()
