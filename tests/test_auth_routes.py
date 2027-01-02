@@ -7,6 +7,7 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app.database import Base, get_db
+from app.database.session import get_optional_storage_db
 import app.models  # noqa: F401
 from app.main import app
 
@@ -29,6 +30,7 @@ def auth_client(monkeypatch):
             db.close()
 
     app.dependency_overrides[get_db] = override_get_db
+    app.dependency_overrides[get_optional_storage_db] = override_get_db
     monkeypatch.setenv("ASTRA_ENVIRONMENT", "development")
     monkeypatch.setenv("ASTRA_ALLOWED_ORIGINS", "http://localhost")
     monkeypatch.setenv("ASTRA_API_PUBLIC_URL", "https://api.example.test")
@@ -54,6 +56,9 @@ def test_register_verify_login_me_logout(auth_client, monkeypatch):
     from app.api.routes import auth as auth_routes
 
     client, csrf = auth_client
+    protected = client.get("/", follow_redirects=False)
+    assert protected.status_code == 303
+    assert protected.headers["location"] == "/account.html?next=index.html"
     sent = {}
     monkeypatch.setattr(
         auth_routes,
@@ -91,6 +96,8 @@ def test_register_verify_login_me_logout(auth_client, monkeypatch):
     assert login.status_code == 200
     assert login.json()["user"]["display_name"] == "Scientist"
     assert "astra_session" in client.cookies
+    assert client.get("/", follow_redirects=False).status_code == 200
+    assert client.get("/game.html", follow_redirects=False).status_code == 200
     notifications = client.get("/account/notifications").json()["items"]
     assert any(item["title"] == "Welcome to ASTRA" for item in notifications)
     assert any(item["title"] == "New sign-in to ASTRA" for item in notifications)
