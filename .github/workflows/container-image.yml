@@ -2,7 +2,7 @@ name: ASTRA container image
 
 on:
   pull_request:
-    branches: ["main", "master", "feature/astra-auth-notifications-realtime"]
+    branches: ["main", "master", "feature/astra-auth-notifications-realtime", "feature/astra-vercel-static-guardrails"]
     paths:
       - "Dockerfile"
       - ".dockerignore"
