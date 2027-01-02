@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, cookie_settings, get_current_user, require_csrf
 from app.database import get_db
+from app.models.platform import ContentInteraction, ContentItem, UserInterest
 from app.models.account import (
     AuthToken,
     ConsentRecord,
@@ -32,6 +33,8 @@ from app.schemas.account_data import (
     SavedDiscoveryCreate,
     SavedEventCreate,
     AccountDeletionRequest,
+    ContentInteractionCreate,
+    UserInterestsUpdate,
 )
 
 router = APIRouter(prefix="/account", tags=["account data"])
@@ -363,3 +366,117 @@ def delete_account(
     response.delete_cookie(SESSION_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=True, samesite=settings["samesite"])
     response.delete_cookie(CSRF_COOKIE_NAME, path=settings["path"], domain=settings.get("domain"), secure=settings["secure"], httponly=False, samesite=settings["samesite"])
     return None
+
+
+
+@router.get("/interactions")
+def list_content_interactions(
+    interaction_type: str | None = Query(default=None, pattern="^(like|bookmark|view)$"),
+    limit: int = Query(default=100, ge=1, le=250),
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    query = select(ContentInteraction).where(ContentInteraction.user_id == user.id)
+    if interaction_type:
+        query = query.where(ContentInteraction.interaction_type == interaction_type)
+    rows = db.scalars(query.order_by(ContentInteraction.created_at.desc()).limit(limit)).all()
+    return {"items": [{
+        "id": str(row.id),
+        "content_id": str(row.content_id),
+        "interaction_type": row.interaction_type,
+        "created_at": row.created_at.isoformat(),
+    } for row in rows]}
+
+
+@router.post("/content/{content_id}/interactions", status_code=status.HTTP_201_CREATED, dependencies=[Depends(require_csrf)])
+def create_content_interaction(
+    content_id: uuid.UUID,
+    payload: ContentInteractionCreate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    content = db.scalar(select(ContentItem.id).where(
+        ContentItem.id == content_id,
+        ContentItem.content_status == "published",
+    ))
+    if content is None:
+        raise HTTPException(status_code=404, detail="Content not found.")
+
+    if payload.interaction_type in {"like", "bookmark"}:
+        existing = db.scalar(select(ContentInteraction).where(
+            ContentInteraction.user_id == user.id,
+            ContentInteraction.content_id == content_id,
+            ContentInteraction.interaction_type == payload.interaction_type,
+        ))
+        if existing:
+            return {"id": str(existing.id), "already_recorded": True}
+
+    interaction = ContentInteraction(
+        user_id=user.id,
+        content_id=content_id,
+        interaction_type=payload.interaction_type,
+    )
+    db.add(interaction)
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if payload.interaction_type in {"like", "bookmark"}:
+            existing = db.scalar(select(ContentInteraction).where(
+                ContentInteraction.user_id == user.id,
+                ContentInteraction.content_id == content_id,
+                ContentInteraction.interaction_type == payload.interaction_type,
+            ))
+            if existing:
+                return {"id": str(existing.id), "already_recorded": True}
+        raise
+    db.refresh(interaction)
+    return {"id": str(interaction.id), "already_recorded": False}
+
+
+@router.delete("/content/{content_id}/interactions/{interaction_type}", status_code=status.HTTP_204_NO_CONTENT, dependencies=[Depends(require_csrf)])
+def delete_content_interaction(
+    content_id: uuid.UUID,
+    interaction_type: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    if interaction_type not in {"like", "bookmark", "view"}:
+        raise HTTPException(status_code=422, detail="Unsupported interaction type.")
+    interaction = db.scalar(select(ContentInteraction).where(
+        ContentInteraction.user_id == user.id,
+        ContentInteraction.content_id == content_id,
+        ContentInteraction.interaction_type == interaction_type,
+    ).order_by(ContentInteraction.created_at.desc()))
+    if interaction is None:
+        raise HTTPException(status_code=404, detail="Interaction not found.")
+    db.delete(interaction)
+    db.commit()
+    return None
+
+
+@router.get("/interests")
+def get_user_interests(user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    rows = db.scalars(select(UserInterest).where(
+        UserInterest.user_id == user.id
+    ).order_by(UserInterest.interest_key.asc())).all()
+    return {"interests": [row.interest_key for row in rows]}
+
+
+@router.put("/interests", dependencies=[Depends(require_csrf)])
+def replace_user_interests(
+    payload: UserInterestsUpdate,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    try:
+        db.execute(delete(UserInterest).where(UserInterest.user_id == user.id))
+        db.add_all([
+            UserInterest(user_id=user.id, interest_key=interest, weight=1)
+            for interest in payload.interests
+        ])
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="ASTRA could not update your interests. Please try again.")
+    return {"interests": payload.interests}
