@@ -331,3 +331,39 @@ def test_worker_claim_returns_job_type(monkeypatch):
         assert claimed["job_type"] == "events.sync"
     finally:
         engine.dispose()
+
+
+def test_worker_dispatches_events_sync_job(monkeypatch):
+    engine, factory = _session_factory()
+    monkeypatch.setattr(worker_module, "get_session_factory", lambda: factory)
+    event_module = __import__("app.modules.events.service", fromlist=["fetch_events"])
+    monkeypatch.setattr(event_module, "fetch_events", lambda: [{"name": "Test event"}])
+    persisted = []
+    monkeypatch.setattr(event_module, "persist_events", lambda db, items: persisted.extend(items))
+    job_id = uuid4()
+    lease_token = "events-worker:lease-token"
+    try:
+        with factory.begin() as db:
+            db.add(BackgroundJob(
+                id=job_id,
+                job_type="events.sync",
+                status="running",
+                payload={"source": "astrovents"},
+                attempts=1,
+                locked_by=lease_token,
+                locked_until=datetime.now(timezone.utc) + timedelta(minutes=2),
+            ))
+        worker_module.process_job({
+            "id": job_id,
+            "job_type": "events.sync",
+            "attempts": 1,
+            "payload": {"source": "astrovents"},
+            "lease_token": lease_token,
+        }, "events-worker")
+        with factory() as db:
+            saved = db.get(BackgroundJob, job_id)
+            assert saved.status == "succeeded"
+            assert saved.last_error_code is None
+        assert persisted == [{"name": "Test event"}]
+    finally:
+        engine.dispose()
