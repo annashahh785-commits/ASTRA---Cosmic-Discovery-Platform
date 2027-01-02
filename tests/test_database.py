@@ -6,6 +6,7 @@ from sqlalchemy.engine import make_url
 
 from app.database.base import Base
 from app.database.session import build_engine, get_database_url
+import app.models  # noqa: F401 — ensure all tables are registered before metadata checks
 
 
 def test_database_url_is_required(monkeypatch):
