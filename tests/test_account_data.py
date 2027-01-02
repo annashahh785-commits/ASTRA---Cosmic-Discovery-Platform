@@ -27,6 +27,8 @@ def account_clients(monkeypatch):
     )
     Base.metadata.create_all(engine)
     TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+    from app.api.routes import chat as chat_route
+    monkeypatch.setattr(chat_route, "get_session_factory", lambda: TestingSessionLocal)
 
     def override_get_db():
         db = TestingSessionLocal()
