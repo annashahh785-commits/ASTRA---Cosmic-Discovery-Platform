@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.auth.dependencies import CSRF_COOKIE_NAME, SESSION_COOKIE_NAME, cookie_settings, get_current_user, require_csrf
 from app.database import get_db
-from app.security.data_protection import (
+from app.security_data_protection import (
     decrypt_private_json, decrypt_private_text,
     encrypt_private_json, encrypt_private_text,
 )
