@@ -59,7 +59,6 @@ def test_alembic_migrations_create_worker_lease_schema(monkeypatch):
         assert "ix_background_jobs_claim" in indexes
         assert "ix_background_jobs_dedupe_key" in indexes
 
-        legacy = connectionless = None
         with engine.connect() as connection:
             legacy = connection.execute(
                 text(
