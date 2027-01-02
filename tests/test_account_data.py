@@ -15,6 +15,7 @@ from app.database import Base, get_db
 import app.models  # noqa: F401
 from app.main import app
 from app.models.account import User, UserSession
+from app.models.platform import ContentItem, ContentSource, ContentInteraction, UserInterest
 
 
 @pytest.fixture
@@ -280,3 +281,55 @@ def test_http_chat_rejects_invalid_session_cookie_instead_of_falling_back_to_pub
         response = client.post("/chat", json={"question": "Explain black holes"})
     assert response.status_code == 401
 
+
+
+
+def test_content_interactions_and_interests_are_private_and_validated(account_clients):
+    first, second = account_clients
+    from sqlalchemy import select
+    from app.database import get_db
+
+    # Create a published catalogue item in the same isolated test database.
+    override = app.dependency_overrides[get_db]
+    db = next(override())
+    source = ContentSource(source_key="nasa", display_name="NASA")
+    db.add(source)
+    db.flush()
+    item = ContentItem(
+        source_id=source.id,
+        external_id="test-galaxy-001",
+        canonical_url="https://science.nasa.gov/example/",
+        title="Test galaxy",
+        summary="A galaxy record for interaction tests.",
+        category="astronomy",
+        content_status="published",
+    )
+    db.add(item)
+    db.commit()
+    content_id = str(item.id)
+    db.close()
+
+    liked = first.post(
+        f"/account/content/{content_id}/interactions",
+        json={"interaction_type": "like"},
+    )
+    assert liked.status_code == 201
+    duplicate_like = first.post(
+        f"/account/content/{content_id}/interactions",
+        json={"interaction_type": "like"},
+    )
+    assert duplicate_like.status_code == 200
+    assert duplicate_like.json()["already_recorded"] is True
+
+    first.post(f"/account/content/{content_id}/interactions", json={"interaction_type": "view"})
+    first.post(f"/account/content/{content_id}/interactions", json={"interaction_type": "view"})
+    assert len(first.get("/account/interactions?interaction_type=view").json()["items"]) == 2
+    assert second.get("/account/interactions").json()["items"] == []
+
+    saved = first.put(
+        "/account/interests",
+        json={"interests": [" Galaxies ", "exoplanets", "galaxies"]},
+    )
+    assert saved.status_code == 200
+    assert saved.json()["interests"] == ["galaxies", "exoplanets"]
+    assert second.get("/account/interests").json()["interests"] == []
