@@ -364,11 +364,28 @@ def test_authenticated_websocket_chat_persists_encrypted_account_turns(account_c
         },
     )
     with first.websocket_connect("/ws/chat", headers={"Origin": "http://localhost"}) as websocket:
-        websocket.send_json({"question": "Explain lunar phases"})
+        websocket.send_json({"request_id": "account-turn-1", "question": "Explain lunar phases"})
         response = websocket.receive_json()
         assert response["type"] == "response"
+        assert response["request_id"] == "account-turn-1"
         conversation_id = response["data"]["conversation_id"]
         assert conversation_id
+
+        # A session revoked after the handshake must not retain socket access.
+        from sqlalchemy import select
+        from starlette.websockets import WebSocketDisconnect
+        from app.database import get_db
+        override = app.dependency_overrides[get_db]
+        db = next(override())
+        session = db.scalar(select(UserSession).where(UserSession.token_hash == hash_token(first.cookies.get("astra_session"))))
+        session.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+        db.close()
+
+        websocket.send_json({"request_id": "account-turn-2", "question": "Continue after logout"})
+        with pytest.raises(WebSocketDisconnect) as closed:
+            websocket.receive_json()
+        assert closed.value.code == 4401
 
     detail = first.get(f"/account/conversations/{conversation_id}").json()
     assert [message["role"] for message in detail["messages"]] == ["user", "assistant"]
