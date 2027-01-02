@@ -55,7 +55,7 @@ If the API is hosted on a subdomain such as `api.astrax.pk`, verify cookie, CORS
 - Deploy the API as a persistent ASGI service with an appropriate process manager and health checks.
 - Configure WebSocket support, graceful shutdown, concurrency limits and request timeouts.
 - Keep AI provider keys, database credentials, signing/encryption keys and SMTP credentials in the backend host's secret manager only.
-- Do not put backend secrets in frontend JavaScript, Vercel environment variables, public GitHub files or browser-delivered configuration.
+- Do not put backend secrets in frontend JavaScript, Vercel environment variables, public GitHub files or browser-delivered configuration. The current root `render.yaml` describes only a Python web service, explicitly sets `autoDeployTrigger: "off"`, and does not declare a database resource. This keeps commit pushes from automatically redeploying the API and keeps database provisioning out of that Blueprint; it does not prevent a Render account administrator from manually creating or deploying resources.
 - Use separate development/staging and production environments.
 
 ### PostgreSQL
